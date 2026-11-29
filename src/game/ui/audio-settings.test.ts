@@ -13,7 +13,7 @@ import {
   sanitizeAudioSettings,
   saveAudioSettings,
 } from './audio-settings';
-import { buildBgmCatalog, formatTrackName, trackIdFromPath } from './bgm-catalog';
+import { BUNDLED_BGM_TRACKS, buildBgmCatalog, formatTrackName, trackIdFromPath } from './bgm-catalog';
 import { createGameAudio } from './game-audio';
 
 describe('bgm-catalog', () => {
@@ -34,6 +34,24 @@ describe('bgm-catalog', () => {
     expect(catalog[2]?.label).toEqual({ en: '비밀의 테이블', ko: '비밀의 테이블' });
     expect(formatTrackName('midnight_theme-01')).toBe('Midnight Theme 01');
     expect(trackIdFromPath('./audio/bgm/my_song.wav')).toBe('my_song');
+  });
+
+  it('auto-discovers the 7 default bundled BGM tracks with localized labels and inline data URLs', () => {
+    expect(BUNDLED_BGM_TRACKS.map((t) => t.id)).toEqual([
+      '01_the-grand-parlor-gambit',
+      '02_velvet-mind-games',
+      '03_bossa-de-strategia',
+      '04_reflections-in-the-parlor',
+      '05_the-counter-gambit-tango',
+      '06_the-mechanical-gambit',
+      '07_controlled-madness',
+    ]);
+    for (const track of BUNDLED_BGM_TRACKS) {
+      expect(track.source).toBe('bundled');
+      expect(track.url.startsWith('data:audio/')).toBe(true);
+      expect(track.label.en.length).toBeGreaterThan(0);
+      expect(track.label.ko.length).toBeGreaterThan(0);
+    }
   });
 });
 

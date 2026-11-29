@@ -26,7 +26,36 @@ export interface BgmTrack {
  * Optional custom localized titles keyed by track `id` (filename stem without extension).
  * Any track not listed here falls back to `formatTrackName(id)`.
  */
-export const BGM_TRACK_LABELS: Readonly<Record<string, BgmTrackLabel>> = Object.freeze({});
+export const BGM_TRACK_LABELS: Readonly<Record<string, BgmTrackLabel>> = Object.freeze({
+  '01_the-grand-parlor-gambit': Object.freeze({
+    en: 'The Grand Parlor Gambit',
+    ko: '그랜드 팔러 갬빗',
+  }),
+  '02_velvet-mind-games': Object.freeze({
+    en: 'Velvet Mind Games',
+    ko: '벨벳 마인드 게임',
+  }),
+  '03_bossa-de-strategia': Object.freeze({
+    en: 'Bossa de Strategia',
+    ko: '보사 데 스트라테지아',
+  }),
+  '04_reflections-in-the-parlor': Object.freeze({
+    en: 'Reflections in the Parlor',
+    ko: '팔러의 잔상',
+  }),
+  '05_the-counter-gambit-tango': Object.freeze({
+    en: 'The Counter-Gambit Tango',
+    ko: '카운터 갬빗 탱고',
+  }),
+  '06_the-mechanical-gambit': Object.freeze({
+    en: 'The Mechanical Gambit',
+    ko: '메커니컬 갬빗',
+  }),
+  '07_controlled-madness': Object.freeze({
+    en: 'Controlled Madness',
+    ko: '통제된 광기',
+  }),
+});
 
 /** Formats a filename stem (e.g. `01_salon-jazz` or `라살롱_테마`) into a readable label. */
 export function formatTrackName(stem: string): string {
