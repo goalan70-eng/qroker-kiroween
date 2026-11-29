@@ -27,4 +27,4 @@ Record the phone model, Android version, lighting, starting round count and tota
 | Try to lock A again. | The app displays **Already scored. Scan a different code.** The total stays the same. | Untested |
 | Close and reopen the app. Open both rounds and try C again. | Each round shows a guess of 27 and 10 points. The total persists and the app recognizes C as already scored. | Untested |
 
-These are expected results. The project checklist has no recorded phone-and-paper results for these five steps with version 0.2.27.
+These are expected results. The project checklist has no recorded phone-and-paper results for these five steps with version `0.2.30` (or `0.2.27`).

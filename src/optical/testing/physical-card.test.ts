@@ -772,11 +772,15 @@ describe('3x3 boards with Distractor_Markers', () => {
     const mapped = cardLocalToBoardMm(info, board.geometry, 0, 0);
     expect(mapped.x).toBeCloseTo(expected.x, 9);
     expect(mapped.y).toBeCloseTo(expected.y, 9);
-    // Raster: a point 3 mm inside that corner along the card's own diagonal is card-white, 1 mm outside it is not
+    // Raster: a point 6 mm inside that corner along the card's own diagonal is card-white; beyond the right edge is not.
     const inside = cardLocalToBoardMm(info, board.geometry, 6, 6);
     const outside = cardLocalToBoardMm(info, board.geometry, B.cardWidthMm + 1.5, 20); // beyond the board's right edge
     const at = (p: { x: number; y: number }): number => {
       const q = boardMmToPixel(board, p.x, p.y);
+      expect(q.x).toBeGreaterThanOrEqual(0);
+      expect(q.x).toBeLessThan(board.image.width);
+      expect(q.y).toBeGreaterThanOrEqual(0);
+      expect(q.y).toBeLessThan(board.image.height);
       return board.image.data[Math.floor(q.y) * board.image.width + Math.floor(q.x)] as number;
     };
     expect(at(inside)).toBe(255);

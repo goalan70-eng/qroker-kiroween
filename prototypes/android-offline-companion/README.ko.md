@@ -1,4 +1,4 @@
-# QRoker Offline 0.2.27 · Android 점수판
+# QRoker Offline 0.2.30 · Android 점수판
 
 [English](README.md)
 
@@ -6,8 +6,8 @@
 
 | 설치할 기기 | 다운로드 |
 | --- | --- |
-| 처음 설치하거나 기본 APK로 설치했던 기기 | [QRoker-Offline.apk](https://github.com/goalan70-eng/qroker-kiroween/releases/download/kiroween-2026-final/QRoker-Offline.apk) |
-| 예전 보관본 또는 보관본용 업데이트로 설치했던 기기 | [QRoker-Offline-ArchiveUpdate.apk](https://github.com/goalan70-eng/qroker-kiroween/releases/download/kiroween-2026-final/QRoker-Offline-ArchiveUpdate.apk) |
+| 처음 설치하거나 기본 APK로 설치했던 기기 | [QRoker-Offline.apk (`0.2.30`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline.apk) |
+| 예전 보관본 또는 보관본용 업데이트로 설치했던 기기 | [QRoker-Offline-ArchiveUpdate.apk (`0.2.30`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline-ArchiveUpdate.apk) |
 
 두 파일은 기능이 같고 서명만 다릅니다. 출처를 모르면 기본 APK로 먼저 업데이트하세요. 서명이 맞지 않으면 기존 앱을 둔 채 보관본용 APK를 여세요. 기존 앱을 삭제하면 기기에 저장된 점수도 지워집니다.
 
@@ -22,7 +22,7 @@
 
 ## 공개 소스로 빌드
 
-[심사판 소스](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)를 받아 Windows에 JDK 21, Android SDK Platform 36.1, Build Tools 36.1.0, Python 3을 준비하세요. 저장소 루트에서 다음을 실행하고 경로를 설치 위치에 맞게 바꾸세요.
+[`v0.3.0` 릴리스 소스](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.0)(11/28 심사 스냅샷은 [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)에 보관)를 받아 Windows에 JDK 21, Android SDK Platform 36.1, Build Tools 36.1.0, Python 3을 준비하세요. 저장소 루트에서 다음을 실행하고 경로를 설치 위치에 맞게 바꾸세요.
 
 ```powershell
 cd prototypes/android-offline-companion
@@ -31,11 +31,13 @@ cd prototypes/android-offline-companion
 
 결과는 `dist/QRoker-Offline.apk`입니다. 공개 빌드는 포함된 광학 좌표를 사용하고 디코더 검사를 실행합니다. 별도 촬영 자료를 쓰는 `OfflineTest`는 해당 자료를 `-Source`로 지정할 때 실행합니다. 첫 빌드에서 생성되는 서명 키는 기기의 공개 배포본을 업데이트하는 데 사용할 수 없습니다.
 
-[실물 카드 시험표](../../docs/validation/offline-reader-real-device-ko.md)에는 스캔·중복·재시작의 기대 결과를 적었습니다. 0.2.27로 인쇄 카드를 촬영한 다섯 항목의 관찰 결과는 아직 미시험입니다.
+[실물 카드 시험표](../../docs/validation/offline-reader-real-device-ko.md)에는 스캔·중복·재시작의 기대 결과를 적었습니다. `0.2.30`(및 `0.2.27`)으로 인쇄 카드를 촬영한 다섯 항목의 실기기 관찰 결과는 아직 미시험입니다.
 
 ## 이전 버전별 검증 기록
 
 아래 기록은 각 버전에서 수행한 시험입니다. 0.2.23부터는 사용자가 버튼으로 코드를 고정한 뒤 예측합니다.
+
+0.2.30에서는 오차별 점수표 편집(이후 회차에 적용되며 기존 기록 유지), 기본값 복원, 회차 결과를 점수 또는 정답과의 오차로 표시하는 옵션, 손상된 기록의 미복구 점수 표기를 추가했다. 합성 이미지와 채점 케이스 141건의 JVM 검사 및 두 APK 서명 검증을 통과했으며, 실기기·인쇄 카드 검증은 아직 미시험이다.
 
 0.2.12에서는 저장된 기록을 읽을 수 없는 동안 총점을 숨기고, 앱으로 돌아오면 기록을 다시 읽는다. Android API 36 에뮬레이터에서 파일을 일시적으로 읽을 수 없게 했다가 10점 기록을 복원했을 때, 같은 점수판에 총점 10점이 표시되고 스캔 버튼이 다시 활성화됐다. 다른 점수판에서 먼저 한 회차를 채점한 경우에도 다음 카메라 판독에서 열린 예측창의 제목이 1회차에서 2회차로 바뀌고 입력한 27은 유지됐다.
 

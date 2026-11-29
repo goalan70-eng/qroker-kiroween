@@ -1,10 +1,10 @@
 # Run and test the QRoker browser game
 
-[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML](https://github.com/goalan70-eng/qroker-kiroween/releases/download/kiroween-2026-final/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
+[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.0`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
 
 ## Set up a game
 
-Choose English or Korean and one to four human players. The remaining seats use local AI. **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. A seed can be a number or a word. Repeat the same seed and seat setup to start with the same deal. Advanced settings control the placement and prediction timers. When time expires you can still complete your action.
+Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. A seed can be a number or a word. Repeat the same seed and seat setup to start with the same deal. Expand **Advanced settings** to configure starting hand size (`1–12`, default `3`), target completed codes (`1–48`, default `5`), manual or random turn order and seating, placement and prediction timers (seconds or unlimited), and an editable scoring table with a reset to defaults. When a timer expires you can still complete your action. Open the table **Settings** popover to switch language, board orientation, BGM/SFX volumes and mute, seven built-in intro-to-loop BGM tracks, or locally stored custom BGM (IndexedDB with automatic session fallback).
 
 Select a hand card and a legal square in either order, or drag the card onto the square. The check mark confirms the preview. Clubs and spades can rotate 180°. Arrow keys move between board cells and Enter or Space selects. Each player submits a private prediction from 4 to 52 for every new code. Acknowledge the reveal to continue.
 
@@ -20,17 +20,17 @@ Start a new game in **Normal**, choose **4 human players**, and enter seed `1` (
 
 ## Rebuild the published game
 
-Use Node.js 24 and npm. These commands check out the [source used for the Kiroween release](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final).
+Use Node.js 24 and npm. These commands check out the [`v0.3.0` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.0) (the archived Nov 28 Kiroween judging snapshot remains at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)).
 
 ```sh
-git clone --branch kiroween-2026-final https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.0 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
 ```
 
-- **Offline file:** open `dist/QRoker.html` directly in a browser. The release download is ready to use.
-- **Static site:** run `npm run build` and serve the entire `dist/web/` directory. Run `npm run preview` to open the local preview URL printed by Vite.
+- **Offline file:** open `dist/QRoker.html` directly in a browser. All artwork, sound effects and seven built-in BGM tracks are embedded in the file.
+- **Static site (recommended for hosting):** run `npm run build` and serve the entire `dist/web/` directory. The hosted build loads only the core JS/CSS (~0.7 MB) and card artwork up front, fetching BGM tracks on demand. Run `npm run preview` to open the local preview URL printed by Vite.
 - **Development:** run `npm run dev` and open the local URL. The standalone game includes artwork and effects. The separate `QRoker-Web.html` screen-playtest uses additional lab fixtures.
 
 ## Run the checks
@@ -43,7 +43,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Vitest covers the engine, AI simulations and synthetic optics. Playwright exercises the browser UI. For a production-page run, first run `npm run build`. In PowerShell, set `$env:PLAYWRIGHT_PREVIEW = '1'`, run `npx playwright test game.spec.ts persistence.spec.ts keyboard.spec.ts`, then clear it with `Remove-Item Env:PLAYWRIGHT_PREVIEW`. In a POSIX shell, run `PLAYWRIGHT_PREVIEW=1 npx playwright test game.spec.ts persistence.spec.ts keyboard.spec.ts`. The [browser testing guide](https://github.com/goalan70-eng/qroker-kiroween/blob/kiroween-2026-final/docs/browser-testing.md) describes the preview setup and scope.
+Vitest covers the engine, AI simulations and synthetic optics. Playwright exercises the browser UI. For a production-page run against the split `dist/web/` build (which excludes the dev-only `placement-playground.html`), first run `npm run build`. In PowerShell, set `$env:PLAYWRIGHT_PREVIEW = '1'`, run `npx playwright test desktop-layout.spec.ts game.spec.ts keyboard.spec.ts persistence.spec.ts turn-timers.spec.ts`, then clear it with `Remove-Item Env:PLAYWRIGHT_PREVIEW`. In a POSIX shell, run `PLAYWRIGHT_PREVIEW=1 npx playwright test desktop-layout.spec.ts game.spec.ts keyboard.spec.ts persistence.spec.ts turn-timers.spec.ts`. The [browser testing guide](browser-testing.md) describes the preview setup and scope.
 
 The [detailed Kiro test record (English)](validation/kiro-private-guess-reveal-en.md) documents how the team tested private predictions and reveal timing. The [physical-card checklist](validation/offline-reader-real-device.md) covers capture, duplicate detection and persistence with the Android app and printed cards.
 
@@ -79,10 +79,11 @@ On the setup screen the **Seed** field (labelled **시드** in Korean) accepts a
 ## Game rules in this build (`RULES_VERSION = 4`)
 
 - 52 cards, an 8×8 board, four seats. D4, E4, D5 and E5 start as neutral cards. The starting 2×2 group never scores.
-- Each seat holds 3 cards. The draw pile has 36 cards. A seat that places a card without forming a code draws one card, starting from the first placement.
+- By default, each seat starts with 3 cards (configurable `1–12` in setup) and the draw pile holds the remaining cards (36 by default). A seat that places a card without forming a code draws one card, starting from the first placement.
 - A placement that forms a new 2×2 code starts private predictions from all four seats, then a simultaneous reveal. Several codes from one placement are predicted and scored as one batch.
-- The game ends when a code-completing placement empties the placer's hand, when a draw takes the last pile card (at once, at the current scores, no bonus), or when five distinct codes exist in total (the whole last batch is scored first). Only a player who emptied their hand by a code placement receives the hand-empty bonus.
+- The game ends when a code-completing placement empties the placer's hand, when a draw takes the last pile card (at once, at the current scores, no bonus), or when the target number of distinct codes is reached (**5** by default, configurable `1–48` in setup; the whole last batch is scored first). Only a player who emptied their hand by a code placement receives the hand-empty bonus.
 - Ties share a rank (1, 1, 3, 4).
+- Older saves omit the new optional setup fields (`startingHandSize`, `completedCodeLimit`, `turnOrder`, custom `scoring`) and continue to replay with the default rules.
 
 ## Provisional scoring notice
 
@@ -113,17 +114,17 @@ These come from `.kiro/specs/qroker-playable-game/requirements.md`. A provisiona
 | OQ-2 | Orientation of the 4 neutral cards | All at 0°. |
 | OQ-3 | Valid starting four cards | Closed. The starting group never scores, opens no predictions and counts zero toward the code limit. No redeal. |
 | OQ-4 | First-round draw exemption | Resolved by the owner. No exemption: the draw rule applies from the first placement. |
-| OQ-5 | First seat, direction, and whether the placer predicts | `P0` first, increasing order. All 4 seats predict, including the placer. |
+| OQ-5 | First seat, direction, and whether the placer predicts | Defaults to `P0` first in increasing order (`P0..P3`); setup also supports manual or randomized turn order. All 4 seats predict, including the placer. |
 | OQ-6 | Numbering of tied ranks | Competition ranking (1, 1, 3, 4). |
 | OQ-7 | UI framework and bundler | Vite, no UI framework. |
 | OQ-8 | Number of AI players | 3 AI plus 1 human by default. Setup allows 1 to 4 human seats. |
 | OQ-9 | Localization | Korean and English. |
-| OQ-10 | Score table and hand-empty bonus | Placeholder `[10, 5, 4, 3, 2, 1]` and bonus 5, configurable, decided later. |
+| OQ-10 | Score table and hand-empty bonus | Default `[10, 5, 4, 3, 2, 1]` and bonus 5, editable per match in setup; final balance decision still open. |
 | OQ-11 | Headless DOM test environment and browser tests | `happy-dom` per test file, plus Playwright for real-browser checks. `happy-dom` is not a real browser. |
 | OQ-12 | Depth of the code visualization | Schematic only. No pixel rendering through the optical module. |
-| OQ-13 | Third AI tier | `BEGINNER` and `ADVANCED` ship now. `EXPERT` is planned later. |
+| OQ-13 | Third AI tier | `BEGINNER`, `ADVANCED`, and Bayesian `EXPERT` all ship now (see [spec-delta.md](game/spec-delta.md)). |
 | OQ-14 | Disclosure of prediction values after the game | Never disclosed. |
 | OQ-15 | Board row direction | Row 1 at the top. |
-| OQ-16 | Hand size and shared code limit | Closed. `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` are fixed rules for `RULES_VERSION` 3 and 4. |
+| OQ-16 | Hand size and shared code limit | Defaults are `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` for `RULES_VERSION = 4`; setup allows overriding them (`1–12` cards, `1–48` codes) for new games. |
 
 The design also leaves one open question for the owner: whether to hide the seed while a game is in progress. The default is to display it.
