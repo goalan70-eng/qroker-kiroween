@@ -99,7 +99,12 @@ async function decodeArrayBuffer(context: AudioContext, data: ArrayBuffer): Prom
 
 async function decodeTrack(context: AudioContext, track: BgmTrack): Promise<AudioBuffer | null> {
   if (track.data !== undefined) return decodeArrayBuffer(context, track.data);
-  return decodeDataUrl(context, track.url);
+  try {
+    const url = track.loadUrl ? await track.loadUrl() : track.url;
+    return decodeDataUrl(context, url);
+  } catch {
+    return null;
+  }
 }
 
 export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
@@ -126,7 +131,8 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
   let bgmGain: GainNode | undefined;
 
   let bgmSource: AudioBufferSourceNode | null = null;
-  let playingTrackId: string | null = null;
+  let playingTrack: BgmTrack | null = null;
+  let loadingTrack: BgmTrack | null = null;
   let bgmToken = 0;
   let disposed = false;
 
@@ -150,26 +156,31 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
       // Ignore already-stopped nodes.
     }
     bgmSource = null;
-    playingTrackId = null;
+    playingTrack = null;
   }
 
-  function startLoopingBuffer(trackId: string, buffer: AudioBuffer): void {
+  function startLoopingBuffer(track: BgmTrack, buffer: AudioBuffer): void {
     if (disposed || !context || !bgmGain) return;
     if (context.state !== 'running') return;
     if (effectiveGain(settings.bgmVolume, settings.bgmMuted) <= 0) return;
-    if (playingTrackId === trackId && bgmSource !== null) return;
     stopBgmSource();
     try {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
+      const region = track.loopRegion;
+      if (region && region.start >= 0 && region.start < region.end && region.end <= buffer.duration) {
+        // Play from zero once, then wrap to the first sample after the intro.
+        source.loopStart = region.start;
+        source.loopEnd = region.end;
+      }
       source.connect(bgmGain);
       source.start();
       bgmSource = source;
-      playingTrackId = trackId;
+      playingTrack = track;
     } catch {
       bgmSource = null;
-      playingTrackId = null;
+      playingTrack = null;
     }
   }
 
@@ -177,29 +188,26 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     if (disposed) return;
     const desired = resolveBgmTrack(mergedTracks, settings.bgmTrackId);
     const gain = effectiveGain(settings.bgmVolume, settings.bgmMuted);
-    if (!desired || gain <= 0) {
-      bgmToken++;
-      stopBgmSource();
-      return;
-    }
-    if (!context || context.state !== 'running') return;
-    if (playingTrackId === desired.id && bgmSource !== null) return;
+    // Muting changes gain only. Keep the selected track's position through the intro and loop.
+    if (desired !== null && (playingTrack === desired || loadingTrack === desired)) return;
+    const token = ++bgmToken;
+    loadingTrack = null;
+    stopBgmSource();
+    if (!desired || gain <= 0 || !context || context.state !== 'running') return;
 
     const cached = bgmBuffers.get(desired.id);
     if (cached) {
-      startLoopingBuffer(desired.id, cached);
+      startLoopingBuffer(desired, cached);
       return;
     }
 
-    stopBgmSource();
-    const audio = context;
-    const token = ++bgmToken;
-    void decodeTrack(audio, desired).then((buffer) => {
-      if (disposed || token !== bgmToken || !buffer) return;
+    loadingTrack = desired;
+    void decodeTrack(context, desired).then((buffer) => {
+      if (disposed || token !== bgmToken) return;
+      loadingTrack = null;
+      if (!buffer) return;
       bgmBuffers.set(desired.id, buffer);
-      const stillDesired = resolveBgmTrack(mergedTracks, settings.bgmTrackId);
-      if (stillDesired?.id !== desired.id) return;
-      startLoopingBuffer(desired.id, buffer);
+      startLoopingBuffer(desired, buffer);
     });
   }
 

@@ -188,12 +188,12 @@ describe('sanitizeSetupPrefs', () => {
 });
 
 describe('source', () => {
-  it('imports core/types only and uses no storage, console or global', () => {
+  it('uses only pure core dependencies and no storage, console or global', () => {
     const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'setup-model.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|[^:])\/\/.*$/gm, '$1');
     const imports = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-    expect(imports).toEqual(['../core/types']);
+    expect(imports.sort()).toEqual(['../core/geometry', '../core/score', '../core/types']);
     expect(source).not.toMatch(/\b(?:localStorage|sessionStorage|console|globalThis|window|document|Math\s*\.\s*random|Date|crypto)\b/);
   });
 });

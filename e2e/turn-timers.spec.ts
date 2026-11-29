@@ -1,9 +1,8 @@
-import { expect, test } from './helpers/game';
+import { expect, selectLanguage, test } from './helpers/game';
 
 test('each seat gets its configured placement and prediction clock after handoff', async ({ page }) => {
   await page.clock.install();
   await page.goto('/');
-  await page.locator('.setup-advanced summary').click();
   const place = page.locator('#setup-placement-seconds');
   const guess = page.locator('#setup-prediction-seconds');
   await expect(place).toHaveValue('20');
@@ -12,7 +11,6 @@ test('each seat gets its configured placement and prediction clock after handoff
   await guess.fill('4');
   await page.locator('#setup-humans-4').check();
   await page.reload();
-  await page.locator('.setup-advanced summary').click();
   await expect(place).toHaveValue('7');
   await expect(guess).toHaveValue('4');
   await page.locator('#setup-seed').fill('1');
@@ -65,12 +63,112 @@ test('each seat gets its configured placement and prediction clock after handoff
   for (const cell of await earned.all()) await expect(cell).toBeInViewport({ ratio: 1 });
 });
 
+for (const unlimitedPhase of ['placement', 'prediction'] as const) {
+  test('supports unlimited ' + unlimitedPhase + ' independently and saves the preference', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/');
+    const placement = page.locator('#setup-placement-seconds');
+    const prediction = page.locator('#setup-prediction-seconds');
+    const unlimited = page.locator('#setup-' + unlimitedPhase + '-seconds-unlimited');
+    const numeric = unlimitedPhase === 'placement' ? placement : prediction;
+    await numeric.fill('9');
+    await unlimited.check();
+    await expect(numeric).toBeDisabled();
+    await unlimited.uncheck();
+    await expect(numeric).toHaveValue('9');
+    await unlimited.check();
+    await page.reload();
+    await expect(unlimited).toBeChecked();
+    await expect(numeric).toBeDisabled();
+    await page.locator('#setup-humans-4').check();
+    await page.locator('#setup-seed').fill('1');
+    await page.locator('#setup-start').click();
+
+    const timers = page.locator('.seat-timer');
+    const gate = page.locator('#privacy-gate-ack');
+    await expect(timers).toHaveCount(unlimitedPhase === 'placement' ? 0 : 4);
+    if (unlimitedPhase === 'placement') {
+      await page.reload();
+      await page.locator('#resume-continue').click();
+      if (await gate.isVisible()) await gate.click();
+      await expect(page.locator('.hand-card').first()).toBeVisible();
+      await page.clock.fastForward(30_000);
+      await expect(timers).toHaveCount(0);
+    }
+
+    for (const [rank, col] of [['6',3], ['4',4]] as const) {
+      if (await gate.isVisible()) await gate.click();
+      await page.locator('.hand-card').filter({ hasText: '♣' }).filter({
+        has: page.locator('.card-face__rank').filter({ hasText: new RegExp('^' + rank + '$') }),
+      }).click();
+      await page.locator('.board-cell[data-row="2"][data-col="' + col + '"]').click();
+      if (rank === '4') await page.locator('.placement-button--rotate').click();
+      await page.locator('.placement-button--confirm').click();
+    }
+    if (await gate.isVisible()) await gate.click();
+    await expect(page.locator('.guess-input')).toBeVisible();
+    const countdown = page.locator('.guess-heading [role=timer]');
+    if (unlimitedPhase === 'prediction') {
+      await page.clock.fastForward(30_000);
+      await expect(timers).toHaveCount(0);
+      await expect(countdown).toHaveCount(0);
+    } else {
+      await expect(countdown).toBeVisible();
+    }
+    await page.locator('.guess-input').fill('28');
+    await expect(page.locator('#guess-submit')).toBeEnabled();
+    await page.locator('#guess-submit').click();
+    await expect(gate).toBeVisible();
+  });
+}
+
+test('mobile reveal displays four scores and advances after ten seconds', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.clock.install();
+  await page.goto('/');
+  await page.locator('#setup-humans-4').check();
+  await page.locator('#setup-seed').fill('1');
+  await page.locator('#setup-start').click();
+  const gate = page.locator('#privacy-gate-ack');
+
+  for (const [rank, col] of [['6', 3], ['4', 4]] as const) {
+    if (await gate.isVisible()) await gate.click();
+    await page.locator('.hand-card').filter({ hasText: '♣' }).filter({
+      has: page.locator('.card-face__rank').filter({ hasText: new RegExp('^' + rank + '$') }),
+    }).click();
+    await page.locator('.board-cell[data-row="2"][data-col="' + col + '"]').click();
+    if (rank === '4') await page.locator('.placement-button--rotate').click();
+    await page.locator('.placement-button--confirm').click();
+  }
+  for (const value of ['28', '29', '30', '31']) {
+    if (await gate.isVisible()) await gate.click();
+    await page.locator('.guess-input').fill(value);
+    await page.locator('#guess-submit').click();
+  }
+
+  const table = page.getByRole('table', { name: 'Scores by round' });
+  const next = page.locator('#reveal-continue');
+  await expect(table).toBeInViewport({ ratio: 1 });
+  await expect(table.getByRole('columnheader')).toHaveCount(7);
+  await expect(table.getByRole('columnheader').last()).toHaveText('Total');
+  const rows = table.locator('tbody tr');
+  await expect(rows).toHaveCount(4);
+  for (const [i, points] of [10, 5, 4, 3].entries()) {
+    await expect(rows.nth(i).locator('td')).toHaveText([String(points), '–', '–', '–', '–', String(points)]);
+  }
+  await expect(next).toHaveText(/Continue .*s/);
+  await page.clock.fastForward(8000);
+  await expect(next).toBeVisible();
+  await page.clock.fastForward(2200);
+  await expect(next).toHaveCount(0);
+  await expect(gate).toBeVisible();
+});
+
 test('mobile setup accepts valid seconds and displays the countdown beside the score', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.locator('#shell-language').selectOption('ko');
-  await page.getByText('상세 설정', { exact: true }).click();
-  const place = page.getByLabel('카드 배치 시간(초)', { exact: true });
+  await selectLanguage(page, 'ko');
+  const place = page.getByRole('spinbutton', { name: '배치 시간(초)', exact: true });
   await place.fill('0');
   await page.locator('#setup-start').click();
   await expect(place).toBeFocused();

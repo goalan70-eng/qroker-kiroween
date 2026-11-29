@@ -16,15 +16,10 @@
  * therefore throws a `RangeError` instead of guessing a seat.
  */
 
-import type { PlayerId } from './types';
+import { DEFAULT_TURN_ORDER, type PlayerId, type TurnOrder } from './types';
 
 /** The four seats in turn order. */
-export const SEATS: readonly [PlayerId, PlayerId, PlayerId, PlayerId] = Object.freeze([
-  'P0',
-  'P1',
-  'P2',
-  'P3',
-] as const) as readonly [PlayerId, PlayerId, PlayerId, PlayerId];
+export const SEATS = DEFAULT_TURN_ORDER;
 
 /** True if `value` is one of the four seat ids `'P0'`, `'P1'`, `'P2'`, `'P3'`. Accepts any runtime value. */
 export function isPlayerId(value: unknown): value is PlayerId {
@@ -32,16 +27,16 @@ export function isPlayerId(value: unknown): value is PlayerId {
 }
 
 /**
- * The seat that follows `current` in the fixed cyclic order P0 -> P1 -> P2 -> P3 -> P0.
+ * The seat that follows `current` in the configured cyclic order.
  *
  * Throws a `RangeError` if `current` is not one of the four seat ids (see the module comment).
  */
-export function nextSeat(current: PlayerId): PlayerId {
-  const index = (SEATS as readonly unknown[]).indexOf(current);
+export function nextSeat(current: PlayerId, order: TurnOrder = SEATS): PlayerId {
+  const index = order.indexOf(current);
   if (index < 0) {
     throw new RangeError(`nextSeat: not a seat id: ${describe(current)}`);
   }
-  return SEATS[(index + 1) % SEATS.length] as PlayerId;
+  return order[(index + 1) % order.length] as PlayerId;
 }
 
 function describe(value: unknown): string {

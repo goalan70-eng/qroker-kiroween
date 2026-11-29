@@ -84,7 +84,7 @@ export function actingSeats(state: GameState): readonly PlayerId[] {
       return [state.turn];
     case 'GUESS_COLLECT': {
       const submitted = state.pending?.guesses ?? {};
-      return SEATS.filter((seat) => submitted[seat] === undefined);
+      return (state.config.turnOrder ?? SEATS).filter((seat) => submitted[seat] === undefined);
     }
     case 'REVEAL':
       return [state.lastReveal?.placer ?? state.turn];
@@ -147,7 +147,7 @@ function reducePlace(state: GameState, action: Extract<Action, { type: 'PLACE' }
   if (codes.length >= 1) {
     const pending: PendingBatch = {
       placer: player, codes, guesses: {},
-      endsGame: drawn.hand.length === 0 || scoredGroups.length >= COMPLETED_CODE_LIMIT,
+      endsGame: drawn.hand.length === 0 || scoredGroups.length >= (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT),
     };
     return ok({ ...next, phase: 'GUESS_COLLECT', pending });
   }
@@ -162,7 +162,7 @@ function reducePlace(state: GameState, action: Extract<Action, { type: 'PLACE' }
   }
   if (drawn.deck.length === 0) return ok({ ...next, phase: 'ENDED' });
   // Step 9: the turn passes on.
-  return ok({ ...next, turn: nextSeat(player) });
+  return ok({ ...next, turn: nextSeat(player, state.config.turnOrder) });
 }
 
 /** Validates one submission against the batch. Returns the normalized guesses (one per Quad_Key, batch order). */
@@ -254,7 +254,7 @@ function reduceAck(state: GameState): Result<GameState> {
   if (state.phase !== 'REVEAL') return fail('WRONG_PHASE', `ACK_REVEAL is not available in phase ${state.phase}`);
   const placer = state.lastReveal?.placer ?? state.turn;
   const log: readonly Action[] = [...state.log, { type: 'ACK_REVEAL' }];
-  return ok({ ...state, phase: 'PLACEMENT', turn: nextSeat(placer), log });
+  return ok({ ...state, phase: 'PLACEMENT', turn: nextSeat(placer, state.config.turnOrder), log });
 }
 
 /**

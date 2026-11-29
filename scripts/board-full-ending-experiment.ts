@@ -106,8 +106,8 @@ export function buildVariants(): void {
   patchFile(join(WORK, 'v6new/src/game/core/engine.ts'), [
     ['const board = placed.value;', 'const board = placed.value;\n  const boardFull = board.every((cell) => cell !== null);'],
     [
-      'endsGame: drawn.hand.length === 0 || scoredGroups.length >= COMPLETED_CODE_LIMIT,',
-      'endsGame: drawn.hand.length === 0 || scoredGroups.length >= COMPLETED_CODE_LIMIT || boardFull,',
+      'endsGame: drawn.hand.length === 0 || scoredGroups.length >= (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT),',
+      'endsGame: drawn.hand.length === 0 || scoredGroups.length >= (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT) || boardFull,',
     ],
     [
       "if (drawn.deck.length === 0) return ok({ ...next, phase: 'ENDED' });",
@@ -116,12 +116,12 @@ export function buildVariants(): void {
   ]);
   patchFile(join(WORK, 'v6new/src/game/sim/play-game.ts'), [
     [
-      'state.scoredGroups.length < COMPLETED_CODE_LIMIT) {',
-      'state.scoredGroups.length < COMPLETED_CODE_LIMIT && !state.board.every((cell) => cell !== null)) {',
+      'state.scoredGroups.length < (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT)) {',
+      'state.scoredGroups.length < (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT) && !state.board.every((cell) => cell !== null)) {',
     ],
     [
-      'const shouldEnd = state.hands[batch.placer]?.length === 0 || state.scoredGroups.length >= COMPLETED_CODE_LIMIT;',
-      'const shouldEnd = state.hands[batch.placer]?.length === 0 || state.scoredGroups.length >= COMPLETED_CODE_LIMIT || state.board.every((cell) => cell !== null);',
+      'const shouldEnd = state.hands[batch.placer]?.length === 0 || state.scoredGroups.length >= (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT);',
+      'const shouldEnd = state.hands[batch.placer]?.length === 0 || state.scoredGroups.length >= (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT) || state.board.every((cell) => cell !== null);',
     ],
   ]);
   console.log('variants built under', WORK);

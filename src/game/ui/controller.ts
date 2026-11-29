@@ -87,7 +87,8 @@ import { getStrategy } from '../ai/registry';
 import type { AIStrategy, AiContext } from '../ai/strategy';
 import { actingSeats, reduce } from '../core/engine';
 import { rotationChangesCorners } from '../core/fragment-layout';
-import { mix32 } from '../core/prng';
+import { mix32, mulberry32, shuffle } from '../core/prng';
+import { DEFAULT_TURN_ORDER, isTurnOrder } from '../core/types';
 import { parseSeed } from '../core/seed';
 import { deepFreeze, defaultConfig, newGame } from '../core/state';
 import type { GameState } from '../core/state';
@@ -311,7 +312,7 @@ interface Game {
 const NOOP_UNSUBSCRIBE = (): void => undefined;
 const MAX_RENDER_PASSES = 5;
 const NO_ROTATION_INFO: RotationInfoMap = Object.freeze({});
-const ALL_SEAT_IDS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
+const ALL_SEAT_IDS = DEFAULT_TURN_ORDER;
 
 /**
  * Rotation capability for each card of `view.myHand` and for no other card. The identity of these cards is already
@@ -405,12 +406,13 @@ export function createController(deps: AppDeps): Controller {
     config.seats.find((s) => s.id === seat)?.kind;
   const hasHuman = (config: GameConfig): boolean => config.seats.some((s) => s.kind === 'HUMAN');
 
-  const humanSeatsOf = (config: GameConfig): PlayerId[] => config.seats.filter((s) => s.kind === 'HUMAN').map((s) => s.id);
+  const humanSeatsOf = (config: GameConfig): PlayerId[] =>
+    (config.turnOrder ?? ALL_SEAT_IDS).filter(seat => seatKind(config, seat) === 'HUMAN');
 
   /**
    * The seat whose private view may be shown now (design "Controller: seat-to-show and gate"), ignoring the gate.
    * One human seat: that seat, always. Two to four: the turn seat in PLACEMENT when it is human; in GUESS_COLLECT the
-   * first human seat (seat order) that has not submitted; otherwise `null` (AI turn, REVEAL, ENDED). No human: `null`.
+   * first human in the configured order who has not submitted; otherwise `null` (AI turn, REVEAL, ENDED). No human: `null`.
    */
   function candidateSeat(g: Game): PlayerId | null {
     const humans = humanSeatsOf(g.config);
@@ -437,6 +439,7 @@ export function createController(deps: AppDeps): Controller {
     if (humanSeatsOf(g.config).length < 2 || candidate === null) return { viewer: candidate, gate: null };
     const gate = nextGate({
       seats: g.config.seats,
+      turnOrder: g.config.turnOrder,
       phase: g.state.phase,
       turn: g.state.turn,
       guessSubmitted: viewFor(g.state, 'P0').guessSubmitted,
@@ -816,7 +819,7 @@ export function createController(deps: AppDeps): Controller {
       const created = newGame({ seed, config });
       if (!created.ok) return rejectWith(created.error.code); // the running game, if any, is untouched
       invalidate();
-      game = { state: created.value, config };
+      game = { state: created.value, config: created.value.config };
       lastAccepted = null;
       // No gate at game start: the person who started the game holds the device and is the first Seat to show, so that
       // Seat (when there is one) counts as the last private Seat. If an AI moves first, the first human Seat gets a gate.
@@ -830,6 +833,10 @@ export function createController(deps: AppDeps): Controller {
         ...currentPrefs,
         placementSeconds: setupPrefs.placementSeconds,
         predictionSeconds: setupPrefs.predictionSeconds,
+        scoring: setupPrefs.scoring,
+        turnOrder: setupPrefs.turnOrder,
+        startingHandSize: setupPrefs.startingHandSize,
+        completedCodeLimit: setupPrefs.completedCodeLimit,
       }) : currentPrefs;
       setModel({ lastError: null, aiStalled: false, resume: null, setupPrefs: displayPrefs });
     } finally {
@@ -848,7 +855,7 @@ export function createController(deps: AppDeps): Controller {
   /**
    * Setup screen start (task 19.1). Order: validate the options (`INVALID_CONFIG`), parse the seed text (`SEED_EMPTY`
    * for empty or whitespace-only text; `parseSeed` hashes any other non-decimal text), then `begin`, where `newGame`
-   * stays the final authority. `rulesVersion` and the score configuration are those of `defaultConfig()`.
+   * stays the final authority. The default score configuration is used when setup has no scoring override.
    */
   function startFromSetup(options: SetupOptions): OpResult {
     if (disposed) return { ok: false, reason: 'DISPOSED' };
@@ -862,13 +869,23 @@ export function createController(deps: AppDeps): Controller {
       }
     };
     const checked = validateSetup(options);
-    if (!checked.ok) return reject('INVALID_CONFIG');
+    if (!checked.ok) return reject(checked.problems[0]?.code ?? 'INVALID_CONFIG');
     const seed = parseSeed(checked.value.seedText);
     if (!seed.ok) return reject(seed.error.code);
+    const base = defaultConfig();
+    const turnOrder = checked.value.turnOrder === 'RANDOM'
+      ? shuffle(DEFAULT_TURN_ORDER, mulberry32(deps.randomSeed()))
+      : checked.value.turnOrder;
     const config: GameConfig = {
-      ...defaultConfig(),
+      ...base,
       seats: seatsFor(checked.value),
+      ...(isTurnOrder(turnOrder) ? { turnOrder } : {}),
       identityVisibility: checked.value.identityVisibility,
+      ...(checked.value.startingHandSize === undefined ? {} : { startingHandSize: checked.value.startingHandSize }),
+      ...(checked.value.completedCodeLimit === undefined ? {} : { completedCodeLimit: checked.value.completedCodeLimit }),
+      scoreConfig: checked.value.scoring === undefined
+        ? base.scoreConfig
+        : { id: 'CUSTOM_SETUP', provisional: false, config: checked.value.scoring },
     };
     const setupPrefs = sanitizeSetupPrefs(checked.value);
     const started = begin(config, seed.value, setupPrefs);
@@ -1204,15 +1221,14 @@ export interface AppHandle {
  * come from `deps.renderer`, the composition host of task 19.4 (`screens/game.ts`, passed by `main.ts`). No game starts
  * automatically: the setup screen starts one through `startFromSetup`.
  *
- * Integration with the shell: `mountShell` is unchanged. It applies the start language and handles the selector;
+ * Integration with the shell: it applies the start language and handles the selector;
  * a `change` listener forwards the chosen language to the controller so that the model follows, and every render
  * calls `shell.applyLanguage(model.language)` (texts and `<html lang>` change in place, the selector keeps its
  * focus). Every render runs inside `renderWithFocus`, which restores the focus to the control that had it.
  * Nothing is stored on `window` or `globalThis`.
  */
-export function mountApp(root: HTMLElement, deps: MountDeps): AppHandle {
+export function mountApp(root: HTMLElement, deps: MountDeps, shell = mountShell(root, deps)): AppHandle {
   const { doc } = deps;
-  const shell = mountShell(root, { languages: deps.languages, doc });
   const controller = createController({
     playSound: deps.playSound,
     schedule: deps.schedule,

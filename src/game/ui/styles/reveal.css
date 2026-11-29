@@ -112,6 +112,35 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+/* The mobile table shows all four players and the full round history without horizontal scrolling. */
+.round-score-sheet { display: none; }
+@media (max-width: 63.999rem), (hover: none) {
+  .reveal .reveal-points,
+  .end .end-batch-points { display: none; }
+  .round-score-sheet { display: grid; gap: .5rem; min-inline-size: 0; }
+  .round-scores {
+    display: table;
+    inline-size: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .round-scores caption {
+    padding-block: .3rem;
+    color: var(--felt);
+    font-weight: 700;
+    text-align: start;
+  }
+  .round-scores thead { color: var(--stock); background: var(--felt); }
+  .round-scores tr { border-block-end: 1px solid var(--rule); }
+  .round-scores :is(th, td) { padding: .24rem .14rem; text-align: center; overflow-wrap: anywhere; }
+  .round-scores th:first-child { inline-size: 28%; text-align: start; overflow-wrap: anywhere; }
+  .round-scores th.round-scores__total { inline-size: 15%; }
+  .round-scores__total { font-weight: 750; }
+  .round-scores td.round-scores__total { background: #e8eddd; }
+}
+
 .reveal-continue {
   box-sizing: border-box;
   min-inline-size: var(--touch-min);

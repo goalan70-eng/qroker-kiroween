@@ -13,7 +13,7 @@
 // check`.
 
 export const en = Object.freeze({
-  'help.figure.hand': 'Choose one of the three cards in your hand.',
+  'help.figure.hand': 'Choose a card from your hand.',
   'help.figure.placement': 'The dots mark legal spaces. Select one beside an existing card, then confirm.',
   'help.figure.code': 'The four corner fragments meet in the center. Aim the scanner at the complete square.',
 
@@ -27,7 +27,7 @@ export const en = Object.freeze({
 
   'help.s2.title': 'The board',
   'help.s2.body':
-    'The board is an 8×8 grid with columns A to H. At the start, 4 neutral cards lie in the middle of the board. Neutral cards belong to nobody. Each player starts with three cards.',
+    'The board is an 8×8 grid with columns A to H. At the start, 4 neutral cards lie in the middle of the board. Neutral cards belong to nobody. By default, each player starts with three cards. Set a different starting hand size in Advanced settings.',
 
   'help.s3.title': 'Where a card can go',
   'help.s3.body':
@@ -59,7 +59,7 @@ export const en = Object.freeze({
 
   'help.s10.title': 'End of the game and ranking',
   'help.s10.body':
-    'The game ends when a player has no cards left in hand or the players have completed at least five codes in total. Every code from the last placement is scored first. Only a player who empties their hand receives an end bonus. If the last card is drawn, the game ends immediately at the current scores. Players are ranked by final score, highest first. Players with equal scores share the same rank, and there is no further tiebreak.',
+    'The game ends when a player has no cards left in hand or the players reach the completed-code target (five codes in total by default). Set a different target in Advanced settings. Every code from the last placement is scored first. Only a player who empties their hand receives an end bonus. If the last card is drawn, the game ends immediately at the current scores. Players are ranked by final score, highest first. Players with equal scores share the same rank, and there is no further tiebreak.',
 
   'help.visibility.title': 'Card visibility option',
   'help.visibility.body':
@@ -70,7 +70,7 @@ export const en = Object.freeze({
 
 export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
-  'help.figure.hand': '손패 세 장 중 놓을 카드 한 장을 고르세요.',
+  'help.figure.hand': '손패에서 놓을 카드 한 장을 고르세요.',
   // REVIEW: new text, needs native-speaker check
   'help.figure.placement': '점이 찍힌 칸에 놓을 수 있습니다. 기존 카드 옆의 칸을 고른 뒤 배치를 확정하세요.',
   // REVIEW: new text, needs native-speaker check
@@ -92,7 +92,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'help.s2.title': '보드',
   // REVIEW: new text, needs native-speaker check
   'help.s2.body':
-    '보드는 열 A부터 H까지의 8×8 격자입니다. 게임을 시작할 때 중립 카드 4장이 보드 가운데에 놓여 있습니다. 중립 카드는 누구의 것도 아닙니다. 각 플레이어는 손패 세 장으로 시작합니다.',
+    '보드는 열 A부터 H까지의 8×8 격자입니다. 게임을 시작할 때 중립 카드 4장이 보드 가운데에 놓여 있습니다. 중립 카드는 누구의 것도 아닙니다. 기본 설정에서는 각 플레이어가 손패 세 장으로 시작합니다. 상세 설정에서 첫 손패 수를 바꿀 수 있습니다.',
 
   // REVIEW: new text, needs native-speaker check
   'help.s3.title': '카드를 놓을 수 있는 곳',

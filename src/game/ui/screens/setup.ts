@@ -24,6 +24,7 @@
 //       fieldset.setup-ai: legend + one `div.setup-ai-row` per AI seat with label[for=setup-difficulty-<seat>] and
 //         select#setup-difficulty-<seat> (BEGINNER, ADVANCED), or a text when no seat is AI
 //       fieldset.setup-visibility: legend + radios #setup-visibility-OWNER_ONLY / -BLIND, hint and blind feedback selector
+//       details.setup-order-panel: turn-order mode and four manual position selectors
 //       p.setup-general-error[role=alert]
 //       button#setup-start[type=submit]
 // Tab order is the DOM order. Enter in the seed field starts. Every control has `id` and `data-focus-key`, so
@@ -46,13 +47,14 @@
 // Imports: ui/, i18n/, core/view and core/types only (the screen import rule); the seed is never parsed here.
 
 import { isBlindMode } from '../../core/types';
-import type { ErrorCode, PlayerId } from '../../core/types';
+import type { ErrorCode, TurnOrder } from '../../core/types';
 import { errorMessageKey } from '../../i18n';
+import { DEFAULT_TURN_ORDER, isGameLimit } from '../../core/types';
 import type { Lang, StringKey } from '../../i18n';
 import type { Translate } from '../components/card-face';
 import { createH, renderWithFocus } from '../dom';
 import type { CreateDoc, FocusDoc } from '../dom';
-import { DEFAULT_PLACEMENT_SECONDS, DEFAULT_PREDICTION_SECONDS, MAX_TURN_SECONDS, validTurnSeconds, aiSeatIds, MAX_HUMANS, MIN_HUMANS, sanitizeSetupPrefs, SETUP_DIFFICULTIES, SETUP_VISIBILITIES } from '../setup-model';
+import { DEFAULT_PLACEMENT_SECONDS, DEFAULT_PREDICTION_SECONDS, MAX_TURN_SECONDS, validTurnSeconds, DEFAULT_SETUP_SCORING, readSetupScoring, SETUP_LIMITS, aiSeatIds, MAX_HUMANS, MIN_HUMANS, sanitizeSetupPrefs, SETUP_DIFFICULTIES, SETUP_VISIBILITIES } from '../setup-model';
 import type { SetupOptions, SetupPrefs } from '../setup-model';
 
 /** The part of the controller's `OpResult` the screen reads. */
@@ -98,6 +100,7 @@ export interface SetupHandle {
 export const SETUP_STRING_KEYS = [
   'setup.title',
   'setup.goal',
+  'setup.goalGuess',
   'setup.seed.label',
   'setup.seed.hint',
   'setup.seed.random',
@@ -120,8 +123,31 @@ export const SETUP_STRING_KEYS = [
   'setup.visibility.hint',
   'setup.visibility.blindHint',
   'setup.advanced',
+  'setup.timer.legend',
+  'setup.score.legend',
+  'setup.rules.legend',
+  'setup.order.label',
+  'setup.order.method',
+  'setup.order.manual',
+  'setup.order.random',
+  'setup.order.position',
+  'common.seat.player',
+  'setup.order.manualHint',
+  'setup.order.randomHint',
+  'common.seat.human',
+  'setup.rules.hand',
+  'setup.rules.codes',
+  'setup.rules.hint',
+  'setup.rules.invalid',
+  'setup.score.exact',
+  'setup.score.error',
+  'setup.score.bonus',
+  'setup.score.hint',
+  'setup.score.invalid',
+  'setup.score.reset',
   'setup.timer.placement',
   'setup.timer.prediction',
+  'setup.timer.unlimited',
   'setup.timer.hint',
   'setup.timer.invalid',
   'setup.start',
@@ -130,7 +156,7 @@ export const SETUP_STRING_KEYS = [
   'common.difficulty.EXPERT',
 ] as const satisfies readonly StringKey[];
 
-const SEATS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
+const SEATS = DEFAULT_TURN_ORDER;
 
 const DIFFICULTY_KEYS: Readonly<Record<string, StringKey>> = {
   BEGINNER: 'common.difficulty.BEGINNER',
@@ -172,10 +198,9 @@ const setChecked = (el: HTMLElement, checked: boolean): void => {
   (el as unknown as { checked: boolean }).checked = checked;
 };
 const setDisabled = (el: HTMLElement, disabled: boolean): void => {
-  // Only ever turned on (a started setup stays inert until disposed), so there is no `removeAttribute` here.
-  if (!disabled) return;
-  (el as unknown as { disabled: boolean }).disabled = true;
-  el.setAttribute('disabled', '');
+  (el as unknown as { disabled: boolean }).disabled = disabled;
+  if (disabled) el.setAttribute('disabled', '');
+  else el.removeAttribute('disabled');
 };
 
 interface AiRow {
@@ -207,6 +232,9 @@ export function renderSetup(
   const difficulties: unknown[] = [...prefs.difficulties];
   /** The last valid human count: it decides how many difficulty selectors are shown. */
   let shownHumans = prefs.humanCount;
+  let randomOrder = prefs.turnOrder === 'RANDOM';
+  const manualOrder: [...TurnOrder] = [...(prefs.turnOrder === 'RANDOM' ? SEATS : prefs.turnOrder ?? SEATS)];
+  const chosenOrder = () => randomOrder ? 'RANDOM' : manualOrder;
   let seedErrorCode: ErrorCode | null = null;
   let generalErrorCode: ErrorCode | null = null;
   let aiRows: AiRow[] = [];
@@ -214,13 +242,19 @@ export function renderSetup(
   const notifyPrefs = (): void => {
     const times = timerValues();
     if (!validTurnSeconds(times.placementSeconds) || !validTurnSeconds(times.predictionSeconds)) return;
-    options.onPrefsChange?.(sanitizeSetupPrefs({ humanCount: humansRaw, difficulties, identityVisibility: visibilityRaw, ...times }));
+    const scoring = readSetupScoring(scoringValues());
+    if (scoring === undefined || invalidRuleField()) return;
+    options.onPrefsChange?.(sanitizeSetupPrefs({
+      humanCount: humansRaw, difficulties, identityVisibility: visibilityRaw, scoring, turnOrder: chosenOrder(), ...times, ...ruleValues(),
+    }));
   };
 
   // ---- controls -------------------------------------------------------------------------------------------
 
   const titleEl = h('h2', { id: 'setup-title', class: 'setup-title' });
-  const goalEl = h('p', { class: 'setup-goal' });
+  const goalPlace = h('span');
+  const goalGuess = h('span');
+  const goalEl = h('p', { class: 'setup-goal' }, goalPlace, ' ', goalGuess);
 
   const seedLabel = h('label', { class: 'setup-label', attrs: { for: 'setup-seed' } });
   const seedInput = h('input', {
@@ -388,12 +422,30 @@ export function renderSetup(
     visibilityHint,
   );
 
-  const advancedSummary = h('summary', { class: 'setup-advanced-summary' });
+  let scrollToAdvanced = false;
+  const advancedSummary = h('summary', {
+    class: 'setup-advanced-summary setup-options-summary',
+    on: { click: () => { scrollToAdvanced = !advanced.hasAttribute('open'); } },
+  });
+  const timerLegend = h('legend', { class: 'setup-legend' });
   const timerHint = h('p', { id: 'setup-timer-hint', class: 'setup-hint' });
   const timerError = h('p', { id: 'setup-timer-error', class: 'setup-error', attrs: { role: 'alert' } });
   let timerInvalid = false;
-  function secondsField(id: string, seconds: number) {
-    const label = h('label', { class: 'setup-label', attrs: { for: id } });
+  function secondsField(id: string, seconds: number | null | undefined, defaultSeconds: number) {
+    const label = h('label', { id: id + '-label', class: 'setup-label', attrs: { for: id } });
+    const unlimitedLabel = h('label', { id: id + '-unlimited-label', attrs: { for: id + '-unlimited' } });
+    const unlimited = h('input', {
+      id: id + '-unlimited',
+      attrs: { type: 'checkbox' },
+      aria: { labelledby: id + '-label ' + id + '-unlimited-label' },
+      on: { change: () => {
+        if (disposed || inert) return;
+        const times = timerValues();
+        if (timerInvalid) timerInvalid = !validTurnSeconds(times.placementSeconds) || !validTurnSeconds(times.predictionSeconds);
+        paint();
+        notifyPrefs();
+      } },
+    });
     const control = h('input', {
       id, focusKey: id, class: 'setup-input',
       attrs: { type: 'number', inputmode: 'numeric', min: 1, max: MAX_TURN_SECONDS, step: 1, required: true },
@@ -408,16 +460,154 @@ export function renderSetup(
         change: () => { if (!disposed && !inert) notifyPrefs(); },
       },
     });
-    setValue(control, String(seconds));
-    return { label, control, field: h('div', { class: 'setup-field' }, label, control) };
+    setValue(control, String(seconds ?? defaultSeconds));
+    setChecked(unlimited, seconds === null);
+    const read = (): number | null => (unlimited as HTMLInputElement).checked ? null : Number(valueOf(control));
+    return {
+      label, control, unlimited, unlimitedLabel, read,
+      field: h('div', { class: 'setup-field' }, label, control,
+        h('div', { class: 'setup-timer-unlimited' }, unlimited, unlimitedLabel)),
+    };
   }
-  const placementTime = secondsField('setup-placement-seconds', prefs.placementSeconds ?? DEFAULT_PLACEMENT_SECONDS);
-  const predictionTime = secondsField('setup-prediction-seconds', prefs.predictionSeconds ?? DEFAULT_PREDICTION_SECONDS);
+  const placementTime = secondsField('setup-placement-seconds', prefs.placementSeconds, DEFAULT_PLACEMENT_SECONDS);
+  const predictionTime = secondsField('setup-prediction-seconds', prefs.predictionSeconds, DEFAULT_PREDICTION_SECONDS);
   function timerValues() {
-    return { placementSeconds: Number(valueOf(placementTime.control)), predictionSeconds: Number(valueOf(predictionTime.control)) };
+    return { placementSeconds: placementTime.read(), predictionSeconds: predictionTime.read() };
   }
-  const advanced = h('details', { class: 'setup-advanced' }, advancedSummary,
+  const timers = h('fieldset', { class: 'setup-group setup-timers' }, timerLegend,
     h('div', { class: 'setup-timer-fields' }, placementTime.field, predictionTime.field), timerHint, timerError);
+
+  const scoreLegend = h('legend', { class: 'setup-legend' });
+  const scoreHint = h('p', { id: 'setup-score-hint', class: 'setup-hint' });
+  const scoreError = h('p', { id: 'setup-score-error', class: 'setup-error', attrs: { role: 'alert' } });
+  let scoreInvalid = false;
+  const rulesLegend = h('legend', { class: 'setup-legend' });
+  const rulesHint = h('p', { id: 'setup-rules-hint', class: 'setup-hint' });
+  const rulesError = h('p', { id: 'setup-rules-error', class: 'setup-error', attrs: { role: 'alert' } });
+  let rulesInvalid = false;
+
+  function advancedNumber(id: string, initial: number, range?: { min: number; max: number }) {
+    const label = h('label', { class: 'setup-label', attrs: { for: id } });
+    const control = h('input', {
+      id, focusKey: id, class: 'setup-input',
+      attrs: { type: 'number', min: range?.min ?? 0, max: range?.max, step: range ? 1 : 'any',
+        inputmode: range ? 'numeric' : 'decimal', required: true },
+      aria: { describedby: range ? 'setup-rules-hint setup-rules-error' : 'setup-score-hint setup-score-error' },
+      on: {
+        input: () => {
+          if (inert || disposed || (!scoreInvalid && !rulesInvalid)) return;
+          if (scoreInvalid) scoreInvalid = readSetupScoring(scoringValues()) === undefined;
+          if (rulesInvalid) rulesInvalid = invalidRuleField() !== undefined;
+          paint();
+        },
+        change: () => { if (!disposed && !inert) notifyPrefs(); },
+      },
+    });
+    setValue(control, String(initial));
+    return {
+      label, control,
+      read: () => valueOf(control).trim() === '' ? NaN : Number(valueOf(control)),
+      field: h('div', { class: 'setup-field' }, label, control),
+    };
+  }
+  const initialScoring = prefs.scoring ?? DEFAULT_SETUP_SCORING;
+  const rewardFields = initialScoring.rewardByError.map((points, i) => advancedNumber('setup-score-error-' + i, points));
+  const bonusField = advancedNumber('setup-score-bonus', initialScoring.handEmptyBonus);
+  function scoringValues() {
+    return { rewardByError: rewardFields.map(field => field.read()), handEmptyBonus: bonusField.read() };
+  }
+
+  const handSize = advancedNumber('setup-starting-hand-size', prefs.startingHandSize ?? SETUP_LIMITS.startingHandSize.default, SETUP_LIMITS.startingHandSize);
+  const codeLimit = advancedNumber('setup-completed-code-limit', prefs.completedCodeLimit ?? SETUP_LIMITS.completedCodeLimit.default, SETUP_LIMITS.completedCodeLimit);
+  function ruleValues() {
+    return { startingHandSize: handSize.read(), completedCodeLimit: codeLimit.read() };
+  }
+  function invalidRuleField() {
+    if (!isGameLimit(handSize.read(), SETUP_LIMITS.startingHandSize)) return handSize;
+    if (!isGameLimit(codeLimit.read(), SETUP_LIMITS.completedCodeLimit)) return codeLimit;
+    return undefined;
+  }
+
+  const orderSummary = h('summary', { class: 'setup-options-summary' });
+  const orderLabel = h('label', { class: 'setup-label', attrs: { for: 'setup-turn-order-mode' } });
+  const directOption = h('option', { attrs: { value: 'MANUAL' } });
+  const randomOption = h('option', { attrs: { value: 'RANDOM' } });
+  const orderMode = h('select', {
+    id: 'setup-turn-order-mode', focusKey: 'setup-turn-order-mode', class: 'setup-select',
+    aria: { describedby: 'setup-turn-order-hint' },
+    on: {
+      change: () => {
+        if (inert || disposed) return;
+        randomOrder = valueOf(orderMode) === 'RANDOM';
+        paint();
+        notifyPrefs();
+      },
+    },
+  }, directOption, randomOption);
+  const orderHint = h('p', { id: 'setup-turn-order-hint', class: 'setup-hint' });
+  const orderRows = SEATS.map((_, index) => {
+    const id = 'setup-turn-order-' + (index + 1);
+    const label = h('label', { class: 'setup-label', attrs: { for: id } });
+    const options = SEATS.map(seat => h('option', { attrs: { value: seat } }));
+    const select = h('select', {
+      id, focusKey: id, class: 'setup-select',
+      on: {
+        change: () => {
+          if (inert || disposed || randomOrder) return;
+          const next = manualOrder.findIndex(seat => seat === valueOf(select));
+          const seat = manualOrder[next];
+          const previous = manualOrder[index];
+          if (seat === undefined || previous === undefined) return;
+          manualOrder[index] = seat;
+          manualOrder[next] = previous;
+          paint();
+          notifyPrefs();
+        },
+      },
+    }, ...options);
+    return { field: h('div', { class: 'setup-field' }, label, select), label, select, options };
+  });
+  const orderRowsSlot = h('div', { class: 'setup-turn-order' }, ...orderRows.map(row => row.field));
+
+  const orderPanel = h('details', {
+    class: 'setup-order-panel setup-options-panel', attrs: { name: 'setup-options' },
+  }, orderSummary, h('div', { class: 'setup-order-fields' },
+    h('div', { class: 'setup-field setup-turn-order-mode' }, orderLabel, orderMode),
+    orderRowsSlot, orderHint,
+  ));
+
+  const scoreReset = h('button', {
+    id: 'setup-score-reset', class: 'setup-button', attrs: { type: 'button' },
+    on: { click: () => {
+      if (inert || disposed) return;
+      rewardFields.forEach((field, i) => setValue(field.control, String(DEFAULT_SETUP_SCORING.rewardByError[i])));
+      setValue(bonusField.control, String(DEFAULT_SETUP_SCORING.handEmptyBonus));
+      setValue(handSize.control, String(SETUP_LIMITS.startingHandSize.default));
+      setValue(codeLimit.control, String(SETUP_LIMITS.completedCodeLimit.default));
+      scoreInvalid = false;
+      rulesInvalid = false;
+      repaint();
+      notifyPrefs();
+    } },
+  });
+  const scorePanel = h('fieldset', { class: 'setup-group setup-score-panel' }, scoreLegend,
+    h('div', { class: 'setup-score-fields' }, ...rewardFields.map(field => field.field), bonusField.field),
+    scoreHint, scoreError);
+  const rulesPanel = h('fieldset', { class: 'setup-group setup-score-panel' }, rulesLegend,
+    h('div', { class: 'setup-score-fields setup-rule-fields' }, handSize.field, codeLimit.field), rulesHint, rulesError);
+  const advanced = h('details', {
+    class: 'setup-advanced setup-options-panel', attrs: { name: 'setup-options' },
+    on: {
+      toggle: () => {
+        const scroll = scrollToAdvanced && advanced.hasAttribute('open');
+        scrollToAdvanced = false;
+        const view = advancedSummary.ownerDocument?.defaultView;
+        if (!disposed && scroll && view?.matchMedia?.('(max-width: 63.999rem), (hover: none)').matches) {
+          advancedSummary.scrollIntoView({ block: 'start' });
+        }
+      },
+    },
+  }, advancedSummary, h('div', { class: 'setup-advanced-fields' }, rulesPanel, scorePanel, scoreReset));
 
   const generalError = h('p', { class: 'setup-error setup-general-error', attrs: { role: 'alert' } });
   const startButton = h('button', {
@@ -446,8 +636,8 @@ export function renderSetup(
         },
       },
     },
-    h('div', { class: 'setup-fields' }, seedField, humansSet, aiSet, visibilitySet),
-    h('div', { class: 'setup-footer' }, advanced, generalError, startButton),
+    h('div', { class: 'setup-fields' }, seedField, humansSet, timers, aiSet, visibilitySet),
+    h('div', { class: 'setup-footer' }, orderPanel, advanced, generalError, startButton),
   );
   const frontispiece = h('header', { class: 'setup-cover' },
     h('div', { class: 'setup-intro' }, titleEl, goalEl),
@@ -462,7 +652,8 @@ export function renderSetup(
   /** Writes every localized text and state attribute from the closure state. Never rebuilds a control. */
   function paint(): void {
     setText(titleEl, t('setup.title'));
-    setText(goalEl, t('setup.goal'));
+    setText(goalPlace, t('setup.goal'));
+    setText(goalGuess, t('setup.goalGuess'));
     setText(seedLabel, t('setup.seed.label'));
     setText(seedHint, t('setup.seed.hint'));
     setText(seedError, seedErrorCode === null ? '' : t(errorMessageKey(seedErrorCode)));
@@ -499,12 +690,57 @@ export function renderSetup(
     }
 
     setText(advancedSummary, t('setup.advanced'));
+    setText(timerLegend, t('setup.timer.legend'));
+    setText(rulesLegend, t('setup.rules.legend'));
+    setText(orderSummary, t('setup.order.label'));
+    setText(orderLabel, t('setup.order.method'));
+    setText(directOption, t('setup.order.manual'));
+    setText(randomOption, t('setup.order.random'));
+    setText(orderHint, t(randomOrder ? 'setup.order.randomHint' : 'setup.order.manualHint'));
+    setValue(orderMode, randomOrder ? 'RANDOM' : 'MANUAL');
+    setDisabled(orderMode, inert);
+    if (randomOrder) orderRowsSlot.setAttribute('hidden', '');
+    else orderRowsSlot.removeAttribute('hidden');
+    const playerNames = SEATS.map((_, index) => {
+      if (index >= shownHumans) return 'AI ' + (index - shownHumans + 1);
+      return shownHumans === 1 ? t('common.seat.human') : t('common.seat.player', { n: index + 1 });
+    });
+    orderRows.forEach((row, index) => {
+      setText(row.label, t('setup.order.position', { n: index + 1 }));
+      row.options.forEach((option, player) => setText(option, playerNames[player] ?? ''));
+      setValue(row.select, manualOrder[index] ?? '');
+      setDisabled(row.select, inert || randomOrder);
+    });
+    setText(handSize.label, t('setup.rules.hand'));
+    setText(codeLimit.label, t('setup.rules.codes'));
+    setText(rulesHint, t('setup.rules.hint'));
+    setText(rulesError, rulesInvalid ? t('setup.rules.invalid', {
+      hands: SETUP_LIMITS.startingHandSize.min + "–" + SETUP_LIMITS.startingHandSize.max,
+      codes: SETUP_LIMITS.completedCodeLimit.min + "–" + SETUP_LIMITS.completedCodeLimit.max,
+    }) : '');
+    setDisabled(handSize.control, inert);
+    setDisabled(codeLimit.control, inert);
+    setText(scoreLegend, t('setup.score.legend'));
+    setText(scoreHint, t('setup.score.hint'));
+    setText(scoreError, scoreInvalid ? t('setup.score.invalid') : '');
+    setText(scoreReset, t('setup.score.reset'));
+    setText(bonusField.label, t('setup.score.bonus'));
+    rewardFields.forEach((field, i) => {
+      setText(field.label, i === 0 ? t('setup.score.exact') : t('setup.score.error', { n: i }));
+      setDisabled(field.control, inert);
+    });
+    setDisabled(bonusField.control, inert);
+    setDisabled(scoreReset, inert);
     setText(placementTime.label, t('setup.timer.placement'));
     setText(predictionTime.label, t('setup.timer.prediction'));
     setText(timerHint, t('setup.timer.hint'));
     setText(timerError, timerInvalid ? t('setup.timer.invalid', { n: MAX_TURN_SECONDS }) : '');
     for (const field of [placementTime, predictionTime]) {
-      field.control.setAttribute('aria-invalid', String(timerInvalid && !validTurnSeconds(Number(valueOf(field.control)))));
+      setText(field.unlimitedLabel, t('setup.timer.unlimited'));
+      setDisabled(field.unlimited, inert);
+      const seconds = field.read();
+      setDisabled(field.control, inert || seconds === null);
+      field.control.setAttribute('aria-invalid', String(timerInvalid && !validTurnSeconds(seconds)));
     }
 
     setText(generalError, generalErrorCode === null ? '' : t(errorMessageKey(generalErrorCode)));
@@ -524,16 +760,36 @@ export function renderSetup(
     for (const row of aiRows) difficulties[row.index] = valueOf(row.select); // tampering without a change event
     seedErrorCode = null;
     generalErrorCode = null;
-    const invalid = [placementTime, predictionTime].find(field => !validTurnSeconds(Number(valueOf(field.control))));
+    const invalid = [placementTime, predictionTime].find(field => !validTurnSeconds(field.read()));
     if (invalid) {
       timerInvalid = true;
-      advanced.setAttribute('open', '');
       paint();
       invalid.control.focus();
       return;
     }
+    const invalidRule = invalidRuleField();
+    if (invalidRule) {
+      rulesInvalid = true;
+      advanced.setAttribute('open', '');
+      paint();
+      invalidRule.control.focus();
+      return;
+    }
+    const scoring = readSetupScoring(scoringValues());
+    if (scoring === undefined) {
+      scoreInvalid = true;
+      advanced.setAttribute('open', '');
+      paint();
+      rewardFields[0]?.control.focus();
+      return;
+    }
     const times = timerValues();
+    const overrides = sanitizeSetupPrefs({ scoring, turnOrder: chosenOrder(), ...ruleValues() });
     const request = {
+      ...(overrides.scoring === undefined ? {} : { scoring: overrides.scoring }),
+      ...(overrides.turnOrder === undefined ? {} : { turnOrder: overrides.turnOrder }),
+      ...(overrides.startingHandSize === undefined ? {} : { startingHandSize: overrides.startingHandSize }),
+      ...(overrides.completedCodeLimit === undefined ? {} : { completedCodeLimit: overrides.completedCodeLimit }),
       ...(times.placementSeconds === DEFAULT_PLACEMENT_SECONDS ? {} : { placementSeconds: times.placementSeconds }),
       ...(times.predictionSeconds === DEFAULT_PREDICTION_SECONDS ? {} : { predictionSeconds: times.predictionSeconds }),
       seedText: valueOf(seedInput),

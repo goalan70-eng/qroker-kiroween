@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './helpers/game';
+import { expect, test, toggleBoardView } from './helpers/game';
 
 async function positions(page: Page, selectors: string[]) {
   return Promise.all(selectors.map(selector => page.locator(selector).first().boundingBox()));
@@ -12,8 +12,13 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     const frame = (await page.locator('#app').boundingBox())!;
     expect(frame.width / frame.height).toBeCloseTo(16 / 9, 3);
     expect(frame.x).toBeCloseTo((viewport.width - frame.width) / 2, 1);
-    expect(frame.y).toBeCloseTo((viewport.height - frame.height) / 2, 1);
+    const footer = page.getByRole('contentinfo');
+    const footerBox = (await footer.boundingBox())!;
+    expect(frame.y).toBeCloseTo((footerBox.y - frame.height) / 2, 1);
+    await expect(footer.getByRole('link')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBe(viewport.height);
 
+    await expect(page.locator('.setup-order-panel summary')).toBeInViewport({ ratio: 1 });
     const setup = ['.setup-cover', '#setup-start', '#setup-visibility-OWNER_ONLY'];
     const initial = await positions(page, setup);
     await page.locator('#setup-humans-4').check();
@@ -42,8 +47,7 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     expect(logoBox.y - frame.y).toBeLessThan(20);
     await expect(page.locator('.game-banner-slot')).toBeHidden();
     await expect(page.locator('.notice-status')).toBeHidden();
-    const rotateView = page.locator('.board-frame #game-board-view');
-    await expect(rotateView).toBeVisible();
+    await expect(page.locator('#game-board-view')).toHaveCount(0);
     const help = (await page.locator('#game-help-open').boundingBox())!;
     const fullscreen = page.locator('#game-fullscreen');
     const full = (await fullscreen.boundingBox())!;
@@ -52,7 +56,9 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     expect(full.y).toBe(help.y);
     expect(help.x).toBeGreaterThan(frame.x + frame.width / 2);
     expect(full.x).toBe(help.x + help.width);
-    expect(exit.x).toBe(full.x + full.width);
+    const settings = (await page.locator('#game-settings-toggle').boundingBox())!;
+    expect(settings.x).toBe(full.x + full.width);
+    expect(exit.x).toBe(settings.x + settings.width);
     const upperSeats = await positions(page, ['[data-seat="P1"] .seat-cards', '[data-seat="P2"] .seat-cards']);
     expect(upperSeats[0]!.y).toBe(upperSeats[1]!.y);
     expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(upperSeats[0]!.y);
@@ -127,7 +133,7 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     await page.mouse.move(0, 0);
     await expect(lens.locator('.lens-idle')).toBeVisible();
     await expect(lens.locator('.lens-tile')).toHaveCount(0);
-    await rotateView.click();
+    await toggleBoardView(page);
     expect(await logo.boundingBox()).toEqual(logoBox);
     const horizontalPanel = (await lens.boundingBox())!;
     const horizontalCrop = (await lens.locator('.lens-viewport').boundingBox())!;
@@ -135,7 +141,7 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     expect(horizontalCrop.height).toBeCloseTo(horizontalCrop.width, 1);
     expect(horizontalDeck.x - horizontalPanel.x - horizontalPanel.width).toBeGreaterThanOrEqual(7);
     expect(horizontalDeck.x + horizontalDeck.width).toBeLessThanOrEqual(frame.x + frame.width);
-    await rotateView.click();
+    await toggleBoardView(page);
     const clippedPanels = await page.locator('.placement-hand, .placement-controls-slot, .game-score-slot')
       .evaluateAll(panels => panels.map(el => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight)));
     expect(Math.max(...clippedPanels)).toBeLessThanOrEqual(1);
@@ -183,11 +189,17 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
 
 test('fullscreen follows browser entry and exit without clearing a placement', async ({ page }) => {
   await page.goto('/');
+  const toggle = page.locator('#game-fullscreen');
+  const active = () => page.evaluate(() => document.fullscreenElement === document.documentElement);
+  await expect(page.locator('header.shell #game-fullscreen')).toBeVisible();
+  await toggle.click();
+  await expect.poll(active).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight)).toBe(0);
+  await toggle.click();
+  await expect.poll(active).toBe(false);
   await page.locator('#setup-start').click();
   await page.locator('.hand-card').first().click();
   await page.locator('.board-cell.is-legal').first().click();
-  const toggle = page.locator('#game-fullscreen');
-  const active = () => page.evaluate(() => document.fullscreenElement === document.documentElement);
   await toggle.click();
   await expect.poll(active).toBe(true);
   await expect(toggle).toHaveAccessibleName('Exit fullscreen');

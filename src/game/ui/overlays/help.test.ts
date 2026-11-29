@@ -416,7 +416,7 @@ describe('content', () => {
       const { handle } = setup(input(lang));
       handle.open();
       const text = textOf(handle);
-      expect(text).not.toMatch(/default|recommend|기본값|권장|추천/i);
+      expect(text).not.toMatch(/recommend|권장|추천/i);
       expect(text).not.toMatch(/one card of each code|only one card is revealed/i);
     }
   });

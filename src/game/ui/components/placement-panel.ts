@@ -47,6 +47,7 @@
 // Imports: ui/, i18n/, core/view and core/types only (screen-class module of boundaries.test.ts). The controller is
 // reached through the structural `PlacementPanelInput` below, which `RenderInput` satisfies.
 
+import { DEFAULT_TURN_ORDER } from '../../core/types';
 import type { CardId, GridPosition } from '../../core/types';
 import type { PlayerView } from '../../core/view';
 import { createH, renderWithFocus } from '../dom';
@@ -258,6 +259,8 @@ export function renderPlacementPanel(
 
   function rebuild(): void {
     const view = current.view;
+    const previousHand = handSlot.firstChild as HTMLElement | null;
+    const handOffset = view?.viewer === handSlot.getAttribute('data-seat') ? previousHand?.scrollLeft ?? 0 : 0;
     clear(boardSlot);
     clear(handSlot);
     clear(controlsSlot);
@@ -270,15 +273,17 @@ export function renderPlacementPanel(
       return;
     }
     handSlot.setAttribute('data-seat', view.viewer);
+    const order = view.rules.turnOrder ?? DEFAULT_TURN_ORDER;
+    handSlot.setAttribute('data-table-position', String(order.indexOf(view.viewer) + 1));
     const draft = current.model.draft;
     hand = handModel(view, draft, ownerLabel());
     const controls = controlsModel(view, draft, current.rotationInfo, current.displayError);
     setText(statusEl, controlsStatusText(controls, t));
     setText(errorEl, controls.errorText ?? '');
     appendBoard(view, controls);
-    handSlot.appendChild(
-      renderHand(h, hand, t, { draftEvent: (e) => current.handlers.draftEvent(e) }),
-    );
+    const handElement = renderHand(h, hand, t, { draftEvent: (e) => current.handlers.draftEvent(e) });
+    handSlot.appendChild(handElement);
+    if (handOffset !== 0) handElement.scrollLeft = handOffset;
   }
 
   function update(next: PlacementPanelInput): void {

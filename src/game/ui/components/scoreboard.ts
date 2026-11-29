@@ -22,7 +22,7 @@
 //
 // Imports: ui/, i18n/, core/types and core/view only (screen-class module of boundaries.test.ts).
 
-import type { PlayerId, SeatConfig } from '../../core/types';
+import { DEFAULT_TURN_ORDER, type PlayerId, type SeatConfig } from '../../core/types';
 import type { PlayerView } from '../../core/view';
 import { backStyle } from '../back-art';
 import type { TableBacks } from '../back-art';
@@ -38,6 +38,7 @@ export interface ScoreboardRow {
   readonly score: number;
   readonly handCount: number;
   readonly active: boolean;
+  readonly order?: number;
 }
 
 export interface ScoreboardModel {
@@ -54,6 +55,7 @@ export const SCOREBOARD_STRING_KEYS = [
   'scoreboard.col.score',
   'scoreboard.col.hand',
   'scoreboard.active',
+  'scoreboard.order',
   'scoreboard.kind.HUMAN',
   'scoreboard.kind.AI',
   'scoreboard.deck',
@@ -74,6 +76,7 @@ export function buildScoreboardModel(view: PlayerView): ScoreboardModel {
       score: view.scores[seat.id],
       handCount: view.handCounts[seat.id],
       active: view.phase === 'PLACEMENT' && view.turn === seat.id,
+      ...(view.rules.turnOrder === undefined ? {} : { order: view.rules.turnOrder.indexOf(seat.id) + 1 }),
     }),
   );
   return Object.freeze({
@@ -127,11 +130,13 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
     );
     const humans = model.rows.filter(row => row.kind === 'HUMAN');
     const defaultSoloSeat = humans.length === 1 && humans[0]?.id === 'P0' && humans[0].name === 'You' ? 'P0' : null;
+    const nameFor = (row: ScoreboardRow) => row.id === defaultSoloSeat ? t('common.seat.human') : row.name;
+    const positionFor = (row: ScoreboardRow) => row.order ?? DEFAULT_TURN_ORDER.indexOf(row.id) + 1;
     const body = model.rows.map((row) =>
       h(
         'tr',
         { class: ['scoreboard-row', row.active && 'is-active', row.active && row.id === settings.openHandSeat && 'has-open-hand']
-          .filter(Boolean).join(' '), attrs: { 'data-seat': row.id } },
+          .filter(Boolean).join(' '), attrs: { 'data-seat': row.id, 'data-table-position': positionFor(row) } },
         h(
           'th',
           { attrs: { scope: 'row' } },
@@ -139,7 +144,14 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
             ...Array.from({ length: row.id === settings.openHandSeat ? 0 : row.handCount },
               (_, i) => h('span', { class: 'table-card-back seat-card-back', attrs: backStyle(settings.backs?.seatMarks[row.id][i]) })),
           ) : null,
-          h('span', { class: 'scoreboard-name' }, row.id === defaultSoloSeat ? t('common.seat.human') : row.name),
+          h('span', { class: 'scoreboard-name' },
+            row.order === undefined ? null : h('span', {
+              class: 'scoreboard-order',
+              aria: { label: t('scoreboard.order', { count: row.order }) },
+              attrs: { title: t('scoreboard.order', { count: row.order }) },
+            }, row.order + '.'),
+            nameFor(row),
+          ),
           h('span', { class: 'scoreboard-kind' }, ` (${t(row.kind === 'HUMAN' ? 'scoreboard.kind.HUMAN' : 'scoreboard.kind.AI')})`),
           row.active
             ? h(
@@ -164,6 +176,14 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
         h('tbody', null, ...body),
       ),
     );
+    const openSeat = model.rows.find(row => row.active && row.id === settings.openHandSeat);
+    if (seated && openSeat) {
+      slot.appendChild(h('span', {
+        class: 'scoreboard-mobile-active',
+        attrs: { 'data-table-position': positionFor(openSeat) },
+        aria: { hidden: 'true' },
+      }, ACTIVE_GLYPH + ' ', nameFor(openSeat)));
+    }
     slot.appendChild(h('p', { class: 'scoreboard-deck' },
       seated ? h('span', {
         class: 'deck-stack', aria: { hidden: 'true' },

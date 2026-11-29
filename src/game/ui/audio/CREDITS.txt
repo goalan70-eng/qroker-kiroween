@@ -6,8 +6,8 @@ https://kenney.nl/assets/casino-audio
 
 code-complete.wav and reveal.wav were synthesized for QRoker without third-party audio samples.
 
-Default BGM loops (bgm/01_the-grand-parlor-gambit.mp3 through bgm/07_controlled-madness.mp3):
-Created with Google Flow (converted from the original WAV loops to MP3 for bundled web and offline playback):
+Default BGM intros and loops (bgm/01_the-grand-parlor-gambit.mp3 through bgm/07_controlled-madness.mp3):
+Created with Google Flow (matched intro and loop WAVs joined and encoded as MP3 for bundled web and offline playback):
 - 01_the-grand-parlor-gambit.mp3 ("The Grand Parlor Gambit")
 - 02_velvet-mind-games.mp3 ("Velvet Mind Games")
 - 03_bossa-de-strategia.mp3 ("Bossa de Strategia")

@@ -67,6 +67,8 @@ import { createH, renderWithFocus } from '../dom';
 import type { CreateDoc, FocusDoc, HFunction } from '../dom';
 import { cardFaceModel, renderFaceArt, renderFragments } from '../components/card-face';
 import type { Translate } from '../components/card-face';
+import { renderRoundScores } from '../components/round-scores';
+import type { TimerClock } from '../components/seat-timers';
 
 // ---------------------------------------------------------------------------------------------------------
 // View model
@@ -160,7 +162,11 @@ export interface RevealInput {
   readonly handlers: { readonly dispatch: (action: RevealAckAction) => RevealDispatchResult };
 }
 
+const AUTO_CONTINUE_MS = 10_000;
+
 export interface RevealOptions {
+  /** When supplied, Continue is activated after ten seconds. */
+  readonly clock?: TimerClock;
   /** Move the focus to the continue button when the screen is shown. Default `true`. */
   readonly autoFocus?: boolean;
   /** Draw the provisional banner inside the screen. Default `true`; a host that mounts components/banner.ts passes `false`. */
@@ -201,6 +207,7 @@ export const REVEAL_STRING_KEYS = [
   'reveal.points.total',
   'reveal.points.final',
   'reveal.continue',
+  'reveal.continue.auto',
   'reveal.status.continuing',
   'reveal.status.stale',
   'reveal.status.ended',
@@ -253,6 +260,9 @@ export function renderReveal(
   let engineError: ErrorCode | null = null;
   let buttonEl: HTMLElement | null = null;
   let statusEl: HTMLElement | null = null;
+  const clock = options.clock;
+  const deadline = clock === undefined ? undefined : clock.now() + AUTO_CONTINUE_MS;
+  let cancelAutoContinue: (() => void) | undefined;
 
   const titleEl = h('h2', { id: 'reveal-title', class: 'reveal-title' });
   const contentSlot = h('div', { class: 'reveal-content' });
@@ -320,6 +330,7 @@ export function renderReveal(
         ),
       ),
     );
+    if (current.view !== null) contentSlot.appendChild(renderRoundScores(h, current.view, t));
     for (const code of model.codes) {
       if (code.cards.length === 0) continue;
       contentSlot.appendChild(
@@ -382,8 +393,34 @@ export function renderReveal(
     if (engineEl.textContent !== message) engineEl.textContent = message; // an unchanged alert is not announced again
     if (mode === 'active') {
       showButton();
-      if (buttonEl !== null && buttonEl.textContent !== t('reveal.continue')) buttonEl.textContent = t('reveal.continue');
-    } else if (mode === 'sent') {
+      paintContinue();
+    } else {
+      stopAutoContinue();
+      paintStatus();
+    }
+  }
+
+  function remainingSeconds(): number | undefined {
+    return clock === undefined || deadline === undefined
+      ? undefined
+      : Math.max(0, Math.ceil((deadline - clock.now()) / 1000));
+  }
+
+  function paintContinue(): void {
+    if (buttonEl === null) return;
+    const seconds = remainingSeconds();
+    buttonEl.setAttribute('aria-label', t('reveal.continue'));
+    const text = seconds === undefined ? t('reveal.continue') : t('reveal.continue.auto', { n: seconds });
+    if (buttonEl.textContent !== text) buttonEl.textContent = text;
+  }
+
+  function stopAutoContinue(): void {
+    cancelAutoContinue?.();
+    cancelAutoContinue = undefined;
+  }
+
+  function paintStatus(): void {
+    if (mode === 'sent') {
       showStatus('reveal.status.continuing');
     } else if (mode === 'stale') {
       showStatus('reveal.status.stale');
@@ -448,7 +485,14 @@ export function renderReveal(
   mode = modeFor(input.view);
   root.appendChild(panel);
   paint();
-  if (options.autoFocus !== false && mode === 'active') focusContinue();
+  if (mode === 'active') {
+    if (options.autoFocus !== false) focusContinue();
+    cancelAutoContinue = clock?.repeat(() => {
+      if (disposed || mode !== 'active') return;
+      if (remainingSeconds() === 0) acknowledge();
+      else paintContinue();
+    });
+  }
 
   return {
     element: panel,
@@ -461,6 +505,7 @@ export function renderReveal(
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopAutoContinue();
       buttonEl = null;
       statusEl = null;
       if (panel.parentNode !== null) panel.parentNode.removeChild(panel);

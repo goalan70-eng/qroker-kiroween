@@ -1,7 +1,8 @@
 // Area `setup`: the setup screen (task 19.1).
 //
 // Keys are namespaced `setup.<name>`. Placeholders are written `{name}`:
-//   `{n}` the 1-based number of an AI seat.
+//   `{n}` the 1-based number of an AI seat or the prediction error.
+//   `{hands}` and `{codes}` the allowed ranges for the starting hand and completed-code target.
 // Reused, not duplicated: the difficulty labels (`common.difficulty.*`), the language selector (`common.language.label`,
 // `common.languageName.*`) and the messages of `SEED_EMPTY` and `INVALID_CONFIG` (`error.*`).
 // The identity-visibility hint states what each option does and claims nothing about the open question OQ-1.
@@ -11,7 +12,8 @@
 
 export const en = Object.freeze({
   'setup.title': 'New game',
-  'setup.goal': 'Place your cards. When four form a code, predict their hidden sum.',
+  'setup.goal': 'Place cards to form a code.',
+  'setup.goalGuess': 'Guess the sum of its four cards.',
 
   // Seed.
   'setup.seed.label': 'Seed',
@@ -43,9 +45,30 @@ export const en = Object.freeze({
   'setup.visibility.blindHint': 'Only your hand is visible. Board cards stay face down.',
 
   'setup.advanced': 'Advanced settings',
-  'setup.timer.placement': 'Card placement (seconds)',
-  'setup.timer.prediction': 'Predictions per player (seconds)',
-  'setup.timer.hint': 'You can still place a card or submit predictions after time runs out.',
+  'setup.timer.legend': 'Time per player',
+  'setup.rules.legend': 'Game rules',
+  'setup.order.label': 'Play order',
+  'setup.order.method': 'Order method',
+  'setup.order.manual': 'Set manually',
+  'setup.order.random': 'Random',
+  'setup.order.position': 'Turn {n}',
+  'setup.order.manualHint': 'Selecting a player swaps their position. The same order repeats throughout the game.',
+  'setup.order.randomHint': 'All four positions are drawn once at the start. The same order repeats throughout the game.',
+  'setup.rules.hand': 'Starting hand size',
+  'setup.rules.codes': 'Completed codes to end the game',
+  'setup.rules.hint': 'An empty deck or hand can end the game early. Dealing 12 cards per player leaves the deck empty, so the game ends after the first placement.',
+  'setup.rules.invalid': 'Enter a whole number from {hands} for the starting hand and from {codes} for the code target.',
+  'setup.score.legend': 'Scoring',
+  'setup.score.exact': 'Exact',
+  'setup.score.error': 'Off by {n}',
+  'setup.score.bonus': 'Empty-hand bonus',
+  'setup.score.hint': 'Larger errors score no more than smaller ones. Beyond the listed errors, the score is 0.',
+  'setup.score.invalid': 'Enter valid non-negative scores in descending order. An exact prediction must score above 0.',
+  'setup.score.reset': 'Restore advanced defaults',
+  'setup.timer.placement': 'Placement (s)',
+  'setup.timer.prediction': 'Prediction (s)',
+  'setup.timer.unlimited': 'Unlimited',
+  'setup.timer.hint': 'You can still play after time runs out.',
   'setup.timer.invalid': 'Enter a whole number from 1 to {n} for each timer.',
   'setup.start': 'Start game',
 } as const);
@@ -54,7 +77,9 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.title': '새 게임',
   // REVIEW: new text, needs native-speaker check
-  'setup.goal': '카드를 놓아 코드를 완성하세요. 네 장의 숨은 합은 얼마일까요?',
+  'setup.goal': '카드를 놓아 코드를 완성하세요.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.goalGuess': '네 장의 숨은 합을 맞혀 보세요.',
 
   // REVIEW: new text, needs native-speaker check
   'setup.seed.label': '시드',
@@ -105,11 +130,53 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.advanced': '상세 설정',
   // REVIEW: new text, needs native-speaker check
-  'setup.timer.placement': '카드 배치 시간(초)',
+  'setup.timer.legend': '플레이어별 시간',
   // REVIEW: new text, needs native-speaker check
-  'setup.timer.prediction': '플레이어당 예측 시간(초)',
+  'setup.rules.legend': '게임 규칙',
   // REVIEW: new text, needs native-speaker check
-  'setup.timer.hint': '시간이 지나도 카드를 놓거나 예측을 제출할 수 있어요.',
+  'setup.order.label': '플레이 순서',
+  // REVIEW: new text, needs native-speaker check
+  'setup.order.method': '순서 결정 방식',
+  // REVIEW: new text, needs native-speaker check
+  'setup.order.manual': '직접 지정',
+  // REVIEW: new text, needs native-speaker check
+  'setup.order.random': '무작위',
+  // REVIEW: new text, needs native-speaker check
+  'setup.order.position': '{n}번째',
+  // REVIEW: new text, needs native-speaker check
+  'setup.order.manualHint': '플레이어를 선택하면 기존 순서와 자리를 맞바꿉니다. 정한 순서가 게임 내내 반복됩니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.order.randomHint': '게임 시작 시 네 명의 순서를 한 번 섞고, 정해진 순서가 게임 내내 반복됩니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.rules.hand': '첫 손패 수',
+  // REVIEW: new text, needs native-speaker check
+  'setup.rules.codes': '게임 종료에 필요한 완성 코드 수',
+  // REVIEW: new text, needs native-speaker check
+  'setup.rules.hint': '목표 코드 수에 도달하기 전에 덱이나 손패가 소진되면 게임이 끝날 수 있습니다. 첫 손패를 12장으로 설정하면 덱이 비어 있어 첫 배치 후 게임이 끝납니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.rules.invalid': '첫 손패는 {hands}장, 종료에 필요한 완성 코드는 {codes}개 범위에서 정수로 입력하세요.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.legend': '점수 설정',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.exact': '정답',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.error': '오차 {n}',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.bonus': '손패 소진 보너스',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.hint': '오차가 커질수록 점수가 높아질 수 없습니다. 표에 없는 오차는 0점입니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.invalid': '0 이상의 점수를 큰 값부터 입력하세요. 정답 점수는 0보다 커야 합니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.score.reset': '상세 설정 기본값으로 되돌리기',
+  // REVIEW: new text, needs native-speaker check
+  'setup.timer.placement': '배치 시간(초)',
+  // REVIEW: new text, needs native-speaker check
+  'setup.timer.prediction': '예측 시간(초)',
+  // REVIEW: new text, needs native-speaker check
+  'setup.timer.unlimited': '무제한',
+  // REVIEW: new text, needs native-speaker check
+  'setup.timer.hint': '시간이 지나도 계속 진행할 수 있어요.',
   // REVIEW: new text, needs native-speaker check
   'setup.timer.invalid': '각 시간에 1부터 {n}까지의 정수를 입력하세요.',
   // REVIEW: new text, needs native-speaker check

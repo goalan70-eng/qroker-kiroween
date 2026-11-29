@@ -1,5 +1,5 @@
 // Codex, Issue #8. Real Chromium keyboard/focus evidence; no claim of assistive-technology or physical touch testing.
-import { expect, startGame, stubSeeds, test } from './helpers/game';
+import { expect, startGame, stubSeeds, test, toggleBoardView } from './helpers/game';
 
 test('keyboard placement: roving Board focus, rotation, Escape and explicit confirmation', async ({ page }) => {
   await stubSeeds(page, [7]);
@@ -42,8 +42,11 @@ test('keyboard placement: roving Board focus, rotation, Escape and explicit conf
 test('landscape board keeps A1 at bottom left and preserves a rotated draft across view changes', async ({ page }) => {
   await page.goto('/');
   const toggle = page.locator('#game-board-view');
+  await page.locator('#game-settings-toggle').click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#settings-panel-close').click();
   await page.locator('#setup-seed').fill('7');
   await page.locator('#setup-start').click();
 
@@ -73,7 +76,7 @@ test('landscape board keeps A1 at bottom left and preserves a rotated draft acro
   await target.click();
   await page.locator('.placement-button--rotate').click();
   for (const view of ['portrait', 'landscape']) {
-    await toggle.click();
+    await toggleBoardView(page);
     await expect(board).toHaveAttribute('data-board-view', view);
     await expect(target.locator('.board-ghost .card-face')).toHaveAttribute('data-orientation', '180');
     await expect(page.locator('.placement-button--confirm')).toBeInViewport();

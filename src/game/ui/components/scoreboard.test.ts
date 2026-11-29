@@ -230,6 +230,7 @@ describe('renderScoreboard [fake-DOM]', () => {
     for (const el of doc.all()) {
       for (const [name, value] of el.attributes) {
         if (name === 'data-label') expect(value).toBe('Score');
+        else if (name === 'data-table-position') expect(value).toMatch(/^[1-4]$/);
         else if (name.startsWith('data-')) expect(name).toBe('data-seat');
       }
     }

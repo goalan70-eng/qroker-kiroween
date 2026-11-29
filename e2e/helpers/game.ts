@@ -68,11 +68,23 @@ export interface StartOptions {
   readonly seedText?: string;
 }
 
+export async function selectLanguage(page: Page, language: 'en' | 'ko'): Promise<void> {
+  await page.locator('#game-settings-toggle').click();
+  await page.locator('#shell-language').selectOption(language);
+  await page.locator('#settings-panel-close').click();
+}
+
+export async function toggleBoardView(page: Page): Promise<void> {
+  await page.locator('#game-settings-toggle').click();
+  await page.locator('#game-board-view').click();
+  await page.locator('#settings-panel-close').click();
+}
+
 /** Opens `/`, sets the options (every AI Seat BEGINNER, explicitly) and presses Start. */
 export async function startGame(page: Page, options: StartOptions = {}): Promise<void> {
   await page.goto('/');
   await expect(page.locator('#setup-start')).toBeVisible();
-  if (options.language) await page.locator('#shell-language').selectOption(options.language);
+  if (options.language) await selectLanguage(page, options.language);
   const humans = options.humans ?? 1;
   await page.locator(`#setup-humans-${humans}`).check();
   for (const select of await page.locator('.setup-ai-row select').all()) await select.selectOption('BEGINNER');

@@ -1,16 +1,16 @@
 /**
- * Compact, accessible BGM track selector, user BGM upload/remove, & BGM/SFX volume controls popover.
+ * Settings popover with language, BGM tracks, and volume controls.
  *
  * Rules kept here:
  * - No HTML parsing (`textContent` / `setAttribute` only via `createH`).
  * - The popover and its `<input>` / `<select>` controls exist in the DOM ONLY while open, so closed
- *   states (including END and GATE screens) contain zero form controls.
+ *   states contain no settings form controls.
  * - Purely depends on `AudioController`, `createH`, `getLanguage`, and `Translate`.
  */
 
 import { getLanguage } from '../../i18n';
 import type { AudioController, AudioSettings } from '../audio-settings';
-import { BGM_TRACK_NONE, isAllAudioSilent } from '../audio-settings';
+import { BGM_TRACK_NONE } from '../audio-settings';
 import type { BgmTrack } from '../bgm-catalog';
 import { createH } from '../dom';
 import type { CreateDoc } from '../dom';
@@ -96,22 +96,26 @@ interface PanelRefs {
   readonly bgmNote: HTMLElement;
 }
 
-/** Renders the Sound toggle button and its on-demand BGM track & volume popover into `slot`. */
+/** Renders the settings button and mounts its controls on demand. */
 export function renderAudioControls(
   doc: AudioControlsDocument,
   slot: HTMLElement,
   audio: AudioController,
   tr: Translate,
+  preferences?: { readonly languageRow?: HTMLElement; readonly boardViewButton?: HTMLElement },
 ): AudioControlsHandle {
   const h = createH(doc);
+  preferences?.languageRow?.parentNode?.removeChild(preferences.languageRow);
+  const general = preferences === undefined ? null
+    : h('div', { class: 'settings-general' }, preferences.languageRow, preferences.boardViewButton);
   let disposed = false;
   let open = false;
   let statusKind: StatusKind = 'NONE';
   let panelRefs: PanelRefs | null = null;
 
   const button = h('button', {
-    id: 'game-audio-toggle',
-    focusKey: 'game-audio-toggle',
+    id: 'game-settings-toggle',
+    focusKey: 'game-settings-toggle',
     class: 'game-bar__button',
     attrs: { type: 'button' },
     aria: { expanded: 'false', haspopup: 'dialog' },
@@ -173,9 +177,9 @@ export function renderAudioControls(
   }
 
   function buildPanel(): PanelRefs {
-    const title = h('h2', { id: 'audio-panel-title', class: 'audio-panel__title' });
+    const title = h('h2', { id: 'settings-panel-title', class: 'audio-panel__title' });
     const closeBtn = h('button', {
-      id: 'audio-panel-close',
+      id: 'settings-panel-close',
       class: 'audio-panel__close',
       attrs: { type: 'button' },
       on: { click: () => closePanel(true) },
@@ -329,12 +333,13 @@ export function renderAudioControls(
     const panel = h(
       'div',
       {
-        id: 'game-audio-panel',
+        id: 'game-settings-panel',
         class: 'audio-panel',
         attrs: { role: 'dialog' },
-        aria: { labelledby: 'audio-panel-title' },
+        aria: { labelledby: 'settings-panel-title' },
       },
       header,
+      general,
       trackRow,
       actionsRow,
       bgm.row,
@@ -376,6 +381,7 @@ export function renderAudioControls(
     doc.addEventListener?.('keydown', onDocKeyDown);
     doc.addEventListener?.('pointerdown', onDocPointerDown);
     paint();
+    panelRefs.closeBtn.focus?.();
   }
 
   function closePanel(restoreFocus: boolean): void {
@@ -387,6 +393,7 @@ export function renderAudioControls(
     if (panelRefs !== null && panelRefs.panel.parentNode !== null) {
       panelRefs.panel.parentNode.removeChild(panelRefs.panel);
     }
+    general?.parentNode?.removeChild(general);
     panelRefs = null;
     paint();
     if (restoreFocus && !disposed) {
@@ -395,19 +402,19 @@ export function renderAudioControls(
   }
 
   function paint(settings: AudioSettings = audio.getSettings()): void {
-    const label = tr('game.audio.open');
-    const silent = isAllAudioSilent(settings);
+    const label = tr('game.settings');
     setText(button, label);
     button.setAttribute('title', label);
     button.setAttribute('aria-expanded', String(open));
-    button.setAttribute('data-muted', String(silent));
+    if (open) button.setAttribute('aria-controls', 'game-settings-panel');
+    else button.removeAttribute('aria-controls');
 
     if (panelRefs === null) return;
     const lang = getLanguage();
     const tracks = audio.getBgmTracks();
     const activeTrack = audio.getActiveBgmTrack();
 
-    setText(panelRefs.title, tr('game.audio.title'));
+    setText(panelRefs.title, label);
     setText(panelRefs.closeBtn, tr('common.button.close'));
     panelRefs.closeBtn.setAttribute('aria-label', tr('common.button.close'));
 

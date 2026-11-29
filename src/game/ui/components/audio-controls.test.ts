@@ -23,13 +23,13 @@ describe('renderAudioControls [fake-DOM]', () => {
     document.body.appendChild(slot);
 
     const handle = renderAudioControls(document, slot, audio, t);
-    expect(slot.querySelector('#game-audio-toggle')).not.toBeNull();
-    expect(slot.querySelector('#game-audio-panel')).toBeNull();
+    expect(slot.querySelector('#game-settings-toggle')).not.toBeNull();
+    expect(slot.querySelector('#game-settings-panel')).toBeNull();
     expect(slot.querySelectorAll('input, select')).toHaveLength(0);
 
     // Open the popover with no BGM tracks loaded yet.
-    (slot.querySelector('#game-audio-toggle') as HTMLButtonElement).click();
-    expect(slot.querySelector('#game-audio-panel')).not.toBeNull();
+    (slot.querySelector('#game-settings-toggle') as HTMLButtonElement).click();
+    expect(slot.querySelector('#game-settings-panel')).not.toBeNull();
     expect(slot.querySelectorAll('input[type="range"]')).toHaveLength(2);
     const select = slot.querySelector('#audio-bgm-track') as HTMLSelectElement;
     expect(select.disabled).toBe(true);
@@ -58,12 +58,12 @@ describe('renderAudioControls [fake-DOM]', () => {
     // Switch language to Korean and re-localize in place.
     setLanguage('ko');
     handle.update();
-    expect(slot.querySelector('#audio-panel-title')?.textContent).toBe('음향 설정');
-    expect(slot.querySelector('#game-audio-toggle')?.textContent).toBe('음향');
+    expect(slot.querySelector('#settings-panel-title')?.textContent).toBe('설정');
+    expect(slot.querySelector('#game-settings-toggle')?.textContent).toBe('설정');
 
     // Escape closes the popover and removes all range inputs and selects from the DOM.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(slot.querySelector('#game-audio-panel')).toBeNull();
+    expect(slot.querySelector('#game-settings-panel')).toBeNull();
     expect(slot.querySelectorAll('input, select')).toHaveLength(0);
 
     handle.dispose();
@@ -87,7 +87,7 @@ describe('renderAudioControls [fake-DOM]', () => {
     document.body.appendChild(slot);
 
     const handle = renderAudioControls(document, slot, audio, t);
-    (slot.querySelector('#game-audio-toggle') as HTMLButtonElement).click();
+    (slot.querySelector('#game-settings-toggle') as HTMLButtonElement).click();
 
     expect(slot.querySelector('.audio-panel__note')?.hasAttribute('hidden')).toBe(true);
     const select = slot.querySelector('#audio-bgm-track') as HTMLSelectElement;
@@ -124,7 +124,7 @@ describe('renderAudioControls [fake-DOM]', () => {
     document.body.appendChild(slot);
 
     const handle = renderAudioControls(document, slot, audio, t);
-    (slot.querySelector('#game-audio-toggle') as HTMLButtonElement).click();
+    (slot.querySelector('#game-settings-toggle') as HTMLButtonElement).click();
 
     const removeBtn = slot.querySelector('#audio-bgm-remove') as HTMLButtonElement;
     expect(removeBtn.hasAttribute('hidden')).toBe(true);

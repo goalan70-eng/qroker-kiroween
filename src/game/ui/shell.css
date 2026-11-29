@@ -16,6 +16,11 @@ body {
   font-size: 1rem;
   line-height: 1.5;
 }
+.source-footer {
+  padding: .75rem;
+  text-align: center;
+  font: .875rem system-ui, sans-serif;
+}
 .shell {
   display: flex;
   flex-wrap: wrap;

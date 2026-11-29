@@ -95,6 +95,8 @@ export interface CellView {
 /** The game rules that are public to every Seat. */
 export interface PublicRules {
   readonly rulesVersion: number;
+  readonly completedCodeLimit?: number;
+  readonly turnOrder?: GameConfig['turnOrder'];
   readonly seats: GameConfig['seats'];
   readonly scoreConfig: NamedScoreConfig;
   readonly identityVisibility: IdentityVisibility;
@@ -152,6 +154,8 @@ function copyRules(config: GameConfig): PublicRules {
   const table = [...named.config.rewardByError];
   return {
     rulesVersion: config.rulesVersion,
+    ...(config.completedCodeLimit === undefined ? {} : { completedCodeLimit: config.completedCodeLimit }),
+    ...(config.turnOrder === undefined ? {} : { turnOrder: [...config.turnOrder] as const }),
     seats,
     scoreConfig: {
       id: named.id,

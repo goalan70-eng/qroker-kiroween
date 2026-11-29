@@ -23,6 +23,7 @@ function language(app: MountedApp, lang: 'en' | 'ko'): void {
 }
 
 describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)', () => {
+  // This case renders a complete game and audits the DOM on every turn.
   it('gates every human Hand and Guess, clears private DOM and never renders AI Guess text', () => {
     let aiGuesses = 0;
     const app = mountTestApp({ seed: 20240601, strategyFor: () => ({
@@ -95,7 +96,7 @@ describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)'
     expect(entries).toBeGreaterThanOrEqual(2);
     expect(reveals).toBeGreaterThan(0);
     expect(aiGuesses).toBeGreaterThanOrEqual(2); // the sentinel scan is not vacuous
-  });
+  }, 15_000);
 
   it('names all 64 Board buttons, moves the roving focus and localizes errors without losing state', () => {
     const app = mountTestApp({ seed: 7 });

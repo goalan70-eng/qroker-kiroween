@@ -36,7 +36,7 @@ describe('bgm-catalog', () => {
     expect(trackIdFromPath('./audio/bgm/my_song.wav')).toBe('my_song');
   });
 
-  it('auto-discovers the 7 default bundled BGM tracks with localized labels and inline data URLs', () => {
+  it('auto-discovers the 7 bundled tracks and loads their data URLs on demand', async () => {
     expect(BUNDLED_BGM_TRACKS.map((t) => t.id)).toEqual([
       '01_the-grand-parlor-gambit',
       '02_velvet-mind-games',
@@ -48,7 +48,10 @@ describe('bgm-catalog', () => {
     ]);
     for (const track of BUNDLED_BGM_TRACKS) {
       expect(track.source).toBe('bundled');
-      expect(track.url.startsWith('data:audio/')).toBe(true);
+      expect(track.url).toBe('');
+      expect(await track.loadUrl?.()).toMatch(/^data:audio\//);
+      expect(track.loopRegion?.start).toBeGreaterThan(0);
+      expect(track.loopRegion?.end).toBeGreaterThan(track.loopRegion?.start ?? Infinity);
       expect(track.label.en.length).toBeGreaterThan(0);
       expect(track.label.ko).toBe(track.label.en);
     }

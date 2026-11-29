@@ -68,6 +68,7 @@ import type { PlayerView } from '../../core/view';
 import { errorMessageKey } from '../../i18n';
 import type { StringKey } from '../../i18n';
 import type { Translate } from '../components/card-face';
+import { renderRoundScores } from '../components/round-scores';
 import { createH, renderWithFocus } from '../dom';
 import type { CreateDoc, FocusDoc } from '../dom';
 import { regionCells } from '../guess-model';
@@ -509,6 +510,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     }
     contentSlot.appendChild(paintRanking(model));
     contentSlot.appendChild(h('p', { class: 'end-note' }, t('end.note')));
+    if (view?.phase === 'ENDED') contentSlot.appendChild(renderRoundScores(h, view, t));
     contentSlot.appendChild(paintHistory(model));
   }
 

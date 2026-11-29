@@ -230,6 +230,8 @@ function rig(g: Game, override?: (a: RevealAckAction) => RevealDispatchResult | 
 const byId = (doc: FakeDocument, id: string): FakeEl => doc.getElementById(id) as FakeEl;
 const tagged = (doc: FakeDocument, tag: string): FakeEl[] => doc.all().filter((el) => el.tagName === tag);
 const withClass = (doc: FakeDocument, cls: string): FakeEl[] => doc.all().filter((el) => (el.getAttribute('class') ?? '').split(' ').includes(cls));
+const pointsRows = (doc: FakeDocument, section: 'thead' | 'tbody'): FakeEl[] =>
+  withClass(doc, 'reveal-points')[0]?.children.find(el => el.tagName === section)?.children ?? [];
 
 function dump(el: FakeEl): string {
   const attrs = [...el.attributes].map(([k, v]) => ` ${k}="${v}"`).join('');
@@ -423,12 +425,12 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
     const r = rig(g);
     r.mount('P0');
     const record = viewOf(g, 'P0').lastReveal as NonNullable<PlayerView['lastReveal']>;
-    const table = tagged(r.doc, 'table')[0] as FakeEl;
+    const table = withClass(r.doc, 'reveal-points')[0] as FakeEl;
     expect(table.children[0]?.tagName).toBe('caption');
     expect(table.children[0]?.textContent).toBe('Points of this reveal');
-    const heads = tagged(r.doc, 'th').filter((th) => th.getAttribute('scope') === 'col');
+    const heads = pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col');
     expect(heads.map((th) => th.textContent)).toEqual(['Player', 'Earned', 'Total']);
-    const rows = tagged(r.doc, 'tr').filter((tr) => tr.getAttribute('data-seat') !== null);
+    const rows = pointsRows(r.doc, 'tbody').filter(tr => tr.getAttribute('data-seat') !== null);
     expect(rows).toHaveLength(record.perPlayer.length);
     rows.forEach((tr, i) => {
       const p = record.perPlayer[i] as (typeof record.perPlayer)[number];
@@ -508,7 +510,7 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
     expect(byId(r.doc, 'reveal-continue')).toBe(button);
     expect(button.textContent).toBe('계속');
     expect(withClass(r.doc, 'reveal-banner')[0]?.textContent).toBe('임시 점수 규칙');
-    expect(tagged(r.doc, 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent)).toEqual(['플레이어', '획득', '누적']);
+    expect(pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col').map((th) => th.textContent)).toEqual(['플레이어', '획득', '누적']);
   });
 });
 
@@ -664,9 +666,9 @@ describe('continue control [fake-DOM, real engine]', () => {
     byId(r.doc, 'reveal-status').fire('click');
     expect(r.calls).toHaveLength(0);
     expect(byId(r.doc, 'reveal-status').textContent).toBe('The game is over.');
-    const heads = tagged(r.doc, 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+    const heads = pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col').map((th) => th.textContent);
     expect(heads).toEqual(['Player', 'Earned', 'Total', 'Final score (including any end-of-game bonus)']);
-    const rows = tagged(r.doc, 'tr').filter((tr) => tr.getAttribute('data-seat') !== null);
+    const rows = pointsRows(r.doc, 'tbody').filter(tr => tr.getAttribute('data-seat') !== null);
     for (const tr of rows) {
       const seat = tr.getAttribute('data-seat') as PlayerId;
       expect(tr.children).toHaveLength(4);

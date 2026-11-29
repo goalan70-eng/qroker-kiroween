@@ -323,12 +323,22 @@
  * coordinates stay in the viewport used by the pointer events. */
 @media (min-width: 64rem) and (hover: hover) {
   body:has(> #app) {
-    min-block-size: 100dvh;
+    --source-footer-height: 1rem;
+    block-size: 100dvh;
     display: grid;
-    grid-template-rows: 100dvh auto;
+    grid-template-rows: minmax(0, 1fr) var(--source-footer-height);
     place-items: center;
     background: #101f1c;
   }
+  body:has(> #app) > .source-footer {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    padding: 0;
+    color: #e3dbc8;
+    font-size: .75rem;
+  }
+  .source-footer a { color: inherit; }
   #app {
     --masthead: clamp(3.35rem, 4vw, 4.25rem);
     position: relative;
@@ -336,7 +346,7 @@
     container: desktop / inline-size;
     display: grid;
     grid-template-rows: var(--masthead) minmax(0, 1fr);
-    inline-size: min(100%, calc(100dvh * 16 / 9));
+    inline-size: min(100%, calc((100dvh - var(--source-footer-height)) * 16 / 9));
     aspect-ratio: 16 / 9;
     min-inline-size: 0;
     min-block-size: 0;
@@ -388,8 +398,6 @@
   }
   .game-bar__button:active { background: #2b5347; }
   .game-bar__button:focus-visible { outline-color: #ffda77; }
-  #game-help-open { inset-inline-end: 21rem; }
-  #game-abandon-open { inset-inline-end: 13rem; }
   .game-banner-slot, .game-notices-slot, .game-seed {
     grid-row: 2;
     min-inline-size: 0;
@@ -439,15 +447,16 @@
     box-shadow: 0 3px 8px rgb(31 46 30 / 8%);
   }
   .setup-cover {
-    align-items: center;
-    justify-content: space-evenly;
+    grid-template-rows: minmax(9rem, 31%) minmax(0, 1fr);
+    align-content: stretch;
+    align-items: start;
     gap: .5rem;
     padding: clamp(1.25rem, 2.4cqw, 3rem);
     background: radial-gradient(ellipse at 40% 60%, #386853, #1d483c 75%);
   }
   .setup-intro { align-self: stretch; }
   .setup-title { font-size: clamp(2.25rem, 3.9cqw, 4.7rem); }
-  .setup-deck { inline-size: 64%; max-inline-size: min(21cqw, 17rem); }
+  .setup-deck { align-self: center; inline-size: 64%; max-inline-size: min(21cqw, 17rem); }
   .setup-form {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     align-items: stretch;
@@ -460,7 +469,7 @@
     padding: clamp(.75rem, 1.5cqw, 1.9rem);
   }
   .setup-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
     grid-template-rows: minmax(clamp(7.75rem, 9.6cqw, 10rem), max-content)
       minmax(clamp(11.5rem, 13cqw, 15rem), max-content) max-content;
     align-items: start;
@@ -472,6 +481,18 @@
   }
   .setup-fields .setup-seed { grid-column: 1; }
   .setup-fields .setup-humans { grid-column: 2; }
+  .setup-fields .setup-timers { grid-column: 3; }
+  .setup-timer-fields { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .setup-timer-fields .setup-field {
+    grid-template-columns: minmax(0, 1fr) 3.65rem auto;
+    align-items: center;
+    gap: .25rem;
+  }
+  .setup-timer-fields .setup-field > .setup-label,
+  .setup-timer-unlimited { font-size: .78rem; }
+  .setup-timer-fields .setup-input { min-block-size: 2rem; padding: .15rem .25rem; font-size: .9rem; }
+  .setup-timer-unlimited input { margin: 0; }
+  .setup-timers .setup-hint { font-size: .75rem; line-height: 1.25; }
   .setup-humans { grid-auto-rows: min-content; }
   .setup-legend, .setup-field > .setup-label { font-size: clamp(.96rem, 1.3cqw, 1.35rem); }
   .setup-seed .setup-button { padding-inline: .55rem; font-size: .875rem; }
@@ -483,11 +504,8 @@
     align-items: center;
     gap: .35rem .45rem;
     padding: clamp(.55rem, 1cqw, .95rem);
-    background: #f7f5e9;
-    box-shadow: inset 0 2px var(--felt);
   }
-  .setup-ai-row::before { font-size: 1.3rem; }
-  .setup-ai-row:has(option[value="ADVANCED"]:checked) { box-shadow: inset 0 2px var(--print-red); }
+  .setup-ai-row::before { inline-size: 1.8rem; }
   .setup-ai-row .setup-select, .setup-ai-hint { grid-column: 1 / -1; }
   .setup-ai-hint { min-block-size: 2.8em; }
   .setup-ai { align-content: start; }
@@ -508,14 +526,35 @@
   .setup-footer {
     align-items: center;
     gap: .35rem 1rem;
-    grid-template-columns: minmax(0, 1fr) minmax(9rem, .8fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(9rem, .8fr);
     border-block-start: 1px solid #c3c5ae;
     background: #f4f2e5;
     border-end-end-radius: 1rem;
   }
-  .setup-footer .setup-advanced { grid-column: 1; border: 0; }
-  .setup-footer .setup-advanced[open] { grid-column: 1 / -1; }
-  .setup-footer .setup-start, .setup-form:has(.setup-general-error:not(:empty)) .setup-start { grid-column: 2; }
+  .setup-footer .setup-options-panel { border: 0; }
+  .setup-footer .setup-order-panel { grid-column: 1; }
+  .setup-footer .setup-advanced { grid-column: 2; }
+  .setup-footer .setup-options-panel[open] { grid-area: 1 / 1 / 2 / -1; }
+  .setup-form:has(.setup-advanced[open]) {
+    grid-template-rows: clamp(4.25rem, 8cqw, 7.5rem) minmax(0, 1fr);
+  }
+  .setup-footer:has(.setup-advanced[open]) {
+    grid-template-rows: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+  }
+  .setup-footer .setup-advanced[open] {
+    align-self: stretch;
+    overflow: auto;
+    scroll-padding-block-start: 3.25rem;
+  }
+  .setup-advanced[open] .setup-advanced-summary {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: #f4f2e5;
+  }
+  .setup-advanced-fields { padding-block: .2rem .3rem; }
+  .setup-footer .setup-start, .setup-form:has(.setup-general-error:not(:empty)) .setup-start { grid-column: 3; }
   .setup-footer .setup-general-error:not(:empty) { grid-column: 1 / -1; }
   .setup-start { background: #763440; border-color: #612a33; --start-hover: #602833; }
 
@@ -672,12 +711,12 @@
   .game-main { --edge: .55rem; grid-template-rows: minmax(0, 1fr) 2.35rem; }
   .setup-fields {
     padding: .65rem .9rem;
-    gap: .5rem 1rem;
-    grid-template-rows: minmax(7.45rem, max-content) minmax(9.65rem, max-content) max-content;
+    gap: .2rem 1rem;
+    grid-template-rows: minmax(7.65rem, max-content) minmax(9.65rem, max-content) max-content;
   }
   .setup { grid-template-columns: minmax(0, 29fr) minmax(0, 71fr); }
   .setup-footer { padding: .55rem .9rem; }
-  .setup-footer .setup-advanced-summary { padding-block: .45rem; }
+  .setup-footer .setup-options-summary { padding-block: .45rem; }
   .setup-fields { padding-block: .4rem; }
   .setup-ai-row { padding: .45rem .55rem; gap: .2rem .4rem; }
   .setup-hint { font-size: .8125rem; }

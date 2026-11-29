@@ -26,22 +26,23 @@
 import { ALL_CARDS } from './cards';
 import { mulberry32, shuffle } from './prng';
 import { MAX_SEED } from './seed';
+import { STARTING_HAND_RANGE, isGameLimit } from './types';
 import type { CardId, PlayerId, Result } from './types';
 
 /** Result of the initial deal. Matches design.md (`Deal`). */
 export interface Deal {
   /** D4, E4, D5, E5 in this order. */
   readonly neutral: readonly [CardId, CardId, CardId, CardId];
-  /** 3 cards each, in deal order. */
+  /** Starting cards for each seat, in deal order. */
   readonly hands: Readonly<Record<PlayerId, readonly CardId[]>>;
-  /** 36 cards, top = last element. */
+  /** Remaining deck, top = last element. */
   readonly deck: readonly CardId[];
 }
 
 /** Number of neutral cards on the board at the start. */
 export const NEUTRAL_COUNT = 4;
 /** Number of cards in each starting Hand. */
-export const HAND_SIZE = 3;
+export const HAND_SIZE = STARTING_HAND_RANGE.default;
 /** Number of cards in the deck after the deal (52 - 4 - 4 * 3). */
 export const DECK_SIZE_AFTER_DEAL = 36;
 
@@ -55,16 +56,16 @@ const SEATS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
  * seed from outside the engine (UI, saved games, untyped input) must use `tryDealGame`, which
  * rejects invalid seeds instead of coercing them.
  */
-export function dealGame(seed: number): Deal {
+export function dealGame(seed: number, handSize: number = HAND_SIZE): Deal {
   const shuffled = shuffle(ALL_CARDS, mulberry32(seed));
   const neutral = [shuffled[0], shuffled[1], shuffled[2], shuffled[3]] as [CardId, CardId, CardId, CardId];
   const start = NEUTRAL_COUNT;
   const hands = {} as Record<PlayerId, readonly CardId[]>;
   SEATS.forEach((seat, k) => {
-    const from = start + HAND_SIZE * k;
-    hands[seat] = shuffled.slice(from, from + HAND_SIZE);
+    const from = start + handSize * k;
+    hands[seat] = shuffled.slice(from, from + handSize);
   });
-  const deck = shuffled.slice(start + HAND_SIZE * SEATS.length);
+  const deck = shuffled.slice(start + handSize * SEATS.length);
   return { neutral, hands, deck };
 }
 
@@ -85,12 +86,15 @@ export function isValidSeed(seed: unknown): seed is number {
  * invalid, no game created") is the closest existing code: a seed is a game option. Adding a
  * dedicated code would need a design change.
  */
-export function tryDealGame(seed: unknown): Result<Deal> {
+export function tryDealGame(seed: unknown, handSize: number = HAND_SIZE): Result<Deal> {
   if (!isValidSeed(seed)) {
     const shown = typeof seed === 'number' ? String(seed) : `non-number value (${typeof seed})`;
     return { ok: false, error: { code: 'INVALID_CONFIG', detail: `invalid seed: ${shown}` } };
   }
-  return { ok: true, value: dealGame(seed) };
+  if (!isGameLimit(handSize, STARTING_HAND_RANGE)) {
+    return { ok: false, error: { code: 'INVALID_CONFIG', detail: 'invalid starting hand size' } };
+  }
+  return { ok: true, value: dealGame(seed, handSize) };
 }
 
 /**

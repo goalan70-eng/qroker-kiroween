@@ -12,6 +12,7 @@ import {
   playHumanTurn,
   playUntil,
   scoreboard,
+  selectLanguage,
   seedLine,
   stubSeeds,
   test,
@@ -53,12 +54,11 @@ test.describe('setup language preference', () => {
 
   test('starts in English on a Korean browser and restores the chosen language after reload', async ({ page }) => {
     await page.goto('/');
-    const language = page.locator('#shell-language');
-    await expect(language).toHaveValue('en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await language.selectOption('ko');
+    await selectLanguage(page, 'ko');
     await page.reload();
-    await expect(language).toHaveValue('ko');
+    await page.locator('#game-settings-toggle').click();
+    await expect(page.locator('#shell-language')).toHaveValue('ko');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   });
 });
@@ -159,7 +159,7 @@ test.describe('A reload during placement', () => {
     await expect(page.locator('#setup-start')).toBeVisible();
     await expect(page.locator('.resume')).toHaveCount(0);
     expect(await readStored(page, SAVE_KEY)).toBeNull();
-    await expect(page.locator('#shell-language')).toHaveValue('ko');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
     await expect(page.locator('.setup-ai-row select').first()).toHaveValue('ADVANCED');
     await expect(page.locator('.setup-ai-row select').nth(1)).toHaveValue('BEGINNER');
     await expect(page.locator('.setup-ai-row select')).toHaveCount(3);
@@ -502,7 +502,7 @@ test.describe('D corrupt storage', () => {
         // the bad save is removed, the prefs are kept and applied
         expect(await readStored(page, SAVE_KEY)).toBeNull();
         expect(await readStored(page, PREFS_KEY)).toBe(prefs);
-        await expect(page.locator('#shell-language')).toHaveValue(lang);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
         await expect(page.locator('#setup-humans-2')).toBeChecked();
         await expect(page.locator('.setup-ai-row select').first()).toHaveValue('ADVANCED');
         // no fragment of the stored text reaches the page
@@ -610,7 +610,7 @@ test.describe('E storage unavailable', () => {
 
   test('a failed corrupt-save removal is reported accurately', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#shell-language').selectOption('ko');
+    await selectLanguage(page, 'ko');
     await writeStored(page, SAVE_KEY, '{broken');
     await page.addInitScript(() => {
       Storage.prototype.removeItem = () => { throw new DOMException('denied', 'SecurityError'); };
@@ -778,7 +778,7 @@ test.describe('F game completion', () => {
     await expect(page.locator('#setup-start')).toBeVisible();
     await expect(page.locator('.resume')).toHaveCount(0);
     expect(await readStored(page, SAVE_KEY)).toBeNull();
-    await expect(page.locator('#shell-language')).toHaveValue('ko');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
     await expect(page.locator('#setup-humans-2')).toBeChecked();
     await expect(page.locator('.setup-ai-row select')).toHaveCount(2);
     await expect(page.locator('.setup-ai-row select').first()).toHaveValue('ADVANCED');

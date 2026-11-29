@@ -217,7 +217,7 @@ function safeJson(value: unknown): string {
  * - `PHASE_SHAPE`: `REVEAL` has `lastReveal` of the turn seat and a non-empty hand; `ENDED` has no pending batch.
  * - `PHASE_TRANSITION`: (with a previous state) only PLACEMENT to PLACEMENT, GUESS_COLLECT or ENDED; GUESS_COLLECT to
  *   GUESS_COLLECT, REVEAL or ENDED; REVEAL to PLACEMENT; nothing leaves ENDED.
- * - `HAND_SIZE`: every hand has 0 to 3 cards (a hand starts with 3 and the draw rule never exceeds that).
+ * - `HAND_SIZE`: every hand has between 0 and its configured starting size.
  * - `SCORES_NON_NEGATIVE`: every score is a finite number of at least 0.
  * - `SCORES_MONOTONIC`: (with a previous state) no score decreases.
  * - `SCORE_CONSISTENCY`: every score equals the cumulative of the last reveal record (0 before the first) plus, for
@@ -373,7 +373,7 @@ export function listInvariantViolations(state: GameState, previous?: GameState):
     if (batch.codes.length === 0) problems.push('no codes');
     if (batch.placer !== state.turn) problems.push(`placer ${batch.placer} is not the turn seat ${state.turn}`);
     if (submitted.length >= SEATS.length) problems.push('all seats submitted but the batch is still pending');
-    const shouldEnd = state.hands[batch.placer]?.length === 0 || state.scoredGroups.length >= COMPLETED_CODE_LIMIT;
+    const shouldEnd = state.hands[batch.placer]?.length === 0 || state.scoredGroups.length >= (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT);
     if (batch.endsGame !== shouldEnd) problems.push('endsGame disagrees with the hand and code limit');
     for (const seat of submitted) {
       const guesses = batch.guesses[seat] as Readonly<Record<string, number>>;
@@ -393,7 +393,7 @@ export function listInvariantViolations(state: GameState, previous?: GameState):
   // Hands.
   for (const seat of SEATS) {
     const size = state.hands[seat]?.length;
-    if (size === undefined || size < 0 || size > HAND_SIZE) add('HAND_SIZE', `${seat} holds ${String(size)} cards`);
+    if (size === undefined || size < 0 || size > (state.config.startingHandSize ?? HAND_SIZE)) add('HAND_SIZE', `${seat} holds ${String(size)} cards`);
   }
 
   // Scores.
@@ -431,9 +431,11 @@ export function listInvariantViolations(state: GameState, previous?: GameState):
 
   // Bonus applied exactly once, at ENDED.
   const emptyHand = SEATS.find((seat) => state.hands[seat]?.length === 0);
-  if (state.deck.length === 0 && state.phase !== 'ENDED') add('PHASE_SHAPE', 'empty deck before ENDED');
-  if (state.phase === 'ENDED' && !emptyHand && state.deck.length > 0 && state.scoredGroups.length < COMPLETED_CODE_LIMIT) {
-    add('PHASE_SHAPE', 'ENDED without an empty hand, an empty deck or five codes');
+  if (state.placements > 0 && state.deck.length === 0 && state.phase !== 'ENDED') {
+    add('PHASE_SHAPE', 'empty deck before ENDED');
+  }
+  if (state.phase === 'ENDED' && !emptyHand && state.deck.length > 0 && state.scoredGroups.length < (state.config.completedCodeLimit ?? COMPLETED_CODE_LIMIT)) {
+    add('PHASE_SHAPE', 'ENDED without an empty hand, an empty deck or the completed-code target');
   }
   if (state.bonusAwarded !== (state.phase === 'ENDED' ? emptyHand ?? null : null)) {
     add('BONUS', `phase ${state.phase} with bonusAwarded ${String(state.bonusAwarded)}`);

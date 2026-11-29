@@ -12,8 +12,7 @@ export const en = Object.freeze({
   'game.fullscreen.enter': 'Enter fullscreen',
   'game.fullscreen.exit': 'Exit fullscreen',
   'game.fullscreen.failed': 'The browser could not switch fullscreen mode.',
-  'game.audio.open': 'Sound',
-  'game.audio.title': 'Sound settings',
+  'game.settings': 'Settings',
   'game.audio.bgm': 'BGM',
   'game.audio.track': 'BGM track',
   'game.audio.trackOff': 'Off',
@@ -49,9 +48,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'game.fullscreen.failed': '브라우저에서 전체 화면을 전환할 수 없습니다.',
   // REVIEW: new text, needs native-speaker check
-  'game.audio.open': '음향',
-  // REVIEW: new text, needs native-speaker check
-  'game.audio.title': '음향 설정',
+  'game.settings': '설정',
   // REVIEW: new text, needs native-speaker check
   'game.audio.bgm': '배경음악',
   // REVIEW: new text, needs native-speaker check

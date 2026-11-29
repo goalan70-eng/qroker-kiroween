@@ -692,13 +692,13 @@ describe('Task 5.5 double-sided: containment under registration and cut error (P
           const g = physicalGeometry(geom);
           const m = markerContainment(g);
           const d = duplexContainment(g);
+          // The same independent four-footprint reference applies to both undisplaced faces.
+          const ref = refDisplacedClearance(g, CORNERS, 0, 0, 0);
           for (const face of [d.front, d.back]) {
             expect(face.nominalClearanceMm).toBe(m.clearanceMm);
             expect(face.errorLossBoundMm).toBe(0);
             expect(face.clearanceMm).toBe(m.clearanceMm);
             expect(face.valid).toBe(m.valid);
-            // independent geometry: all four footprints, zero displacement
-            const ref = refDisplacedClearance(g, CORNERS, 0, 0, 0);
             expect(Math.abs(face.actualClearanceMm - ref)).toBeLessThan(1e-9);
           }
           expect(d.front.clearanceMm).toBe(d.back.clearanceMm);

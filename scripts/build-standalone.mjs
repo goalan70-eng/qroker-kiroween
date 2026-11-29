@@ -17,7 +17,12 @@ for (const suit of ['H', 'D', 'C', 'S']) {
 
 const result = await build({
   configFile: fileURLToPath(new URL('vite.config.ts', root)),
-  build: { write: false, modulePreload: false, assetsInlineLimit: () => true },
+  build: {
+    write: false,
+    modulePreload: false,
+    assetsInlineLimit: () => true,
+    rolldownOptions: { output: { codeSplitting: false } },
+  },
 });
 const files = result.output;
 const script = files.find(file => file.type === 'chunk' && file.isEntry);

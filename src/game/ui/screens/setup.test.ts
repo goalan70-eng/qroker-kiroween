@@ -123,7 +123,7 @@ describe('string keys', () => {
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       for (const key of SETUP_STRING_KEYS) {
-        const shown = t(key, { n: 2 });
+        const shown = t(key, { n: 2, hands: '1-12', codes: '1-48' });
         expect(shown, `${lang} ${key}`).not.toBe(key);
         expect(shown, `${lang} ${key}`).not.toMatch(/\{[A-Za-z_]+\}/);
       }
@@ -143,8 +143,7 @@ describe('structure and defaults', () => {
       expect(m.doc.getElementById(id), id).not.toBeNull();
     }
     const fieldsets = all.filter((el) => el.tagName === 'fieldset');
-    expect(fieldsets).toHaveLength(3);
-    for (const fieldset of fieldsets) expect(fieldset.children[0]?.tagName).toBe('legend');
+    expect(fieldsets.map(fieldset => fieldset.children[0]?.tagName)).toEqual(Array(6).fill('legend'));
     expect(get(m.doc, 'setup-seed').getAttribute('type')).toBe('text');
     expect(get(m.doc, 'setup-humans-1').getAttribute('type')).toBe('radio');
     expect(get(m.doc, 'setup-difficulty-P1').tagName).toBe('select');
@@ -704,13 +703,30 @@ describe('dispose and stale handles', () => {
       'setup-humans-2',
       'setup-humans-3',
       'setup-humans-4',
+      'setup-placement-seconds',
+      'setup-placement-seconds-unlimited',
+      'setup-prediction-seconds',
+      'setup-prediction-seconds-unlimited',
       'setup-difficulty-P1',
       'setup-difficulty-P2',
       'setup-difficulty-P3',
       'setup-visibility-OWNER_ONLY',
       'setup-visibility-BLIND',
-      'setup-placement-seconds',
-      'setup-prediction-seconds',
+      'setup-turn-order-mode',
+      'setup-turn-order-1',
+      'setup-turn-order-2',
+      'setup-turn-order-3',
+      'setup-turn-order-4',
+      'setup-starting-hand-size',
+      'setup-completed-code-limit',
+      'setup-score-error-0',
+      'setup-score-error-1',
+      'setup-score-error-2',
+      'setup-score-error-3',
+      'setup-score-error-4',
+      'setup-score-error-5',
+      'setup-score-bonus',
+      'setup-score-reset',
       'setup-start',
     ]);
     for (const el of focusable) expect(el.getAttribute('tabindex'), el.getAttribute('id') ?? '').toBeNull();

@@ -1,5 +1,5 @@
 // Setup model (task 19.1; requirements 2.5, 2.7, 15.1, 15.2): the options of the setup screen as plain data, their
-// validation, and the seat list they stand for. Pure: imports `core/types` only, no clock, no randomness, no global.
+// validation, and the seat list they stand for. Pure: no clock, randomness, or global state.
 //
 // What is NOT here
 //   * The seed is not parsed here. `parseSeed` lives in core/seed, which ui/ files other than the controller may not
@@ -10,7 +10,23 @@
 //
 // All three AI tiers are offered: `BEGINNER` (Beginner/초급), `ADVANCED` (Advanced/고급), `EXPERT` (Expert/전문가).
 
-import type { Difficulty, ErrorCode, IdentityVisibility, PlayerId, SeatConfig } from '../core/types';
+import { DEV_PLACEHOLDER_SCORE_CONFIG, validateScoreConfig } from '../core/score';
+import { BOARD_SIZE } from '../core/geometry';
+import {
+  DEFAULT_TURN_ORDER,
+  STARTING_HAND_RANGE,
+  COMPLETED_CODE_RANGE,
+  isGameLimit,
+  isTurnOrder,
+  type TurnOrder,
+  type Difficulty,
+  type ErrorCode,
+  type GameConfig,
+  type IdentityVisibility,
+  type PlayerId,
+  type ScoreConfig,
+  type SeatConfig,
+} from '../core/types';
 
 export const MIN_HUMANS = 1;
 export const MAX_HUMANS = 4;
@@ -22,7 +38,7 @@ export const SETUP_VISIBILITIES: readonly IdentityVisibility[] = Object.freeze([
 
 const DEFAULT_DIFFICULTY: Difficulty = 'BEGINNER';
 const DEFAULT_VISIBILITY: IdentityVisibility = 'OWNER_ONLY';
-const SEAT_IDS: readonly PlayerId[] = Object.freeze(['P0', 'P1', 'P2', 'P3'] as const);
+const SEAT_IDS = DEFAULT_TURN_ORDER;
 
 /** One entry per seat P0..P3; only the entries of AI seats are used. */
 export type SetupDifficulties = readonly [Difficulty, Difficulty, Difficulty, Difficulty];
@@ -30,9 +46,37 @@ export type SetupDifficulties = readonly [Difficulty, Difficulty, Difficulty, Di
 export const DEFAULT_PLACEMENT_SECONDS = 20;
 export const DEFAULT_PREDICTION_SECONDS = 10;
 export const MAX_TURN_SECONDS = 600;
+export const DEFAULT_SETUP_SCORING = DEV_PLACEHOLDER_SCORE_CONFIG.config;
+export const SETUP_LIMITS = { startingHandSize: STARTING_HAND_RANGE, completedCodeLimit: COMPLETED_CODE_RANGE } as const;
 
-export function validTurnSeconds(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TURN_SECONDS;
+function gameLimitOverrides(source: Record<string, unknown>): Pick<SetupPrefs, keyof typeof SETUP_LIMITS> {
+  const { startingHandSize, completedCodeLimit } = source;
+  return {
+    ...(isGameLimit(startingHandSize, STARTING_HAND_RANGE) && startingHandSize !== STARTING_HAND_RANGE.default ? { startingHandSize } : {}),
+    ...(isGameLimit(completedCodeLimit, COMPLETED_CODE_RANGE) && completedCodeLimit !== COMPLETED_CODE_RANGE.default ? { completedCodeLimit } : {}),
+  };
+}
+
+/** Validates the editable rows and keeps the largest possible game total finite. */
+export function readSetupScoring(value: unknown): ScoreConfig | undefined {
+  const checked = validateScoreConfig(value);
+  if (!checked.ok) return undefined;
+  const { rewardByError, handEmptyBonus } = checked.value;
+  const maxBoardCodes = (BOARD_SIZE - 1) ** 2;
+  if (rewardByError.length !== DEFAULT_SETUP_SCORING.rewardByError.length ||
+      !Number.isFinite((rewardByError[0] ?? 0) * maxBoardCodes + handEmptyBonus)) return undefined;
+  return Object.freeze({ rewardByError: Object.freeze([...rewardByError]), handEmptyBonus });
+}
+
+function scoringOverride(scoring: ScoreConfig | undefined): Pick<SetupPrefs, 'scoring'> {
+  if (scoring === undefined || (scoring.handEmptyBonus === DEFAULT_SETUP_SCORING.handEmptyBonus &&
+      scoring.rewardByError.every((reward, i) => reward === DEFAULT_SETUP_SCORING.rewardByError[i]))) return {};
+  return { scoring };
+}
+
+// null is explicitly unlimited. An absent preference uses the phase's default.
+export function validTurnSeconds(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TURN_SECONDS);
 }
 
 /** Store only overrides; older preferences use the same defaults as a new installation. */
@@ -44,10 +88,18 @@ function timerOverrides(source: Record<string, unknown>) {
   };
 }
 
+function turnOrderOverride(value: unknown): Pick<SetupPrefs, 'turnOrder'> {
+  if (value === 'RANDOM') return { turnOrder: value };
+  if (!isTurnOrder(value) || value.every((seat, index) => seat === DEFAULT_TURN_ORDER[index])) return {};
+  return { turnOrder: Object.freeze([...value] as const) };
+}
+
 /** Everything of the setup except the seed. Plain, JSON-serializable data. */
-export interface SetupPrefs {
-  readonly placementSeconds?: number;
-  readonly predictionSeconds?: number;
+export interface SetupPrefs extends Pick<GameConfig, 'startingHandSize' | 'completedCodeLimit'> {
+  readonly scoring?: ScoreConfig;
+  readonly turnOrder?: TurnOrder | 'RANDOM';
+  readonly placementSeconds?: number | null;
+  readonly predictionSeconds?: number | null;
   /** Integer 1..4: seats P0..P(k-1) are human. */
   readonly humanCount: number;
   readonly difficulties: SetupDifficulties;
@@ -84,6 +136,9 @@ export function sanitizeSetupPrefs(raw: unknown): SetupPrefs {
   }) as unknown as SetupDifficulties;
   return Object.freeze({
     ...timerOverrides(source),
+    ...gameLimitOverrides(source),
+    ...turnOrderOverride(source.turnOrder),
+    ...scoringOverride(readSetupScoring(source.scoring)),
     humanCount: isHumanCount(source.humanCount) ? source.humanCount : DEFAULT_SETUP_PREFS.humanCount,
     difficulties: Object.freeze(tiers),
     identityVisibility: isVisibility(source.identityVisibility) ? source.identityVisibility : DEFAULT_VISIBILITY,
@@ -91,8 +146,8 @@ export function sanitizeSetupPrefs(raw: unknown): SetupPrefs {
 }
 
 export interface SetupProblem {
-  readonly field: 'seedText' | 'humanCount' | 'difficulties' | 'identityVisibility' | 'placementSeconds' | 'predictionSeconds';
-  /** Engine-style code; the setup problems are all `INVALID_CONFIG`. */
+  readonly field: 'seedText' | 'humanCount' | 'difficulties' | 'identityVisibility' | 'placementSeconds' | 'predictionSeconds' | 'scoring' | 'turnOrder' | keyof typeof SETUP_LIMITS;
+  /** Engine-style validation code for the field. */
   readonly code: ErrorCode;
   /** The AI seat of a `difficulties` problem. */
   readonly seat?: PlayerId;
@@ -131,6 +186,17 @@ export function validateSetup(options: unknown): SetupValidation {
   for (const field of ['placementSeconds', 'predictionSeconds'] as const) {
     if (options[field] !== undefined && !validTurnSeconds(options[field])) problems.push({ field, code: 'INVALID_CONFIG' });
   }
+  for (const field of ['startingHandSize', 'completedCodeLimit'] as const) {
+    if (options[field] !== undefined && !isGameLimit(options[field], SETUP_LIMITS[field])) {
+      problems.push({ field, code: 'INVALID_CONFIG' });
+    }
+  }
+  const turnOrder = options.turnOrder;
+  if (turnOrder !== undefined && turnOrder !== 'RANDOM' && !isTurnOrder(turnOrder)) {
+    problems.push({ field: 'turnOrder', code: 'INVALID_CONFIG' });
+  }
+  const scoring = readSetupScoring(options.scoring);
+  if (options.scoring !== undefined && scoring === undefined) problems.push({ field: 'scoring', code: 'INVALID_SCORE_CONFIG' });
   if (problems.length > 0) return { ok: false, problems };
   const count = humans as number;
   const tiers = SEAT_IDS.map((_, i) => (i >= count ? (list as Difficulty[])[i] : DEFAULT_DIFFICULTY)) as unknown as SetupDifficulties;
@@ -138,6 +204,9 @@ export function validateSetup(options: unknown): SetupValidation {
     ok: true,
     value: Object.freeze({
       ...timerOverrides(options),
+      ...gameLimitOverrides(options),
+      ...turnOrderOverride(turnOrder),
+      ...scoringOverride(scoring),
       seedText: options.seedText as string,
       humanCount: count,
       difficulties: Object.freeze(tiers),

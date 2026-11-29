@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import backMarks from '../src/game/ui/back-marks/index.json' with { type: 'json' };
 import type { Locator, Page } from '@playwright/test';
@@ -20,10 +21,12 @@ import {
   playUntil,
   scoreboard,
   seedLine,
+  selectLanguage,
   startGame,
   stubSeeds,
   submitGuesses,
   test,
+  toggleBoardView,
 } from './helpers/game';
 
 // Real-browser verification of the PRODUCTION page `/` (task 19.4, design.md "Real-browser verification", scenarios 1-7).
@@ -131,7 +134,7 @@ test('four marked backs complete D3 after rotating the second club', async ({ pa
   await expect(guess).toBeFocused();
   await guess.fill('28');
   await expect(warning).toBeHidden();
-  await page.locator('#game-board-view').click();
+  await toggleBoardView(page);
   await expect(guess).toHaveValue('28');
   const d3 = (await page.locator('.board-cell[data-row="2"][data-col="3"]').boundingBox())!;
   const junction = (await page.locator('.board-code-junction[data-quad-key="D3"]').boundingBox())!;
@@ -144,6 +147,358 @@ test('four marked backs complete D3 after rotating the second club', async ({ pa
   }
   await expect(page.locator('#reveal-continue')).toBeVisible();
   await expect.poll(() => played).toEqual([...beforeReveal, 88]);
+});
+
+test('settings work from the header and the game table', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const settings = page.locator('#game-settings-toggle');
+  const panel = page.getByRole('dialog');
+  const language = page.locator('#shell-language');
+  const tracks = page.locator('#audio-bgm-track');
+
+  const header = page.locator('header.shell');
+  await expect(header.getByRole('button', { name: 'Settings' })).toBeVisible();
+  const masthead = (await header.boundingBox())!;
+  const button = (await settings.boundingBox())!;
+  expect(button.x + button.width).toBeLessThanOrEqual(masthead.x + masthead.width);
+  expect(button.y).toBeGreaterThanOrEqual(masthead.y);
+  expect(button.y + button.height).toBeLessThanOrEqual(masthead.y + masthead.height);
+  const help = (await header.locator('#game-help-open').boundingBox())!;
+  const full = (await header.locator('#game-fullscreen').boundingBox())!;
+  expect(full.x).toBeCloseTo(help.x + help.width);
+  expect(button.x).toBeCloseTo(full.x + full.width);
+
+  const deck = page.locator('.setup-deck');
+  const originalDeck = await deck.boundingBox();
+  await selectLanguage(page, 'ko');
+  expect(await deck.boundingBox()).toEqual(originalDeck);
+  await selectLanguage(page, 'en');
+  expect(await deck.boundingBox()).toEqual(originalDeck);
+  const ai = page.locator('.setup-ai-row');
+  await ai.nth(1).locator('select').selectOption('ADVANCED');
+  await ai.nth(2).locator('select').selectOption('EXPERT');
+  expect(new Set(await ai.evaluateAll(rows => rows.map(row => getComputedStyle(row).backgroundColor))).size).toBe(3);
+  const icons = await ai.evaluateAll(rows => rows.map(row => getComputedStyle(row, '::before').maskImage));
+  expect(icons).toHaveLength(3);
+  expect(new Set(icons).size).toBe(3);
+  for (const icon of icons) expect(icon).toContain('data:image/svg+xml');
+  const guide = page.locator('.setup-goal span');
+  await expect(guide).toHaveText(['Place cards to form a code.', 'Guess the sum of its four cards.']);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(language).toHaveCount(0);
+  await settings.click();
+  await expect(panel).toHaveAccessibleName('Settings');
+  await expect(panel.locator('#game-board-view')).toHaveAttribute('aria-pressed', 'false');
+  await expect(tracks.locator('option')).toHaveCount(8);
+  await language.selectOption('ko');
+  await expect(panel).toHaveAccessibleName('설정');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await page.locator('#audio-bgm-volume').fill('32');
+  await page.locator('#audio-sfx-volume').fill('58');
+  await page.locator('#audio-sfx-mute').click();
+  await page.locator('#audio-bgm-file').setInputFiles({
+    name: 'test-music.wav',
+    mimeType: 'audio/wav',
+    buffer: await readFile('src/game/ui/audio/contact1.wav'),
+  });
+  await expect(tracks).toHaveValue(/^user:/);
+  await expect(page.locator('#audio-panel-status')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(settings).toBeFocused();
+
+  await page.reload();
+  await settings.click();
+  await expect(language).toHaveValue('ko');
+  await expect(tracks).toHaveValue(/^user:/);
+  await expect(page.locator('#audio-bgm-volume')).toHaveValue('32');
+  await expect(page.locator('#audio-sfx-volume')).toHaveValue('58');
+  await expect(page.locator('#audio-sfx-mute')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#settings-panel-close').click();
+
+  await page.locator('#setup-seed').fill('20240601');
+  await page.locator('#setup-start').click();
+  await expect(page.locator('.table-tools').locator('#game-settings-toggle')).toBeVisible();
+  await settings.click();
+  const bounds = (await panel.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await page.locator('#audio-bgm-remove').click();
+  await expect(tracks.locator('option')).toHaveCount(8);
+  await tracks.selectOption('');
+  await expect(tracks).toHaveValue('');
+  await language.selectOption('en');
+  await expect(panel).toHaveAccessibleName('Settings');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('custom scoring and code target survive reload, reset, and resume', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const advanced = page.locator('.setup-advanced summary');
+  const exact = page.locator('#setup-score-error-0');
+  const offByOne = page.locator('#setup-score-error-1');
+  const bonus = page.locator('#setup-score-bonus');
+  const hand = page.locator('#setup-starting-hand-size');
+  const target = page.locator('#setup-completed-code-limit');
+  const start = page.locator('#setup-start');
+  await expect(page.locator('#setup-placement-seconds')).toBeVisible();
+  await expect(exact).toBeHidden();
+  await advanced.click();
+  await target.fill('49');
+  await start.click();
+  await expect(page.locator('#setup-rules-error')).toBeVisible();
+  await expect(target).toBeFocused();
+  await target.fill('1');
+  await exact.fill('4');
+  await start.click();
+  await expect(page.locator('#setup-score-error')).toBeVisible();
+  await expect(exact).toBeFocused();
+
+  const customize = async () => {
+    await target.fill('1');
+    await exact.fill('18');
+    await offByOne.fill('7');
+    await bonus.fill('11');
+    await bonus.blur();
+  };
+  await customize();
+  await page.reload();
+  await advanced.click();
+  await expect(exact).toHaveValue('18');
+  await expect(offByOne).toHaveValue('7');
+  await expect(bonus).toHaveValue('11');
+  await expect(target).toHaveValue('1');
+  await hand.fill('5');
+  await page.locator('#setup-score-reset').click();
+  await page.reload();
+  await advanced.click();
+  await expect(exact).toHaveValue('10');
+  await expect(offByOne).toHaveValue('5');
+  await expect(bonus).toHaveValue('5');
+  await expect(hand).toHaveValue('3');
+  await expect(target).toHaveValue('5');
+
+  await customize();
+  await page.locator('#setup-humans-4').check();
+  await page.locator('#setup-seed').fill('1');
+  await start.click();
+  await expect(page.locator('.hand-card').first()).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('qroker.practice.save.rules4') ?? '{}'));
+  expect(saved.config.scoreConfig.config.handEmptyBonus).toBe(11);
+  expect(saved.config.completedCodeLimit).toBe(1);
+  await page.reload();
+  await page.locator('#resume-continue').click();
+
+  const gate = page.locator('#privacy-gate-ack');
+  for (const [rank, col] of [['6', 3], ['4', 4]] as const) {
+    if (await gate.isVisible()) await gate.click();
+    await page.locator('.hand-card').filter({ hasText: '♣' }).filter({
+      has: page.locator('.card-face__rank').filter({ hasText: new RegExp('^' + rank + '$') }),
+    }).click();
+    await page.locator('.board-cell[data-row="2"][data-col="' + col + '"]').click();
+    if (rank === '4') await page.locator('.placement-button--rotate').click();
+    await confirmButton(page).click();
+  }
+  for (const value of ['28', '29', '30', '34']) {
+    if (await gate.isVisible()) await gate.click();
+    await submitGuesses(page, Number(value));
+  }
+  const totals = page.locator('.end .round-scores tbody .round-scores__total');
+  await expect(totals).toHaveText(['18', '7', '4', '0']);
+});
+
+test('a custom starting hand is dealt and remains playable after resuming', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.locator('.setup-advanced summary').click();
+  await page.locator('#setup-starting-hand-size').fill('5');
+  await page.locator('#setup-seed').fill('1');
+  await page.locator('#setup-start').click();
+  await expect(page.locator('.hand-card')).toHaveCount(5);
+  await expect(page.locator('.deck-count')).toHaveText('Cards left in the deck: 28');
+  await page.reload();
+  await page.locator('#resume-continue').click();
+  const cards = page.locator('.hand-card');
+  await expect(cards).toHaveCount(5);
+  await cards.last().click();
+  await expect(cards.last()).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.locator('.hand').evaluate(hand => hand.scrollLeft)).toBeGreaterThan(0);
+  await expect(cards.last()).toBeInViewport({ ratio: 0.99 });
+});
+
+async function expectClockwiseSeats(page: Page, order: readonly string[], mobileActive?: string) {
+  const board = (await page.locator('.board-frame').boundingBox())!;
+  const middleX = board.x + board.width / 2;
+  const middleY = board.y + board.height / 2;
+  const positions = [
+    { left: true, above: false },
+    { left: true, above: true },
+    { left: false, above: true },
+    { left: false, above: false },
+  ];
+  for (const [index, seat] of order.entries()) {
+    const row = page.locator('.scoreboard-row[data-seat="' + seat + '"]');
+    await expect(row).toHaveAttribute('data-table-position', String(index + 1));
+    const marker = seat === mobileActive
+      ? page.locator('.scoreboard-mobile-active[data-table-position="' + (index + 1) + '"]')
+      : row;
+    const box = (await marker.boundingBox())!;
+    expect(box.x + box.width / 2 < middleX).toBe(positions[index]!.left);
+    expect(box.y + box.height / 2 < middleY).toBe(positions[index]!.above);
+  }
+}
+
+test('a manually selected play order controls placement, prediction handoffs and the next round', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#setup-humans-4').check();
+  await page.locator('#setup-seed').fill('1');
+  await page.locator('#setup-placement-seconds-unlimited').check();
+  await page.locator('#setup-prediction-seconds-unlimited').check();
+  const playOrder = page.locator('.setup-order-panel summary');
+  const advanced = page.locator('.setup-advanced summary');
+  await playOrder.click();
+  await expect(page.locator('#setup-score-reset')).toBeHidden();
+  await page.locator('#setup-turn-order-1').selectOption('P1');
+  await expect(page.locator('#setup-turn-order-2')).toHaveValue('P0');
+  await page.locator('#setup-turn-order-3').selectOption('P3');
+  await expect(page.locator('#setup-turn-order-4')).toHaveValue('P2');
+  await advanced.click();
+  await expect(page.locator('#setup-turn-order-mode')).toBeHidden();
+  await page.locator('#setup-score-reset').click();
+  await playOrder.click();
+  await expect(page.locator('#setup-turn-order-1')).toHaveValue('P1');
+  await expect(page.locator('#setup-turn-order-3')).toHaveValue('P3');
+  await page.locator('#setup-start').click();
+
+  const gate = page.locator('#privacy-gate-ack');
+  const active = page.locator('.scoreboard-row.is-active');
+  const order = ['P1', 'P0', 'P3', 'P2'];
+  for (const [seat, rank, col] of [['P1', '4', 4], ['P0', '6', 3]] as const) {
+    if (await gate.isVisible()) await gate.click();
+    await expect(active).toHaveAttribute('data-seat', seat);
+    await expectClockwiseSeats(page, order);
+    const hand = (await page.locator('.placement-hand').boundingBox())!;
+    const seatBox = (await active.boundingBox())!;
+    expect(hand.x).toBe(seatBox.x);
+    expect(hand.y).toBe(seatBox.y);
+    await page.locator('.hand-card').filter({ hasText: '♣' }).filter({
+      has: page.locator('.card-face__rank').filter({ hasText: new RegExp('^' + rank + '$') }),
+    }).click();
+    await page.locator('.board-cell[data-row="2"][data-col="' + col + '"]').click();
+    if (rank === '4') await page.locator('.placement-button--rotate').click();
+    await confirmButton(page).click();
+  }
+  for (const name of ['Player 2', 'Player 1', 'Player 4', 'Player 3']) {
+    await expect(page.locator('.privacy-gate-message')).toContainText(name);
+    await gate.click();
+    await submitGuesses(page, 28);
+  }
+  await page.locator('#reveal-continue').click();
+  for (const [seat, row] of [['P3', 1], ['P2', 0]] as const) {
+    await gate.click();
+    await expect(active).toHaveAttribute('data-seat', seat);
+    await expectClockwiseSeats(page, order);
+    const hand = (await page.locator('.placement-hand').boundingBox())!;
+    const seatBox = (await active.boundingBox())!;
+    expect(hand.x).toBe(seatBox.x);
+    expect(hand.y).toBe(seatBox.y);
+    await page.locator('.hand-card').first().click();
+    await page.locator('.board-cell[data-row="' + row + '"][data-col="3"]').click();
+    await confirmButton(page).click();
+  }
+  await gate.click();
+  await expect(active).toHaveAttribute('data-seat', 'P1');
+});
+
+test('random play order is decided once and restored on resume', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubSeeds(page, [1, 1]);
+  await page.goto('/');
+  await page.locator('#setup-humans-4').check();
+  await page.locator('.setup-order-panel summary').click();
+  await expect(page.locator('#setup-score-reset')).toBeHidden();
+  await page.locator('#setup-turn-order-mode').selectOption('RANDOM');
+  await expect(page.locator('#setup-turn-order-1')).toBeHidden();
+  await page.locator('#setup-start').click();
+
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('qroker.practice.save.rules4') ?? '{}'));
+  const order: string[] = save.config.turnOrder;
+  expect([...order].sort()).toEqual(['P0', 'P1', 'P2', 'P3']);
+  expect(order).not.toEqual(['P0', 'P1', 'P2', 'P3']);
+  const active = page.locator('.scoreboard-row.is-active');
+  await expect(active).toHaveAttribute('data-seat', order[0]!);
+  await expectClockwiseSeats(page, order, order[0]);
+  for (const [index, seat] of order.entries()) {
+    const marker = page.locator('[data-seat="' + seat + '"] .scoreboard-order');
+    await expect(marker).toHaveText((index + 1) + '.');
+    await expect(marker).toHaveAttribute('title', 'Turn order: ' + (index + 1));
+  }
+  await page.locator('.hand-card').first().click();
+  await page.locator('.board-cell[data-row="2"][data-col="3"]').click();
+  await confirmButton(page).click();
+  await page.locator('#privacy-gate-ack').click();
+  await expect(active).toHaveAttribute('data-seat', order[1]!);
+
+  await page.reload();
+  await page.locator('#resume-continue').click();
+  await page.locator('#privacy-gate-ack').click();
+  await expect(active).toHaveAttribute('data-seat', order[1]!);
+  await expectClockwiseSeats(page, order, order[1]);
+  const resumed = await page.evaluate(() => JSON.parse(localStorage.getItem('qroker.practice.save.rules4') ?? '{}'));
+  expect(resumed.config.turnOrder).toEqual(order);
+});
+
+test('bundled BGM plays the intro once and loops from its end', async ({ page }) => {
+  const starts: Array<{ id: number; start: number; end: number; duration: number; offset: number }> = [];
+  const stops: number[] = [];
+  page.on('console', (message) => {
+    const line = message.text();
+    if (line.startsWith('bgm-start=')) starts.push(JSON.parse(line.slice(10)));
+    if (line.startsWith('bgm-stop=')) stops.push(Number(line.slice(9)));
+  });
+  await page.addInitScript(() => {
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    const ids = new WeakMap<AudioBufferSourceNode, number>();
+    let nextId = 0;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      if (!this.loop || !this.buffer) return;
+      const id = nextId++;
+      ids.set(this, id);
+      console.debug('bgm-start=' + JSON.stringify({
+        id, start: this.loopStart, end: this.loopEnd, duration: this.buffer.duration, offset: args[1] ?? 0,
+      }));
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      stop.apply(this, args);
+      const id = ids.get(this);
+      if (id !== undefined) console.debug('bgm-stop=' + id);
+    };
+  });
+  await page.goto('/');
+  await page.locator('#game-settings-toggle').click();
+  await expect.poll(() => starts.length).toBe(1);
+  expect(starts[0]).toMatchObject({ id: 0, start: 29.08, end: 140.2225, offset: 0 });
+  expect(starts[0]!.duration).toBeGreaterThan(starts[0]!.end);
+
+  const mute = page.locator('#audio-bgm-mute');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  expect(starts).toHaveLength(1);
+  expect(stops).toHaveLength(0);
+
+  const tracks = page.locator('#audio-bgm-track');
+  await tracks.selectOption('02_velvet-mind-games');
+  await expect.poll(() => starts.length).toBe(2);
+  expect(starts[1]).toMatchObject({ id: 1, start: 20.21, end: 148.686, offset: 0 });
+  expect(stops).toEqual([0]);
+  await tracks.selectOption('');
+  await expect.poll(() => stops).toEqual([0, 1]);
 });
 
 test('mouse hover enlarges only the pointed hand card and restores it on exit', async ({ page }) => {
@@ -500,9 +855,7 @@ test.describe('6 overlays', () => {
   test('mobile help keeps Close visible and updates default seat names in place', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/');
-    const picker = page.locator('select').filter({ has: page.locator('option[value="ko"]') });
-    await expect(picker).toHaveCount(1);
-    await picker.selectOption('ko');
+    await selectLanguage(page, 'ko');
     await page.locator('#setup-start').click();
     await expect(page.locator('.game-live')).toContainText('현재 차례: 나');
     await page.locator('#game-help-open').click();

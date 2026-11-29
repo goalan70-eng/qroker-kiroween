@@ -8,6 +8,6 @@
 | Card shuffle and contact | Brian MacIntosh, *Playing Card Sounds*, CC0. [Source](https://opengameart.org/content/playing-card-sounds) |
 | Card slide | Kenney, *Casino Audio*, CC0. [Source](https://kenney.nl/assets/casino-audio) |
 | Code completion and reveal | Synthesized for QRoker. [Audio inventory](../../src/game/ui/audio/CREDITS.txt) |
-| Default background music (7 looping tracks) | Created with Google Flow (converted from the original WAV loops to MP3 for bundled web and offline playback). [Audio inventory](../../src/game/ui/audio/CREDITS.txt) |
+| Default background music (7 tracks with intros and loops) | Created with Google Flow. Matching intro and loop WAVs were joined and encoded as MP3 for bundled web and offline playback. [Audio inventory](../../src/game/ui/audio/CREDITS.txt) |
 
 The software uses the license already adopted on the repository’s main branch. [GNU AGPL-3.0](../../LICENSE)
