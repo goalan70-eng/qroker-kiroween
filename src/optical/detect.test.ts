@@ -144,12 +144,18 @@ describe('6. scaling (measured thresholds)', () => {
     expect(s.perModule[0]!.wrongBits).toBe(0);
   });
 
-  it('blurred non-integer scales: exact for effective modulePx >= 2.5 (sizePx >= 17.5), spec range 0.5..3x of modulePx 8 included', () => {
-    const mods = [4, 5, 6, 8, 10, 12, 16, 20, 24, 3, 2.75, 2.5];
-    const f = C.scalesFractional(mods, 52);
-    expect(f.fam.failures).toEqual([]);
-    for (const r of f.perModule) expect(r.exact, `module ${r.modulePx}`).toBe(52);
-  });
+  // Keep all 12 sizes x 52 patterns, seeds and assertions. Each size is independent;
+  // batching all 624 raster warps under one 5 s budget made the test CPU-load sensitive.
+  it.each([4, 5, 6, 8, 10, 12, 16, 20, 24, 3, 2.75, 2.5])(
+    'blurred non-integer scales: all 52 patterns exact at effective modulePx %s (spec range 0.5..3x of modulePx 8 included)',
+    (modulePx) => {
+      const f = C.scalesFractional([modulePx], 52);
+      expect(f.fam.failures).toEqual([]);
+      expect(f.fam.total).toBe(52);
+      expect(f.perModule).toHaveLength(1);
+      expect(f.perModule[0]!.exact, `module ${modulePx}`).toBe(52);
+    },
+  );
 
   it('below the exact threshold (2.0..2.25 blurred) results may be rejected but are never wrong', () => {
     const f = C.scalesFractional([1, 1.5, 2, 2.25], 52);

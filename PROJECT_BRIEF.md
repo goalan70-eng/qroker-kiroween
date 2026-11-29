@@ -1,10 +1,10 @@
 # QRoker rules and scoring
 
-These are the rules of the [playable Kiroween release](https://goalan70-eng.github.io/qroker-kiroween/). Four people share an 8×8 board and a standard 52-card deck marked with fragments of QRoker's optical code. Each seat can be controlled by a local player or, for the remaining seats, by the browser's AI.
+These are the rules of the [playable QRoker release](https://goalan70-eng.github.io/qroker-kiroween/). Four people share an 8×8 board and a standard 52-card deck marked with fragments of QRoker's optical code. Each seat can be controlled by a local player or, for the remaining seats, by the browser's AI (**Beginner**, **Advanced**, or **Expert**).
 
 ## Deal and place
 
-Deal three cards to each player and four neutral cards to the central 2×2 square. The remaining 36 form the draw pile. The initial square is dealt once and earns no points. On your turn, place one card in an empty square sharing an edge with a card already on the board. Clubs and spades can rotate 180°.
+By default, deal three cards to each player and four neutral cards to the central 2×2 square. The remaining 36 form the draw pile. The initial square is dealt once and earns no points. On your turn, place one card in an empty square sharing an edge with a card already on the board. Clubs and spades can rotate 180°.
 
 Check each new 2×2 square containing the card you placed. Four correctly oriented marker fragments must meet at the center to make a code. If you complete no new code, draw one card, including on the first turn. If you complete one or more codes, skip the draw and score each new group.
 
@@ -20,6 +20,8 @@ Each of the four players privately predicts the sum of each completed group. Ran
 
 ## Score and finish
 
+Default scoring table (editable in setup for new games):
+
 | Distance from the correct sum | 0 | 1 | 2 | 3 | 4 | 5 | 6 or more |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Points earned | 10 | 5 | 4 | 3 | 2 | 1 | 0 |
@@ -27,10 +29,21 @@ Each of the four players privately predicts the sum of each completed group. Ran
 For example, with a correct sum of 27, a guess of 25 and a guess of 29 each earn 4 points. Each player uses the same table, including the one who completed the code.
 
 - Drawing the last card ends the game immediately with the points already earned.
-- A hand that is empty after the applicable draw earns its player a **5-point bonus** and ends the game.
-- Reaching five scored groups across the table also ends the game. Score **every** group created by the final placement. For example, going from four groups to six scores both new groups. If that player also emptied their hand, award the bonus once.
+- A hand that is empty after the applicable draw earns its player a **5-point bonus** (editable in setup) and ends the game.
+- Reaching the target number of scored groups across the table (**5** by default) also ends the game. Score **every** group created by the final placement. For example, going from four groups to six scores both new groups. If that player also emptied their hand, award the bonus once.
 - The highest total wins. Tied players share a rank.
+
+## Optional match settings
+
+In **Advanced settings**, you can customize a new match without changing saved games:
+
+- **AI difficulty per seat**: Beginner, Advanced, or Expert.
+- **Match limits**: starting hand size (`1–12`, default `3`) and completed-code target (`1–48`, default `5`).
+- **Turn order and seating**: default `P0–P3`, manual order, or randomized order.
+- **Timers**: placement and prediction timers (seconds or unlimited).
+- **Custom scoring**: edit points for prediction errors `0–5` and the empty-hand bonus, or reset to defaults.
+- **Unified table settings**: switch language, board orientation, sound/BGM volumes, seven built-in intro-to-loop tracks, or locally uploaded custom BGM.
 
 ## At a physical table
 
-The [Android scorekeeper](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/kiroween-2026-final) locks the identities of four marked cards, takes one player's prediction and records the points locally. The app identifies rank and suit. The same four cards can score once per game on that scorecard. Different sets can score even when their sums match. Players manage the shared board, turns and end of the game themselves.
+The [Android scorekeeper (0.2.30)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.0) locks the identities of four marked cards, takes one player's prediction and records the points locally. You can edit the point table for future rounds and display results as points or as the distance from the correct sum. The app identifies rank and suit. The same four cards can score once per game on that scorecard. Different sets can score even when their sums match. Players manage the shared board, turns and end of the game themselves.

@@ -215,7 +215,7 @@ rewrite history or relabel Codex work as Kiro work.
   compatibility (`7f27ebe`). End-of-turn hook notifications and automatic
   review approval were restored in `3e7a626`.
   [ScreenCheck checklist](validation/screencheck-real-device-checklist.md) ·
-  [Private guess and reveal evidence](validation/kiroween-private-guess-reveal-en.md)
+  [Private guess and reveal evidence](validation/kiro-private-guess-reveal-en.md)
 - The verification report records the player's own guess display, a placement
   completing two codes, and a replay using a guess of 27 for B2. The automatic
   Kiro post-task hook was still unverified on that date.
@@ -273,3 +273,27 @@ rewrite history or relabel Codex work as Kiro work.
   restart. Recognition rate and latency with real phones and printed cards
   remain unmeasured.
   [Physical-device checklist](validation/offline-reader-real-device.md)
+
+## 2026-11-29 — Release `v0.3.0` preparation (CI timeout split, docs sync, split-build preview E2E)
+
+- **Antigravity** ported the `blurred non-integer scales` `it.each` split from
+  `qroker-ci-repair` into `src/optical/detect.test.ts` (preserving all 12 sizes
+  × 52 patterns and assertions without weakening coverage) and added raster
+  bounds checks in `src/optical/testing/physical-card.test.ts`.
+- Updated `src/game/ui/index.html` footer link, `README.md`, `README.ko.md`,
+  `PROJECT_BRIEF.md`, `docs/practice-mode.md`, `docs/submission/devpost-en.md`,
+  `prototypes/android-offline-companion/README*.md`, and
+  `docs/validation/offline-reader-real-device*.md` for the `v0.3.0` release
+  (preserving `kiroween-2026-final` as the archived Nov 28 judging snapshot,
+  updating Kiro `tasks.meta.json` counts to 63/81, documenting new match/audio
+  settings, and updating Android references to `0.2.30`).
+- Verification: `npm run typecheck`, `npm run typecheck:game`,
+  `npm run check:codebook`, `npm run test:ci` (**115 files, 3,087 tests passed**
+  under the standard 5 s test timeout in 144.51 s), `npm run build` (`dist/web`),
+  and `npm run build:standalone` (`dist/QRoker.html`) all passed.
+- Real-browser split-build verification (`PLAYWRIGHT_PREVIEW=1` against built
+  `dist/web/`, Chromium 159.0.8154.6): all **63/63 production scenarios passed**
+  (`desktop-layout.spec.ts`, `game.spec.ts`, `keyboard.spec.ts`,
+  `persistence.spec.ts`, `turn-timers.spec.ts`). Manual human playthrough of the
+  new web build, real-phone/printed-card testing of Android `0.2.30`, and demo
+  video re-recording remain owner-verified items.

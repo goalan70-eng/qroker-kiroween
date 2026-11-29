@@ -6,9 +6,9 @@ Use the Android app to keep your own score when playing with QRoker-marked cards
 
 ## Install on Android 8 or later
 
-For a first installation, download and open the [standard APK (0.2.27)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/kiroween-2026-final/QRoker-Offline.apk). The app opens in English. Use **⋮ → Language** on the scoreboard to switch between English and Korean. Tap **?** for the illustrated rules.
+For a first installation, download and open the [standard APK (0.2.30)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline.apk). The app opens in English. Use **⋮ → Language** on the scoreboard to switch between English and Korean, edit the scoring table (with defaults reset), or choose whether rounds display points or distance from the correct sum. Tap **?** for the illustrated rules.
 
-If you already have scores on your phone, update over the installed app to keep them. If Android reports a signature mismatch, leave the app installed and use the [archive-signed update](https://github.com/goalan70-eng/qroker-kiroween/releases/download/kiroween-2026-final/QRoker-Offline-ArchiveUpdate.apk). Uninstalling clears local scores.
+If you already have scores on your phone, update over the installed app to keep them. If Android reports a signature mismatch, leave the app installed and use the [archive-signed update](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline-ArchiveUpdate.apk). Uninstalling clears local scores.
 
 ## Score your first code
 
@@ -34,11 +34,13 @@ cd prototypes/android-offline-companion
 
 The build uses the included optical coordinates, runs decoder checks and writes `dist/QRoker-Offline.apk`. A new local signing key produces a separate build that cannot update a release-signed installation. See the [verification history by version](#verification-history-by-version) for earlier emulator and synthetic results.
 
-The [judging source](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final) includes the optical coordinates. The optional `OfflineTest` requires separate camera fixtures supplied with `-Source`. The [physical-card checklist](../../docs/validation/offline-reader-real-device.md) gives expected results for scanning, duplicates and restart. All five printed-card observations for 0.2.27 were still untested in this record.
+The [`v0.3.0` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.0) (and the archived [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final) judging snapshot) includes the optical coordinates. The optional `OfflineTest` requires separate camera fixtures supplied with `-Source`. The [physical-card checklist](../../docs/validation/offline-reader-real-device.md) gives expected results for scanning, duplicates and restart. All five printed-card observations for `0.2.30` (and `0.2.27`) remain untested on real devices in this record.
 
 ## Verification history by version
 
 These observations belong to the versions named below. Starting with 0.2.23, the player locks a code with a button before entering a guess.
+
+**0.2.30.** Added editable point values per prediction error (applying to future rounds while preserving recorded awards), a defaults reset, a choice to display each round as points or distance from the correct sum, and unknown-award marking when a damaged record cannot be recovered. Passed 141 JVM checks using synthetic images and scoring cases; both APK signatures were verified. Physical-phone and printed-card verification remains untested.
 
 **0.2.12.** The app hides the total while saved history is unreadable and reloads it on return. On an Android API 36 emulator, the test temporarily made the file unreadable and then restored a 10-point record. The same scoreboard displayed 10 points and re-enabled scanning. When another scoreboard scored a round first, the next camera read updated the open guess dialog from round 1 to round 2 and retained the entered value of 27.
 
