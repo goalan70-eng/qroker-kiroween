@@ -190,7 +190,7 @@
 
 .game-layout:has(.board-frame) { --label-size: 44px; }
 .board-frame .board-label { font-size: clamp(.8rem, 1.1cqw, 1.12rem); }
-.game-main:has(.board-frame) :is(#game-help-open, #game-fullscreen, #game-abandon-open),
+.game-main:has(.board-frame) :is(#game-audio-toggle, #game-help-open, #game-fullscreen, #game-abandon-open),
 .board-frame #game-board-view {
   display: inline-grid;
   place-items: center;
@@ -203,7 +203,7 @@
   color: #fff8e7;
   box-shadow: none;
 }
-.game-main:has(.board-frame) :is(#game-help-open, #game-fullscreen, #game-abandon-open)::before,
+.game-main:has(.board-frame) :is(#game-audio-toggle, #game-help-open, #game-fullscreen, #game-abandon-open)::before,
 .board-frame #game-board-view::before {
   display: grid;
   place-items: center;
@@ -214,6 +214,13 @@
   border-radius: 50%;
   background: #224f40;
   font: 700 1.18rem/1 system-ui, sans-serif;
+}
+.game-main:has(.board-frame) #game-audio-toggle::before {
+  content: "";
+  background: #224f40 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'/%3E%3C/svg%3E") center / 19px no-repeat;
+}
+.game-main:has(.board-frame) #game-audio-toggle[data-muted="true"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cline x1='22' y1='9' x2='16' y2='15'/%3E%3Cline x1='16' y1='9' x2='22' y2='15'/%3E%3C/svg%3E");
 }
 .game-main:has(.board-frame) #game-help-open::before { content: "?" / ""; }
 .game-main:has(.board-frame) #game-fullscreen::before {
@@ -615,4 +622,114 @@
     padding: 0 .35rem;
   }
   .game-layout .placement-hand[data-seat]:has(.hand-card--draggable) .hand { height: 100%; }
+}
+
+/* Audio controls popover (BGM + SFX volume and mute). */
+.game-audio-slot:empty { display: none; }
+.game-audio-slot { display: contents; }
+.audio-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.audio-controls[hidden] { display: none; }
+.audio-panel {
+  position: absolute;
+  top: calc(100% + .35rem);
+  right: 0;
+  z-index: 12;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: .75rem .85rem;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid #919989;
+  border-radius: .6rem;
+  box-shadow: 0 10px 26px rgba(17, 36, 28, .22);
+  font-family: var(--font-ui);
+}
+.audio-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-block-end: .6rem;
+}
+.audio-panel__title {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 700;
+}
+.audio-panel__close {
+  min-height: 2rem;
+  padding: .2rem .55rem;
+  font: inherit;
+  font-size: .82rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #919989;
+  border-radius: .35rem;
+  cursor: pointer;
+}
+.audio-panel__row {
+  display: grid;
+  grid-template-columns: 4.5rem auto minmax(0, 1fr) 2.75rem;
+  align-items: center;
+  gap: .45rem;
+  margin-block: .4rem;
+}
+.audio-panel__label {
+  font-size: .86rem;
+  font-weight: 600;
+}
+.audio-panel__mute {
+  min-height: 2rem;
+  padding: .15rem .45rem;
+  font: inherit;
+  font-size: .78rem;
+  color: var(--color-ink);
+  background: #eceee5;
+  border: 1px solid #919989;
+  border-radius: .35rem;
+  cursor: pointer;
+}
+.audio-panel__mute[data-muted="true"] {
+  color: #fff8e7;
+  background: #8c3b32;
+  border-color: #8c3b32;
+}
+.audio-panel__slider {
+  inline-size: 100%;
+  accent-color: #224f40;
+  cursor: pointer;
+}
+.audio-panel__value {
+  text-align: end;
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.audio-panel__note {
+  margin: .45rem 0 0;
+  font-size: .78rem;
+  color: #545b51;
+}
+.game-main:has(.board-frame) .audio-panel {
+  color: #fff8e7;
+  background: #1b4034;
+  border-color: #afbd9c;
+}
+.game-main:has(.board-frame) .audio-panel__close,
+.game-main:has(.board-frame) .audio-panel__mute {
+  color: #fff8e7;
+  background: #275848;
+  border-color: #afbd9c;
+}
+.game-main:has(.board-frame) .audio-panel__mute[data-muted="true"] {
+  background: #a23435;
+  border-color: #e8a99b;
+}
+.game-main:has(.board-frame) .audio-panel__slider {
+  accent-color: #e7c978;
+}
+.game-main:has(.board-frame) .audio-panel__note {
+  color: #d6dfcb;
 }

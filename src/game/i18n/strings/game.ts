@@ -12,6 +12,13 @@ export const en = Object.freeze({
   'game.fullscreen.enter': 'Enter fullscreen',
   'game.fullscreen.exit': 'Exit fullscreen',
   'game.fullscreen.failed': 'The browser could not switch fullscreen mode.',
+  'game.audio.open': 'Sound',
+  'game.audio.title': 'Sound settings',
+  'game.audio.bgm': 'BGM',
+  'game.audio.sfx': 'Sound effects',
+  'game.audio.mute': 'Mute',
+  'game.audio.unmute': 'Unmute',
+  'game.audio.bgmPending': 'No BGM track loaded yet.',
   'game.seed': 'Seed: {seed}',
   // Live region (aria-live="polite"): public turn and phase changes only.
   'game.live.turn': 'Turn: {name}.',
@@ -33,6 +40,20 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'game.fullscreen.exit': '전체 화면 해제',
   // REVIEW: new text, needs native-speaker check
   'game.fullscreen.failed': '브라우저에서 전체 화면을 전환할 수 없습니다.',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.open': '음향',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.title': '음향 설정',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.bgm': '배경음악',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.sfx': '효과음',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.mute': '음소거',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.unmute': '음소거 해제',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.bgmPending': '배경음악 파일이 아직 추가되지 않았습니다.',
   // REVIEW: new text, needs native-speaker check
   'game.seed': '시드: {seed}',
   // REVIEW: new text, needs native-speaker check

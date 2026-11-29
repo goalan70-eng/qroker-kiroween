@@ -17,11 +17,13 @@ import { createGameAudio } from './game-audio';
 const root = document.getElementById('app');
 if (root === null) throw new Error('index.html has no #app element');
 
-const audio = createGameAudio();
-root.addEventListener('click', audio.activate, { capture: true });
 void mountWithSaveLock(browserStore(), '', store => {
+  const audio = createGameAudio({ store });
+  root.addEventListener('click', audio.activate, { capture: true });
+  root.addEventListener('pointerdown', audio.activate, { capture: true });
   startApp(root, {
     playSound: audio.play,
+    audio,
     timerClock: {
       now: () => performance.now(),
       repeat: callback => {
