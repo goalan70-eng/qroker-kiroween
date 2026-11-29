@@ -81,11 +81,14 @@
 // No clock, no randomness and no global is used here: the scheduler, the seed provider, the language provider and
 // the strategy lookup are injected (`AppDeps`).
 
+import { backArt } from './back-art';
+import type { TableBacks } from './back-art';
 import { getStrategy } from '../ai/registry';
 import type { AIStrategy, AiContext } from '../ai/strategy';
 import { actingSeats, reduce } from '../core/engine';
 import { rotationChangesCorners } from '../core/fragment-layout';
-import { mix32 } from '../core/prng';
+import { mix32, mulberry32, shuffle } from '../core/prng';
+import { DEFAULT_TURN_ORDER, isTurnOrder } from '../core/types';
 import { parseSeed } from '../core/seed';
 import { deepFreeze, defaultConfig, newGame } from '../core/state';
 import type { GameState } from '../core/state';
@@ -94,7 +97,7 @@ import { viewFor } from '../core/view';
 import type { PlayerView } from '../core/view';
 import { DEFAULT_LANGUAGE, errorMessageKey, getLanguage, isLang, setLanguage, t } from '../i18n';
 import type { Lang } from '../i18n';
-import { clearSave, loadGame, readPrefs, saveGame, writePrefs } from '../persistence/storage';
+import { clearSave, loadGame, matchesObservedSave, readPrefs, saveGame, writePrefs } from '../persistence/storage';
 import type { DiscardReason, KeyValueStore, SaveResult } from '../persistence/storage';
 import { renderWithFocus } from './dom';
 import { nextGate } from './screens/privacy-gate';
@@ -160,7 +163,7 @@ export interface PracticeOptions {
 export type OpResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'ENGINE'; readonly code: ErrorCode }
-  | { readonly ok: false; readonly reason: 'BUSY' | 'NO_GAME' | 'DISPOSED' | 'PLACE_NOT_ALLOWED' | 'STALE_GATE' | 'NO_RESUME' }
+  | { readonly ok: false; readonly reason: 'BUSY' | 'NO_GAME' | 'DISPOSED' | 'PLACE_NOT_ALLOWED' | 'STALE_GATE' | 'NO_RESUME' | 'STORAGE_READ_FAILED' | 'DISCARD_FAILED' }
   | { readonly ok: false; readonly reason: 'DRAFT_INVALID'; readonly issue: DraftIssue };
 
 /** The functions a screen may call. Created once; they stay valid after dispose and then do nothing. */
@@ -194,7 +197,7 @@ export interface RenderHandlers {
   /** Task 20.4: installs the saved game offered at startup (`model.resume`) as the running game. Single use. */
   readonly continueSaved: () => OpResult;
   /** Task 20.4: removes the saved game and drops the offer; the preferences stay. Single use. */
-  readonly discardSaved: () => OpResult;
+  readonly discardSaved: () => OpResult | Promise<OpResult>;
   /** Task 20.4: removes a notice. Only `SAVE_DISCARDED` and `STORAGE_READ_FAILED` are dismissible; others are ignored. */
   readonly dismissNotice: (kind: Notice['kind']) => void;
   /** Task 20.4: sanitizes and stores the setup preferences (`model.setupPrefs`) and writes them to the preferences key. */
@@ -222,6 +225,7 @@ export interface RenderInput {
    * scoreboard, banner, Seed line, status line, reveal, end screen and a read-only Board; never for a Hand or a Guess form.
    */
   readonly publicView: PlayerView | null;
+  readonly backs?: TableBacks;
   /** The Seed of the running game, or `null` when no game runs (requirement 15.2). */
   readonly seed: number | null;
   readonly model: AppModel;
@@ -233,7 +237,10 @@ export interface RenderInput {
 
 export type Renderer = (input: RenderInput) => void;
 
+export type GameSound = 'shuffle' | 'place' | 'place-draw' | 'place-code' | 'reveal';
+
 export interface AppDeps {
+  readonly playSound?: (sound: GameSound) => void;
   readonly schedule: Schedule;
   readonly renderer: Renderer;
   /** A Seed for a new game when `startGame` and `restart` get none: an integer in 0..4294967295. */
@@ -281,7 +288,7 @@ export interface Controller {
   /** Same as `RenderHandlers.continueSaved`. */
   continueSaved(): OpResult;
   /** Same as `RenderHandlers.discardSaved`. */
-  discardSaved(): OpResult;
+  discardSaved(): OpResult | Promise<OpResult>;
   /** Same as `RenderHandlers.dismissNotice`. */
   dismissNotice(kind: Notice['kind']): void;
   /** Same as `RenderHandlers.setSetupPrefs`. */
@@ -305,7 +312,7 @@ interface Game {
 const NOOP_UNSUBSCRIBE = (): void => undefined;
 const MAX_RENDER_PASSES = 5;
 const NO_ROTATION_INFO: RotationInfoMap = Object.freeze({});
-const ALL_SEAT_IDS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
+const ALL_SEAT_IDS = DEFAULT_TURN_ORDER;
 
 /**
  * Rotation capability for each card of `view.myHand` and for no other card. The identity of these cards is already
@@ -381,7 +388,7 @@ export function createController(deps: AppDeps): Controller {
         humanSeats: loaded.envelope.config.seats.filter((s) => s.kind === 'HUMAN').length,
       });
     } else {
-      startNotices.push(Object.freeze({ kind: 'SAVE_DISCARDED' as const, reason: loaded.reason }));
+      startNotices.push(Object.freeze({ kind: 'SAVE_DISCARDED' as const, reason: loaded.reason, ...(loaded.removed ? {} : { removalFailed: true }) }));
     }
   }
   const store = createStore<AppModel>(
@@ -399,12 +406,13 @@ export function createController(deps: AppDeps): Controller {
     config.seats.find((s) => s.id === seat)?.kind;
   const hasHuman = (config: GameConfig): boolean => config.seats.some((s) => s.kind === 'HUMAN');
 
-  const humanSeatsOf = (config: GameConfig): PlayerId[] => config.seats.filter((s) => s.kind === 'HUMAN').map((s) => s.id);
+  const humanSeatsOf = (config: GameConfig): PlayerId[] =>
+    (config.turnOrder ?? ALL_SEAT_IDS).filter(seat => seatKind(config, seat) === 'HUMAN');
 
   /**
    * The seat whose private view may be shown now (design "Controller: seat-to-show and gate"), ignoring the gate.
    * One human seat: that seat, always. Two to four: the turn seat in PLACEMENT when it is human; in GUESS_COLLECT the
-   * first human seat (seat order) that has not submitted; otherwise `null` (AI turn, REVEAL, ENDED). No human: `null`.
+   * first human in the configured order who has not submitted; otherwise `null` (AI turn, REVEAL, ENDED). No human: `null`.
    */
   function candidateSeat(g: Game): PlayerId | null {
     const humans = humanSeatsOf(g.config);
@@ -431,6 +439,7 @@ export function createController(deps: AppDeps): Controller {
     if (humanSeatsOf(g.config).length < 2 || candidate === null) return { viewer: candidate, gate: null };
     const gate = nextGate({
       seats: g.config.seats,
+      turnOrder: g.config.turnOrder,
       phase: g.state.phase,
       turn: g.state.turn,
       guessSubmitted: viewFor(g.state, 'P0').guessSubmitted,
@@ -501,41 +510,63 @@ export function createController(deps: AppDeps): Controller {
   // ---- saving (task 20.4) ---------------------------------------------------------------------------------
 
   /**
-   * Maps one storage result to `storage` and `notices` (held in `persistPatch` until the next `setModel`, which is
-   * always in the same synchronous flow). No saved text and no error object is kept: only the closed outcome.
+   * Maps a completed storage operation to the storage status and notices for the next model update. No saved text and no error object is kept: only the closed outcome.
    */
-  function recordStorage(result: { readonly ok: boolean; readonly durable?: boolean }): void {
+  function recordStorage(result: { readonly ok: boolean; readonly durable?: boolean; readonly reason?: string }): void {
     const base = persistPatch.notices ?? store.get().notices;
     const without = (kinds: readonly Notice['kind'][]): Notice[] => base.filter((n) => !kinds.includes(n.kind));
     const withKind = (list: readonly Notice[], kind: Notice['kind']): readonly Notice[] =>
       Object.freeze(list.some((n) => n.kind === kind) ? [...list] : [...list, Object.freeze({ kind })]);
     if (!result.ok) {
-      persistPatch = { storage: 'FAILED', notices: withKind(base, 'STORAGE_WRITE_FAILED') };
+      const kind = result.reason === 'SAVE_CHANGED' ? 'SAVE_CHANGED' : 'STORAGE_WRITE_FAILED';
+      if (store.get().storage === 'FAILED' && base.some(n => n.kind === kind)) return;
+      persistPatch = { storage: 'FAILED', notices: withKind(base, kind) };
     } else if (result.durable === true) {
-      persistPatch = { storage: 'DURABLE', notices: Object.freeze(without(['STORAGE_NOT_DURABLE', 'STORAGE_WRITE_FAILED'])) };
+      if (store.get().storage === 'DURABLE') return;
+      persistPatch = { storage: 'DURABLE', notices: Object.freeze(without(['STORAGE_NOT_DURABLE', 'STORAGE_WRITE_FAILED', 'SAVE_CHANGED'])) };
     } else {
       persistPatch = { storage: 'MEMORY_ONLY', notices: withKind(without(['STORAGE_WRITE_FAILED']), 'STORAGE_NOT_DURABLE') };
     }
   }
 
-  /**
-   * Saves `state` right after an accepted transition (or a new game). Synchronous, so it runs before the render and
-   * before the next AI step is scheduled. A failure never throws and never undoes the transition.
-   */
-  function saveNow(state: GameState): void {
-    if (persist === null) return;
-    let result: SaveResult;
-    try {
-      result = saveGame(persist.store, state, persist.nowIso());
-    } catch {
-      result = { ok: false, reason: 'INVALID_STATE' }; // an injected clock that throws
+  function mutateSave(target: KeyValueStore, change: () => void): void {
+    if (!target.withSaveLock) {
+      change();
+      return;
     }
-    recordStorage(result);
+    const publish = () => {
+      if (!disposed && persistPatch.storage !== undefined) setModel({});
+    };
+    void target.withSaveLock(() => {
+      change();
+      publish();
+    }).catch(() => {
+      if (!disposed) {
+        recordStorage({ ok: false });
+        publish();
+      }
+    });
   }
 
-  /** Removes the save. A failed removal is a failed storage: a stale save could resume an abandoned game. */
+  function saveNow(state: GameState): void {
+    if (persist === null) return;
+    mutateSave(persist.store, () => {
+      let result: SaveResult;
+      try {
+        result = saveGame(persist.store, state, persist.nowIso());
+      } catch {
+        result = { ok: false, reason: 'INVALID_STATE' };
+      }
+      if (!disposed) recordStorage(result);
+    });
+  }
+
   function clearNow(): void {
-    if (persist !== null && !clearSave(persist.store).ok) recordStorage({ ok: false });
+    if (persist === null) return;
+    mutateSave(persist.store, () => {
+      const cleared = clearSave(persist.store);
+      if (!cleared.ok && !disposed) recordStorage(cleared);
+    });
   }
 
   /** Preference write. A failure is silent. The Seed is never part of it. */
@@ -571,7 +602,17 @@ export function createController(deps: AppDeps): Controller {
         const publicView =
           game !== null && model.viewer === null && humanSeatsOf(game.config).length >= 2 ? publicViewOf(game) : null;
         const seed = game === null ? null : game.state.seed;
-        deps.renderer({ view, publicView, seed, model, displayError: displayErrorOf(model), rotationInfo, handlers });
+        let backs: TableBacks | undefined;
+        if (game && !model.gate && model.screen === 'GAME') {
+          const { board, hands, deck } = game.state;
+          const top = deck.at(-1);
+          backs = deepFreeze({
+            board: board.map(cell => cell ? backArt(cell.card) : null),
+            seatMarks: { P0: hands.P0.map(backArt), P1: hands.P1.map(backArt), P2: hands.P2.map(backArt), P3: hands.P3.map(backArt) },
+            deckTop: top && backArt(top),
+          });
+        }
+        deps.renderer({ view, publicView, backs, seed, model, displayError: displayErrorOf(model), rotationInfo, handlers });
         if (!renderAgain || disposed) break;
       }
     } finally {
@@ -645,6 +686,20 @@ export function createController(deps: AppDeps): Controller {
     return mix32(state.seed, seatIndex * DECISION_SEED_SEAT_STRIDE + state.log.length);
   }
 
+  /** Only committed, publicly observable outcomes produce sound, including the final scoring batch. */
+  function acceptState(g: Game, next: GameState): void {
+    const previous = g.state;
+    g.state = next;
+    saveNow(next);
+    if (previous.phase === 'PLACEMENT') {
+      if (next.phase === 'GUESS_COLLECT') deps.playSound?.('place-code');
+      else if (next.deck.length < previous.deck.length) deps.playSound?.('place-draw');
+      else deps.playSound?.('place');
+    } else if (previous.phase === 'GUESS_COLLECT' && (next.phase === 'REVEAL' || next.phase === 'ENDED')) {
+      deps.playSound?.('reveal');
+    }
+  }
+
   /**
    * Plays one step. Returns false when the loop must stop (an AI could not play). The state of `g` is updated
    * after each accepted Action; the model is published once at the end.
@@ -662,8 +717,7 @@ export function createController(deps: AppDeps): Controller {
         outcome.stalled = 'NOT_YOUR_TURN'; // an accepted Action of another seat than the one asked: not applied
         return false;
       }
-      g.state = result.value;
-      saveNow(g.state); // every accepted AI Action individually, before the render and before the next step
+      acceptState(g, result.value);
       return true;
     };
     const decide = (seat: PlayerId): boolean => {
@@ -739,8 +793,7 @@ export function createController(deps: AppDeps): Controller {
       }
       const result = reduce(state, action);
       if (!result.ok) return rejectWith(result.error.code);
-      g.state = result.value;
-      saveNow(g.state); // before the render and before the next AI step; a failed save does not undo the Action
+      acceptState(g, result.value);
       lastAccepted = { action, logLength: result.value.log.length };
       setModel({ lastError: null }); // `actionCount` changed, so `setModel` also clears the draft
     } finally {
@@ -760,13 +813,13 @@ export function createController(deps: AppDeps): Controller {
     return dispatchHuman(action);
   }
 
-  function begin(config: GameConfig, seed: number): OpResult {
+  function begin(config: GameConfig, seed: number, setupPrefs?: SetupPrefs): OpResult {
     inFlight = true;
     try {
       const created = newGame({ seed, config });
       if (!created.ok) return rejectWith(created.error.code); // the running game, if any, is untouched
       invalidate();
-      game = { state: created.value, config };
+      game = { state: created.value, config: created.value.config };
       lastAccepted = null;
       // No gate at game start: the person who started the game holds the device and is the first Seat to show, so that
       // Seat (when there is one) counts as the last private Seat. If an AI moves first, the first human Seat gets a gate.
@@ -774,7 +827,18 @@ export function createController(deps: AppDeps): Controller {
       acknowledgedSeat = null;
       pendingResume = null; // an offer is never kept for a different game; the save is overwritten below
       saveNow(created.value);
-      setModel({ lastError: null, aiStalled: false, resume: null }); // new epoch: draft cleared; viewer and gate are derived
+      deps.playSound?.('shuffle');
+      const currentPrefs = store.get().setupPrefs;
+      const displayPrefs = setupPrefs ? sanitizeSetupPrefs({
+        ...currentPrefs,
+        placementSeconds: setupPrefs.placementSeconds,
+        predictionSeconds: setupPrefs.predictionSeconds,
+        scoring: setupPrefs.scoring,
+        turnOrder: setupPrefs.turnOrder,
+        startingHandSize: setupPrefs.startingHandSize,
+        completedCodeLimit: setupPrefs.completedCodeLimit,
+      }) : currentPrefs;
+      setModel({ lastError: null, aiStalled: false, resume: null, setupPrefs: displayPrefs });
     } finally {
       inFlight = false;
     }
@@ -791,7 +855,7 @@ export function createController(deps: AppDeps): Controller {
   /**
    * Setup screen start (task 19.1). Order: validate the options (`INVALID_CONFIG`), parse the seed text (`SEED_EMPTY`
    * for empty or whitespace-only text; `parseSeed` hashes any other non-decimal text), then `begin`, where `newGame`
-   * stays the final authority. `rulesVersion` and the score configuration are those of `defaultConfig()`.
+   * stays the final authority. The default score configuration is used when setup has no scoring override.
    */
   function startFromSetup(options: SetupOptions): OpResult {
     if (disposed) return { ok: false, reason: 'DISPOSED' };
@@ -805,17 +869,28 @@ export function createController(deps: AppDeps): Controller {
       }
     };
     const checked = validateSetup(options);
-    if (!checked.ok) return reject('INVALID_CONFIG');
+    if (!checked.ok) return reject(checked.problems[0]?.code ?? 'INVALID_CONFIG');
     const seed = parseSeed(checked.value.seedText);
     if (!seed.ok) return reject(seed.error.code);
+    const base = defaultConfig();
+    const turnOrder = checked.value.turnOrder === 'RANDOM'
+      ? shuffle(DEFAULT_TURN_ORDER, mulberry32(deps.randomSeed()))
+      : checked.value.turnOrder;
     const config: GameConfig = {
-      ...defaultConfig(),
+      ...base,
       seats: seatsFor(checked.value),
+      ...(isTurnOrder(turnOrder) ? { turnOrder } : {}),
       identityVisibility: checked.value.identityVisibility,
+      ...(checked.value.startingHandSize === undefined ? {} : { startingHandSize: checked.value.startingHandSize }),
+      ...(checked.value.completedCodeLimit === undefined ? {} : { completedCodeLimit: checked.value.completedCodeLimit }),
+      scoreConfig: checked.value.scoring === undefined
+        ? base.scoreConfig
+        : { id: 'CUSTOM_SETUP', provisional: false, config: checked.value.scoring },
     };
-    const started = begin(config, seed.value);
-    // The setup preferences (never the seed text: `sanitizeSetupPrefs` keeps the three pref fields only) and the language.
-    if (started.ok) writePrefsNow(store.get().language, sanitizeSetupPrefs(checked.value));
+    const setupPrefs = sanitizeSetupPrefs(checked.value);
+    const started = begin(config, seed.value, setupPrefs);
+    // The setup preferences (never the seed text: `sanitizeSetupPrefs` keeps the supported preference fields only) and the language.
+    if (started.ok) writePrefsNow(store.get().language, setupPrefs);
     return started;
   }
 
@@ -883,6 +958,20 @@ export function createController(deps: AppDeps): Controller {
     if (offer === null || !offerIsLive()) return { ok: false, reason: 'NO_RESUME' };
     inFlight = true;
     try {
+      if (persist !== null) {
+        try {
+          if (!matchesObservedSave(persist.store)) {
+            pendingResume = null;
+            recordStorage({ ok: false, reason: 'SAVE_CHANGED' });
+            setModel({ resume: null });
+            return { ok: false, reason: 'NO_RESUME' };
+          }
+        } catch {
+          const notices = store.get().notices.filter(n => n.kind !== 'STORAGE_READ_FAILED');
+          setModel({ notices: Object.freeze([...notices, { kind: 'STORAGE_READ_FAILED' as const }]) });
+          return { ok: false, reason: 'STORAGE_READ_FAILED' };
+        }
+      }
       invalidate();
       pendingResume = null;
       game = { state: offer.state, config: offer.config };
@@ -898,19 +987,32 @@ export function createController(deps: AppDeps): Controller {
   }
 
   /** Removes the saved game and the offer. The preferences are not touched. */
-  function discardSaved(): OpResult {
+  function discardSaved(): OpResult | Promise<OpResult> {
     if (disposed) return { ok: false, reason: 'DISPOSED' };
     if (inFlight) return { ok: false, reason: 'BUSY' };
-    if (!offerIsLive()) return { ok: false, reason: 'NO_RESUME' };
-    inFlight = true;
-    try {
+    if (!offerIsLive() || persist === null) return { ok: false, reason: 'NO_RESUME' };
+    const target = persist.store;
+    const remove = (): OpResult => {
+      if (disposed) return { ok: false, reason: 'DISPOSED' };
+      const result = clearSave(target);
+      if (!result.ok && result.reason !== 'SAVE_CHANGED') return { ok: false, reason: 'DISCARD_FAILED' };
+      if (!result.ok) recordStorage(result);
       pendingResume = null;
-      clearNow();
       setModel({ resume: null });
+      return result.ok ? { ok: true } : { ok: false, reason: 'NO_RESUME' };
+    };
+    inFlight = true;
+    if (target.withSaveLock) {
+      let result: OpResult = { ok: false, reason: 'DISCARD_FAILED' };
+      return target.withSaveLock(() => { result = remove(); })
+        .then(() => result, (): OpResult => ({ ok: false, reason: 'DISCARD_FAILED' }))
+        .finally(() => { inFlight = false; });
+    }
+    try {
+      return remove();
     } finally {
       inFlight = false;
     }
-    return { ok: true };
   }
 
   const DISMISSIBLE: readonly Notice['kind'][] = ['SAVE_DISCARDED', 'STORAGE_READ_FAILED'];
@@ -923,7 +1025,7 @@ export function createController(deps: AppDeps): Controller {
 
   function setSetupPrefs(prefs: SetupPrefs): void {
     if (disposed) return;
-    const clean = sanitizeSetupPrefs(prefs); // a stale or hostile caller cannot store anything but the three pref fields
+    const clean = sanitizeSetupPrefs(prefs); // a stale or hostile caller cannot store anything but the supported preference fields
     setModel({ setupPrefs: clean });
     writePrefsNow(store.get().language, clean);
   }
@@ -1095,8 +1197,9 @@ export function createController(deps: AppDeps): Controller {
 
 /** Dependencies of `mountApp`: the DOM objects and the injected services. Nothing is read from a global. */
 export interface MountDeps {
+  readonly playSound?: AppDeps['playSound'];
   readonly doc: Document;
-  /** `navigator.languages` (or `navigator.language`); the start language is `detectLanguage(languages, null)`. */
+  /** Initial language candidates used when there is no saved language preference. */
   readonly languages: readonly string[] | string | null | undefined;
   readonly schedule: Schedule;
   readonly randomSeed: () => number;
@@ -1118,16 +1221,16 @@ export interface AppHandle {
  * come from `deps.renderer`, the composition host of task 19.4 (`screens/game.ts`, passed by `main.ts`). No game starts
  * automatically: the setup screen starts one through `startFromSetup`.
  *
- * Integration with the shell: `mountShell` is unchanged. It applies the start language and handles the selector;
+ * Integration with the shell: it applies the start language and handles the selector;
  * a `change` listener forwards the chosen language to the controller so that the model follows, and every render
  * calls `shell.applyLanguage(model.language)` (texts and `<html lang>` change in place, the selector keeps its
  * focus). Every render runs inside `renderWithFocus`, which restores the focus to the control that had it.
  * Nothing is stored on `window` or `globalThis`.
  */
-export function mountApp(root: HTMLElement, deps: MountDeps): AppHandle {
+export function mountApp(root: HTMLElement, deps: MountDeps, shell = mountShell(root, deps)): AppHandle {
   const { doc } = deps;
-  const shell = mountShell(root, { languages: deps.languages, doc });
   const controller = createController({
+    playSound: deps.playSound,
     schedule: deps.schedule,
     randomSeed: deps.randomSeed,
     ...(deps.strategyFor === undefined ? {} : { strategyFor: deps.strategyFor }),

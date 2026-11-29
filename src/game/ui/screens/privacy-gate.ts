@@ -49,6 +49,7 @@ export type GatePurpose = 'HAND' | 'GUESS';
 export interface GateInput {
   /** `view.rules.seats`: the real seat kinds and public names. */
   readonly seats: PlayerView['rules']['seats'];
+  readonly turnOrder?: PlayerView['rules']['turnOrder'];
   readonly phase: GamePhase;
   readonly turn: PlayerId;
   readonly guessSubmitted: Readonly<Record<PlayerId, boolean>>;
@@ -82,7 +83,9 @@ export function nextGate(input: GateInput): GateModel | null {
     const seat = humans.find((s) => s.id === input.turn); // an AI turn has no human candidate
     candidate = seat === undefined ? null : gateFor(seat, 'HAND');
   } else if (input.phase === 'GUESS_COLLECT') {
-    const seat = humans.find((s) => input.guessSubmitted[s.id] !== true);
+    const order = input.turnOrder ?? humans.map(s => s.id);
+    const next = order.find(id => input.guessSubmitted[id] !== true && humans.some(human => human.id === id));
+    const seat = humans.find(s => s.id === next);
     candidate = seat === undefined ? null : gateFor(seat, 'GUESS');
   }
   if (candidate === null) return null; // REVEAL, ENDED, an AI turn, or every human Seat has submitted

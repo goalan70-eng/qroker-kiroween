@@ -13,6 +13,18 @@ Ground rules for every task:
 - Test sub-tasks are not marked optional, because requirement 21 makes the property, boundary, end-to-end and smoke tests part of the definition of done.
 - All checkboxes start unchecked.
 
+### Amendment: approved three-card rules (documentation only, no checkbox changed)
+
+The owner approved the three-card rules after tasks 3 to 8 were ticked: 3-card Hands, 36-card deck, the same draw rule from the first placement, game end by an empty Hand after the draw or by five distinct codes in total, the whole last batch scored, and the hand-empty bonus only for the player who emptied their Hand. The specification text was updated by Kiro (requirements 2, 6, 7, 8, 9, 12, 16, OQ-4, OQ-10, OQ-16, IC-5 and design sections Deck, DrawManager, GameState, Reducer, Invariants, Properties 7, 12, 13, 19 and the new 19a). The implementation (`RULES_VERSION = 3`, `HAND_SIZE = 3`, `COMPLETED_CODE_LIMIT = 5`) and its tests were changed by Codex in the working tree. Kiro has not re-run those tests, so no task status and no recorded test result below was changed or re-attested. Where a task below still describes the earlier rules, an "Amended" note under it states the current rule; the original acceptance text and its historical evidence are kept as they were.
+
+### Amendment 2: deck-exhaustion ending (documentation only, no checkbox changed)
+
+The owner approved that a draw which takes the last card of the draw pile ends the game at once at the current scores, with no bonus (Deck_Exhaustion_End). Codex implemented it as `RULES_VERSION = 4` in the working tree. Kiro updated the specification text: qroker-game requirements 2.9, 3.7, 3.8, 3.15 and new 3.16, and playable requirements 6.6, 8.8, 9.1, 9.3, OQ-16 and 18.9, and the design sections Reducer, Invariants, Property 12, Property 19, Property 19a and Deck Exhaustion. Historical acceptance text in the tasks below is kept unchanged. Where a task names the old empty-deck scenario, its amended note in the three-card section supersedes it. Test results for this amendment are in `docs/validation/deck-exhaustion-rule-verification-ko.md`.
+
+### Visibility amendment (Codex, based on commit `891a971`)
+
+Historical tasks and their evidence below refer to the modes available when written. For current acceptance, use requirements 10, 14 and 16 for setup, reveal and final history, including both Blind feedback settings.
+
 ### Milestones
 
 | Milestone | Tasks | Purpose |
@@ -28,7 +40,7 @@ Ground rules for every task:
 Milestone P1 is reached when all of the following hold:
 
 1. One human Seat (`P0`) and three AI Seats (`P1` to `P3`, tiers `BEGINNER` and `ADVANCED`) play a complete game in the browser from the setup screen to the final ranking with `DEV_PLACEHOLDER_SCORE_CONFIG`, and every game screen shows the "provisional scoring" banner.
-2. Guess collection works with private entry and the Pass_Device_Gate (tested with 2 human Seats), AI Guesses are never displayed, and the reveal screen shows the Hidden_Sum, the revealed cards and per-Seat points.
+2. Guess collection works with private entry and the Pass_Device_Gate (tested with 2 human Seats), AI Guesses are never displayed, and the reveal screen shows per-Seat points and the code details permitted by the selected mode.
 3. A seed can be entered or generated, the seed is displayed, rematch and replay-same-seed work, and an interrupted game resumes after a reload from a versioned save.
 4. `npm run dev` starts the app, and `npm run build` followed by `npm run preview` (or any static server on `dist/`) serves it. The commands are documented in `docs/practice-mode.md`.
 5. A headless end-to-end test plays complete games of the engine against 3 AI Seats for at least 200 Seeds without a rejected Action or invariant violation, and every game terminates (Property 21).
@@ -118,6 +130,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
   - [x] 3.1 Implement the deck (`core/deck.ts`)
     - `dealGame(seed)` and `drawTop` as in design.md: shuffle with `mulberry32(seed)`, neutral = first 4, Hand of `Pk` = cards `4+4k` to `7+4k`, deck = remaining 32 with top = last element.
     - Acceptance: partition of 52 cards, no duplicates; `drawTop` on an empty deck returns `card: null` and the same deck.
+    - Amended (three-card rules, Kiro text edit): Hand of `Pk` = cards `4+3k` to `6+3k`, deck = remaining 36. The 4-card Hand and 32-card deck above describe the superseded rules.
     - Tests: unit tests for sizes and the empty-deck draw.
     - Depends on: 2.1, 2.2.
     - _Requirements: 2.2, 2.3, 6.6_
@@ -186,6 +199,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
   - [x] 7.1 Implement `shouldDraw` and `nextSeat` (`core/draw.ts`, `core/turn.ts`)
     - As in design.md. `shouldDraw(player, firstPlacementDone, newCodes)` and the cyclic `nextSeat`.
     - Acceptance: full truth table (first placement yes/no × codes 0/1/2) gives the values of requirements 6.3 to 6.5; `nextSeat` cycles `P0` to `P3` and back.
+    - Amended (three-card rules, Kiro text edit): `shouldDraw(newCodes)` has no player or `firstPlacementDone` argument; it is false only when `newCodes ≥ 1`, for every placement including the first (requirement 6.3 to 6.5 as amended). The first-placement rows of the truth table above are superseded.
     - Tests: exhaustive truth-table unit tests. The reducer-level draw property is Property 12 in task 8.3.
     - Depends on: 3.1.
     - _Requirements: 6.1, 6.3, 6.4, 6.5_
@@ -194,12 +208,14 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
   - [x] 8.1 Implement `GameState`, rules and `newGame` (`core/state.ts`, `core/rules.ts`)
     - `GameState`, `PendingBatch`, `RevealRecord`, `NewGameOptions`, `newGame`, `defaultConfig` (1 human `P0` + 3 AI, `DEV_PLACEHOLDER_SCORE_CONFIG`, `OWNER_ONLY`), config validation (`INVALID_CONFIG`, `INVALID_SCORE_CONFIG`). Neutral cards at orientation 0 with owner `NEUTRAL` (OQ-2), `turn = P0`.
     - Acceptance: 20 dealt cards, 32 deck cards; board holds 4 cards on D4, E4, D5, E5; invalid configs return errors; no code is pending at start.
+    - Amended (three-card rules, Kiro text edit): 16 dealt cards (4 neutral plus 12 Hand cards) and 36 deck cards; no `firstPlacementDone` field.
     - Tests: unit tests for the initial state fields and invalid configs (3 seats, duplicate seat id, invalid score config).
     - Depends on: 3.1, 4.1, 6.1.
     - _Requirements: 2.2, 3.1, 5.7, 6.1, 8.3, 8.4, 12.1, 12.6_
   - [x] 8.2 Implement the reducer (`core/engine.ts`)
     - `reduce` for `PLACE`, `SUBMIT_GUESSES`, `ACK_REVEAL` exactly as in design.md "Reducer", plus `actingSeats`. Append every accepted action to `log`.
     - Acceptance: scenarios of the design's Testing Strategy pass: first placement with a code (no draw, guess phase), non-first placement without a code (draw), a placement with two codes (one batch), a Hand-emptying placement with a code (reveal then `ENDED` with bonus), a Hand-emptying placement without a code (`ENDED` immediately), deck exhaustion, all error codes of the Error Handling table.
+    - Amended (three-card rules, Kiro text edit): the draw applies from the first placement. The end check follows the draw. Add the five scenarios of design Property 19a (first placement without a code keeps 3 cards; last card without a code draws and the game continues; last card without a code on an empty deck ends with the bonus; a non-last card on an empty deck only skips the draw and play continues; a fifth code with a non-empty Hand ends without a bonus; four codes plus a two-code placement that empties the Hand ends at six with the bonus once). The earlier "first placement with a code (no draw)" and "non-first placement" wording is superseded. Not re-run by Kiro.
     - Tests: example scenarios built from hand-picked states (construct a `GameState` through a test helper that overrides hands, deck and board).
     - Depends on: 8.1, 5.1, 7.1, 6.2, 4.1.
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 6.2, 6.3, 6.4, 6.5, 6.6, 7.1, 7.2, 7.3, 7.4, 7.6, 7.9, 8.1, 8.6, 8.7, 8.8, 9.1, 9.2, 9.3, 9.7_
@@ -218,8 +234,30 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - **Property 18: Submission protocol**
     - **Property 19: Hand-empty bonus and game end ordering**
     - Acceptance: Property 17 permutes the 4 Seats' submission order; Property 19 plays random legal games to the end.
+    - Amended (three-card rules, Kiro text edit): Property 19 now allows a code-limit-only ending with no bonus (`bonusAwarded = null`) and checks that the whole last batch is scored; Property 12 has no first-placement branch; design Property 19a lists the end-condition table. Not re-run by Kiro.
     - Depends on: 8.2.
     - **Validates: Requirements 7.3, 7.4, 7.6, 7.7, 8.6, 8.7, 8.8, 9.1, 9.3**
+  - [x] 8.5 Verify the player's own typed guess is visible before submission (follow-up, browser)
+    - Test: `e2e/game.spec.ts`, "a typed Guess survives opening and closing Help". Immediately after the value is entered, before Help opens, the guess input is visible and holds the entered value. The existing checks after Help closes stay unchanged.
+    - Run only this case against the built production page (`PLAYWRIGHT_PREVIEW=1`). Production code and Hook configuration are not changed.
+    - Acceptance: the case passes with the new assertions. Recorded in `docs/validation/kiro-private-guess-reveal.md`.
+    - Evidence class: real Chromium (Playwright), one seed. Not a happy-dom or model result.
+    - _Requirements: 7.5, 16.1_
+  - [x] 8.6 Browser check: one placement completing two Composite Codes gives one reveal with both sums and per-seat points (follow-up, browser)
+    - Goal: in the built production game, one legal card placement that completes two distinct Composite Codes produces one Prediction_Batch and one reveal showing both correct sums and each seat's correct earned and cumulative points for both codes.
+    - Find the seed and placement first, using the existing headless engine (`src/game/sim/play-game.ts`, `src/game/core/engine.ts`) read-only. `docs/game/headless-diagnostics.md` lists seeds 152, 158, 178 and 195 with two-code batches for ALL_BEGINNER games. Those are leads only: the browser game uses one human seat and three BEGINNER AI seats, so the seed must be confirmed for that configuration before it is used. Record the seed, the placement cell, the card and the two code locations (Quad_Keys) in the test and in the verification report.
+    - Play through the normal game UI with legal moves (`playUntil` and the placement helpers in `e2e/helpers/`). Do not inject state. Use the existing `stubSeeds`, `startGame` and `acknowledgeReveal` helpers. Add one focused test to `e2e/game.spec.ts`.
+    - Acceptance:
+      - (a) The two codes have two distinct Quad_Keys. Both 2×2 groups contain the newly placed card's cell. The test checks both Quad_Keys and checks that each group contains the placed cell.
+      - (b) Before the final guess submission, the guess screen does not disclose either hidden sum as an answer: no `.reveal` or `.reveal-sum` element exists, and neither hidden sum is shown as the correct answer or as a labelled value. An unrelated number on that screen (a score, a count, the player's own input) may legitimately equal a hidden sum; the test must not count a numeric coincidence as a leak.
+      - (c) After the final submission, one reveal screen shows both Quad_Keys with their correct Hidden_Sums.
+      - (d) For each of the four seats, the expected points are derived independently of the displayed result: the test computes `score(guess, hiddenSum)` for each of the two codes from the guesses it submitted and the hidden sums it derived from the seed and the legal move sequence, using the active `ScoreConfig` (`[10, 5, 4, 3, 2, 1]`, error 6 or more scores 0, no bonus unless the hand is empty). Earned points are the sum over the two codes. Cumulative points equal the earned points plus any earlier total. The displayed values are compared with these expected values; they are not used to derive them.
+      - (e) The reveal does not expose individual guesses and does not associate any guess with a seat or a Quad_Key (no guess value tied to a seat or code, no guess element or label). Public sums and scores on the reveal may equal a submitted guess; a numeric match alone is not a leak.
+    - Reproduction record: the seed and the complete ordered legal move sequence that reaches the placement (placements, each seat's guesses, acknowledgements) are recorded in the test and in the verification report, so the same moment can be filmed.
+    - If the check fails, keep the failing test, record the mismatch (seed, placement, expected and observed values, screenshot or trace path) in the verification report, and do not change production code in the same step.
+    - Evidence class: real Chromium (Playwright) on the built page, one seed. Not happy-dom, not a model result.
+    - Do not change `.kiro/hooks/`, the score table or production code to make this pass.
+    - _Requirements: 7.1, 7.6, 8.1, 8.2_
 
 - [x] 9. Player views and information isolation
   - [x] 9.1 Implement the ViewProjector (`core/view.ts`)
@@ -468,7 +506,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Depends on: 20.2, 19.4.
     - _Requirements: 18.1, 18.3, 18.5, 18.6, 18.8, 16.4_
 
-- [ ] 21. UI smoke tests
+- [x] 21. UI smoke tests
   - [x] 21.1 Add the headless DOM test environment
     - Add `happy-dom` as a devDependency. Create `src/game/ui/testing/mount.ts` that builds a DOM root, a `memoryStore`, an immediate scheduler and a fixed `randomSeed`, and helpers `clickByLabel`, `typeInto`, `playHumanTurnAuto` (select first Hand card, first legal cell, confirm). Tests select the environment with `// @vitest-environment happy-dom`; do not change `vitest.config.ts`.
     - Acceptance: a trivial test mounts the setup screen and finds the start button; `npm test` still runs optical tests in the `node` environment.
@@ -481,21 +519,21 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Tests: this file.
     - Depends on: 21.1, 20.4, 13.2.
     - _Requirements: 8.2, 13.1, 14.6, 14.8, 15.2, 15.3, 15.4, 15.6, 21.4_
-  - [ ] 21.3 Privacy, accessibility, language and persistence smoke tests (`ui/privacy-a11y.test.ts`)
+  - [x] 21.3 Privacy, accessibility, language and persistence smoke tests (`ui/privacy-a11y.test.ts`)
     - With 2 human Seats: the gate appears before each Guess entry and Hand, and the DOM holds no private content while it is shown. Check the board's 64 buttons and their accessible names, arrow-key focus, the live region, language switch to Korean without losing the game, an illegal-cell error message in both languages, an invalid Guess message, resume after re-mount, the corrupt-save notice, and that no AI Guess text appears anywhere in the DOM.
     - Acceptance: all assertions pass in `happy-dom`.
     - Tests: this file.
     - Depends on: 21.1, 20.4.
     - _Requirements: 14.2, 14.3, 14.4, 14.5, 16.4, 16.6, 16.7, 18.3, 18.5, 21.4_
 
-- [ ] 22. Milestone P1 acceptance
-  - [ ] 22.1 Practice Mode documentation (`docs/practice-mode.md`)
+- [x] 22. Milestone P1 acceptance
+  - [x] 22.1 Practice Mode documentation (`docs/practice-mode.md`)
     - Document install, `npm run dev`, `npm run build`, `npm run preview` (and serving `dist/` with any static server), tests, type-check, how to enter a seed, the provisional scoring notice, the hot-seat honor-system statement, the `OWNER_ONLY` and `FACE_UP` options and the list of Open Questions with their provisional defaults.
     - Acceptance: a reader can start the app and run the tests from the file alone.
     - Tests: none (document); commands are executed in task 22.2.
     - Depends on: 20.4, 16.1.
     - _Requirements: 10.8, 21.6_
-  - [ ] 22.2 Run the P1 verification and record the result
+  - [x] 22.2 Run the P1 verification and record the result
     - Run `npm run typecheck`, `npm run typecheck:game`, `npm test` (with `E2E_SEEDS=200` or higher), and `npm run build`; confirm `git status` shows no change under `src/optical` or the codebook; play one game manually in a browser using `npm run dev`, one using `npm run preview`, and record the results in `docs/practice-mode-p1-report.md` (commands, exit codes, date, browser and version used). State only what was run.
     - Acceptance: the report matches the Definition of Milestone P1 item by item, marking each as verified or not verified.
     - Tests: the commands above.
@@ -634,8 +672,8 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
 |----|----------|---------------------------------------|---------------|
 | OQ-1 | Hidden-identity handling for hot-seat (open-decisions #2) | Option `OWNER_ONLY` (default) and `FACE_UP` both implemented | 8.1, 9.1, 9.2, 13.x, 19.1 |
 | OQ-2 | Orientation of the 4 starting cards | All 0° | 8.1 |
-| OQ-3 | Valid starting four cards (#3) | Starting group never scored (qroker-game 4.4b); no redeal | 5.1, 8.1 |
-| OQ-4 | First-round exemption scope (#6) | Per-Seat first placement, as in the approved qroker-game 3.5 | 7.1, 8.2 |
+| OQ-3 | Valid starting four cards (#3) | CLOSED by the owner: starting group earns no points, opens no guesses, counts zero toward the shared code count; no redeal (qroker-game 4.4b) | 5.1, 8.1 |
+| OQ-4 | First-round exemption scope (#6) | RESOLVED by the owner's three-card rules: no exemption, draw from the first placement (earlier default "per-Seat first placement" superseded) | 7.1, 8.2 |
 | OQ-5 | First Seat, direction, who guesses | `P0` first, increasing order, all 4 Seats guess | 7.1, 8.2 |
 | OQ-6 | Tied rank numbering | Competition ranking (1,1,3,4) | 6.2 |
 | OQ-7 | UI framework and bundler | Vite as an explicit devDependency, no UI framework | 16.1 |
@@ -647,6 +685,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
 | OQ-13 | Staging of the third AI tier | `EXPERT` in P2 | 23.x |
 | OQ-14 | Post-game disclosure of Guesses | Never disclosed | 8.2, 9.1 |
 | OQ-15 | Board row direction | Row 1 at the top | 2.3, 17.2 |
+| OQ-16 | Three-card rules and the shared five-code limit (owner decision) | Fixed constants `HAND_SIZE = 3`, `COMPLETED_CODE_LIMIT = 5`; CLOSED by the owner as fixed rules for this version (reward table and bonus stay configurable and provisional) | 3.1, 7.1, 8.1, 8.2, 8.3 (amended text only) |
 
 ## Notes
 

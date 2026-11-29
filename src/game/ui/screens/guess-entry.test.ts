@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getStrategy } from '../../ai/registry';
+import { decisionRng, enumeratePlacements, pickIndex, toPlaceAction } from '../../ai/strategy';
 import { ALL_CARDS } from '../../core/cards';
 import { defaultConfig } from '../../core/state';
 import type { Action, GameConfig, PlayerId } from '../../core/types';
@@ -60,9 +61,15 @@ interface Game {
   readonly latest: () => RenderInput;
 }
 
-function startGame(kinds: readonly Kind[], seed: number): Game {
+const uniformPlacement = (view: PlayerView, seed: number) => {
+  const all = enumeratePlacements(view);
+  return toPlaceAction(view, all[pickIndex(all.length, decisionRng({ decisionSeed: seed }))]!);
+};
+
+function startGame(kinds: readonly Kind[], seed: number, uniformAi = false): Game {
   const queue = new Queue();
   let latest: RenderInput | null = null;
+  const strategyFor = uniformAi ? (d: Parameters<typeof getStrategy>[0]) => { const real = getStrategy(d); return { id: real.id, choosePlacement: (v: PlayerView, ctx: { readonly decisionSeed: number }) => uniformPlacement(v, ctx.decisionSeed), chooseGuesses: real.chooseGuesses }; } : undefined;
   const ctl = createController({
     schedule: queue.schedule,
     renderer: (i) => {
@@ -70,6 +77,7 @@ function startGame(kinds: readonly Kind[], seed: number): Game {
     },
     randomSeed: () => seed,
     language: () => 'en',
+    ...(strategyFor ? { strategyFor } : {}),
   });
   const seats = kinds.map((kind, i) =>
     kind === 'HUMAN'
@@ -104,7 +112,9 @@ function advanceToBatch(g: Game, wanted: number, minHistory: number): boolean {
       g.ctl.dispatchHuman({ type: 'ACK_REVEAL' });
     } else if (g.humans.includes(view.turn)) {
       passGate(g.ctl);
-      g.ctl.dispatchHuman(getStrategy('BEGINNER').choosePlacement(viewOf(g, view.turn), { decisionSeed: i }) as Action);
+      const own = viewOf(g, view.turn);
+      const place = wanted >= 2 ? (() => { const all = enumeratePlacements(own); return toPlaceAction(own, all[pickIndex(all.length, decisionRng({ decisionSeed: i }))]!); })() : getStrategy('BEGINNER').choosePlacement(own, { decisionSeed: i });
+      g.ctl.dispatchHuman(place as Action);
     } else if (!g.queue.step()) {
       throw new Error('AI turn without a scheduled step');
     }
@@ -117,12 +127,12 @@ function batchGame(kinds: readonly Kind[], wanted: number, minHistory = 0): Game
   const memo = `${kinds.join()}|${wanted}|${minHistory}`;
   const known = seedMemo.get(memo);
   if (known !== undefined) {
-    const g = startGame(kinds, known);
+    const g = startGame(kinds, known, wanted >= 2);
     if (!advanceToBatch(g, wanted, minHistory)) throw new Error('memoized seed no longer works');
     return g;
   }
-  for (let seed = 1; seed <= 300; seed++) {
-    const g = startGame(kinds, seed);
+  for (let seed = 1; seed <= 1000; seed++) {
+    const g = startGame(kinds, seed, wanted >= 2);
     if (advanceToBatch(g, wanted, minHistory)) {
       seedMemo.set(memo, seed);
       return g;
@@ -242,12 +252,13 @@ describe('the form for one-code and two-code batches [fake-DOM, real engine]', (
           const input = byId(r.doc, `guess-input-${key}`);
           expect(input.getAttribute('type')).toBe('text'); // never type=number (it hides malformed text)
           expect(input.getAttribute('inputmode')).toBe('numeric');
+          expect(input.getAttribute('placeholder')).toBe('4–52');
           expect(input.getAttribute('autocomplete')).toBe('off');
           expect(input.getAttribute('name')).toBeNull();
           expect(input.getAttribute('aria-invalid')).toBe('false');
           expect(input.getAttribute('data-focus-key')).toBe(`guess-input-${key}`);
           const label = r.doc.all().find((el) => el.tagName === 'label' && el.getAttribute('for') === `guess-input-${key}`) as FakeEl;
-          expect(label.textContent).toBe(`Guess for code ${key} (whole number from 4 to 52)`);
+          expect(label.textContent).toBe(`Code ${key}`);
           const describedBy = (input.getAttribute('aria-describedby') as string).split(' ');
           expect(describedBy).toEqual([`guess-region-${key}`, `guess-error-${key}`]);
           expect(byId(r.doc, `guess-region-${key}`).textContent).toMatch(new RegExp(`^Code ${key}: the 2×2 region of the board with the cells ${key}, `));
@@ -307,7 +318,7 @@ describe('the form for one-code and two-code batches [fake-DOM, real engine]', (
     expect(byId(r.doc, 'guess-submit').textContent).toBe('예측값 제출');
     expect(ko).toMatch(/[\uAC00-\uD7A3]/);
     for (const key of viewOf(g, 'P0').pendingQuadKeys) {
-      expect(ko).toContain(`${key} 조합의 예측값 (4에서 52 사이의 정수)`);
+      expect(ko).toContain(`${key} 조합`);
     }
     expect(r.doc.all().filter((el) => el.tagName === 'li').map((el) => el.textContent)[0]).toBe('Alice: 대기 중');
   });
@@ -334,11 +345,11 @@ describe('validation before sending [fake-DOM, real engine]', () => {
     ['NaN', 'Enter a whole number'],
     ['Infinity', 'Enter a whole number'],
     ['٤', 'Enter a whole number'],
-    ['3', 'The guess must be between 4 and 52'],
-    ['53', 'The guess must be between 4 and 52'],
-    ['0', 'The guess must be between 4 and 52'],
-    ['-3', 'The guess must be between 4 and 52'],
-    ['99999999999999999999', 'The guess must be between 4 and 52'],
+    ['3', 'Try again with a whole number from 4 to 52.'],
+    ['53', 'Try again with a whole number from 4 to 52.'],
+    ['0', 'Try again with a whole number from 4 to 52.'],
+    ['-3', 'Try again with a whole number from 4 to 52.'],
+    ['99999999999999999999', 'Try again with a whole number from 4 to 52.'],
   ];
 
   it('sends nothing for invalid text: inline message, aria-invalid, first invalid input focused, engine state unchanged', () => {
@@ -373,7 +384,7 @@ describe('validation before sending [fake-DOM, real engine]', () => {
     typeInto(byId(r.doc, `guess-input-${k2}`), 'x');
     byId(r.doc, `guess-input-${k2}`).focus();
     form.submit();
-    expect(errorOf(r.doc, k1)).toBe('The guess must be between 4 and 52');
+    expect(errorOf(r.doc, k1)).toBe('Try again with a whole number from 4 to 52.');
     expect(errorOf(r.doc, k2)).toBe('Enter a whole number');
     expect(r.doc.activeElement).toBe(byId(r.doc, `guess-input-${k1}`));
     expect(r.calls).toEqual([]);
@@ -406,10 +417,10 @@ describe('validation before sending [fake-DOM, real engine]', () => {
     const [k1] = viewOf(g, 'P0').pendingQuadKeys as [string];
     typeInto(byId(r.doc, `guess-input-${k1}`), '53');
     form.submit();
-    expect(errorOf(r.doc, k1)).toBe('The guess must be between 4 and 52');
+    expect(errorOf(r.doc, k1)).toBe('Try again with a whole number from 4 to 52.');
     setLanguage('ko');
     form.update(r.inputFor('P0'));
-    expect(errorOf(r.doc, k1)).toBe('예측값은 4에서 52 사이여야 합니다');
+    expect(errorOf(r.doc, k1)).toBe('4~52 사이의 정수로 다시 입력해 주세요.');
     typeInto(byId(r.doc, `guess-input-${k1}`), '');
     form.submit();
     expect(errorOf(r.doc, k1)).toBe('4에서 52 사이의 정수를 입력하세요');

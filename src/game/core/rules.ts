@@ -23,6 +23,7 @@
 import { DECK_SIZE_AFTER_DEAL, HAND_SIZE, NEUTRAL_COUNT } from './deck';
 import { RULES_VERSION, validateScoreConfig } from './score';
 import { SEATS } from './turn';
+import { COMPLETED_CODE_RANGE, STARTING_HAND_RANGE, isGameLimit, isTurnOrder } from './types';
 import type {
   Difficulty,
   GameConfig,
@@ -32,6 +33,9 @@ import type {
   Result,
   SeatConfig,
 } from './types';
+
+/** End after settling the batch that reaches this many distinct codes. */
+export const COMPLETED_CODE_LIMIT = COMPLETED_CODE_RANGE.default;
 
 export { DECK_SIZE_AFTER_DEAL, HAND_SIZE, NEUTRAL_COUNT, RULES_VERSION, SEATS };
 
@@ -66,7 +70,7 @@ export function startingScoredGroups(): readonly string[] {
 export const DIFFICULTIES: readonly Difficulty[] = Object.freeze(['BEGINNER', 'ADVANCED', 'EXPERT'] as const);
 
 /** The Identity_Visibility values, the closed set accepted in a configuration. */
-export const IDENTITY_VISIBILITIES: readonly IdentityVisibility[] = Object.freeze(['OWNER_ONLY', 'FACE_UP'] as const);
+export const IDENTITY_VISIBILITIES: readonly IdentityVisibility[] = Object.freeze(['OWNER_ONLY', 'FACE_UP', 'BLIND', 'BLIND_SCORE_ONLY'] as const);
 
 /**
  * Default Identity_Visibility of a new game (OQ-1, PROVISIONAL, decision D10). This is only the default
@@ -171,12 +175,25 @@ export function validateGameConfig(raw: unknown): Result<GameConfig> {
   if (typeof visibility !== 'string' || !(IDENTITY_VISIBILITIES as readonly string[]).includes(visibility)) {
     return invalidConfig(`identityVisibility must be one of ${IDENTITY_VISIBILITIES.join(', ')}`);
   }
+  const { startingHandSize, completedCodeLimit, turnOrder } = raw;
+  if (startingHandSize !== undefined && !isGameLimit(startingHandSize, STARTING_HAND_RANGE)) {
+    return invalidConfig('startingHandSize is outside the deal range');
+  }
+  if (completedCodeLimit !== undefined && !isGameLimit(completedCodeLimit, COMPLETED_CODE_RANGE)) {
+    return invalidConfig('completedCodeLimit is outside the board range');
+  }
+  if (turnOrder !== undefined && !isTurnOrder(turnOrder)) {
+    return invalidConfig('turnOrder must contain each seat exactly once');
+  }
   const scoreConfig = validateNamedScoreConfig(raw.scoreConfig);
   if (!scoreConfig.ok) return scoreConfig;
   return {
     ok: true,
     value: Object.freeze({
       rulesVersion: RULES_VERSION,
+      ...(startingHandSize === undefined ? {} : { startingHandSize }),
+      ...(completedCodeLimit === undefined ? {} : { completedCodeLimit }),
+      ...(turnOrder === undefined ? {} : { turnOrder: Object.freeze([...turnOrder] as const) }),
       seats: Object.freeze(seats) as unknown as GameConfig['seats'],
       scoreConfig: scoreConfig.value,
       identityVisibility: visibility as IdentityVisibility,

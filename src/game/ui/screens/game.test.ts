@@ -278,7 +278,7 @@ describe('one human seat: setup to final ranking through the host DOM', () => {
 
   it('keeps the typed Guess, its element and its focus through re-renders and a language switch', () => {
     const h = boot();
-    click(byId(h, 'setup-start'));
+    expect(h.ctl.startFromSetup(options(1, '1'))).toEqual({ ok: true });
     drive(h, hasGuessForm);
     const input = byClass(h, 'guess-input')[0] as FakeEl;
     const id = input.getAttribute('id') as string;
@@ -303,7 +303,7 @@ describe('one human seat: setup to final ranking through the host DOM', () => {
 
   it('keeps the typed Guess when Help opens, makes the region inert, closes on Escape and restores the focus', () => {
     const h = boot();
-    click(byId(h, 'setup-start'));
+    expect(h.ctl.startFromSetup(options(1, '1'))).toEqual({ ok: true });
     drive(h, hasGuessForm);
     const input = byClass(h, 'guess-input')[0] as FakeEl;
     (input as unknown as { value: string }).value = '41';
@@ -557,7 +557,7 @@ describe('two human seats and two AI seats', () => {
 
 describe('four human seats', () => {
   it('plays to the end behind gates with no foreign cards, no previous Guesses and no hidden private DOM', () => {
-    const r = playMultiHuman(4, '9');
+    const r = playMultiHuman(4, '1');
     expect(r.gates).toBeGreaterThan(0);
     expect(r.reveals).toBeGreaterThan(0);
     const rows = elementsOf(byClass(r.h, 'end-ranking')[0] as FakeEl).filter((e) => e.tagName === 'tr' && e.hasAttribute('data-seat'));
@@ -601,10 +601,10 @@ describe('source of screens/game.ts and strings/game.ts', () => {
     for (const file of files.slice(0, 2)) expect(strip(readFileSync(file, 'utf8')), file).not.toMatch(forbidden);
     expect(strip(readFileSync(files[0] as string, 'utf8'))).not.toMatch(/\bsetTimeout\b|\bnavigator\b|\bcrypto\b|\bdocument\b/);
   });
-  it('keeps timers, navigator and crypto in main.ts only, which holds no logic beyond composition', () => {
+  it('wires the scheduler, default language and seed source in main.ts', () => {
     const main = strip(readFileSync(files[2] as string, 'utf8'));
     expect(main).toMatch(/setTimeout/);
-    expect(main).toMatch(/navigator\.languages/);
+    expect(main).toMatch(/languages:\s*DEFAULT_LANGUAGE\b/);
     expect(main).toMatch(/crypto\.getRandomValues/);
     expect(main).not.toMatch(/\bfor\s*\(|\bwhile\s*\(|\bswitch\s*\(/);
   });
@@ -612,12 +612,12 @@ describe('source of screens/game.ts and strings/game.ts', () => {
 
 describe('index.html and layout.css', () => {
   const ui = join(dirname(fileURLToPath(import.meta.url)), '..');
-  it('links shell.css, then tokens, card, board, hand, placement, setup, reveal, end, overlay, persistence and layout in this order', () => {
+  it('links shell.css, then tokens, card, board, hand, placement, setup, reveal, end, overlay, persistence, layout and table in this order', () => {
     const html = readFileSync(join(ui, 'index.html'), 'utf8');
     const links = [...html.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map((m) => m[1]);
     expect(links).toEqual([
       'shell.css',
-      ...['tokens', 'card', 'board', 'hand', 'placement', 'setup', 'reveal', 'end', 'overlay', 'persistence', 'layout'].map((n) => `styles/${n}.css`),
+      ...['tokens', 'card', 'board', 'hand', 'placement', 'setup', 'reveal', 'end', 'overlay', 'persistence', 'layout', 'table'].map((n) => `styles/${n}.css`),
     ]);
     expect(html).not.toMatch(/shell__banner|shell__notice/);
   });

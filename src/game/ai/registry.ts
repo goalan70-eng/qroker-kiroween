@@ -25,15 +25,17 @@
  */
 
 import type { Difficulty } from '../core/types';
+import { EXPERT_STRATEGY } from './bayesian';
 import { ADVANCED_STRATEGY } from './heuristic';
 import { BEGINNER_STRATEGY } from './random';
 import { DIFFICULTY_LABELS } from './strategy';
 import type { AIStrategy } from './strategy';
 
-/** The registered strategies. The tier EXPERT is added by task 23.1. */
+/** The registered strategies for all declared tiers (BEGINNER, ADVANCED, EXPERT). */
 const REGISTERED: Readonly<Partial<Record<Difficulty, AIStrategy>>> = Object.freeze({
   BEGINNER: BEGINNER_STRATEGY,
   ADVANCED: ADVANCED_STRATEGY,
+  EXPERT: EXPERT_STRATEGY,
 });
 
 /** The declared tiers, in the order of the `Difficulty` type (the keys of the label table). */

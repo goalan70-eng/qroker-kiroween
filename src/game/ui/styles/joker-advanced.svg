@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 77">
+  <mask id="trim">
+    <path fill="#fff" d="M0 0h120v77H0z"/>
+    <path fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" d="M30 60Q60 66 90 60"/>
+    <circle cx="8" cy="42" r="6.1"/>
+    <circle cx="112" cy="42" r="6.1"/>
+  </mask>
+  <g transform="translate(0 0)" fill="#000">
+    <path mask="url(#trim)" d="M28 60C25 48 18 42 8 42C15 28 33 24 47 32C54 36 58 41 60 47C65 30 80 23 94 27C104 30 110 36 112 42C101 43 95 50 91 60ZM28 56Q60 63 92 56L89 67Q60 74 31 67Z" fill-rule="nonzero"/>
+    <circle cx="8" cy="42" r="4.5"/>
+    <circle cx="112" cy="42" r="4.5"/>
+  </g>
+</svg>

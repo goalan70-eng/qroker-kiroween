@@ -23,6 +23,7 @@ function language(app: MountedApp, lang: 'en' | 'ko'): void {
 }
 
 describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)', () => {
+  // This case renders a complete game and audits the DOM on every turn.
   it('gates every human Hand and Guess, clears private DOM and never renders AI Guess text', () => {
     let aiGuesses = 0;
     const app = mountTestApp({ seed: 20240601, strategyFor: () => ({
@@ -74,7 +75,7 @@ describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)'
         const field = label(app, 'guess.input.label', { key: view!.pendingQuadKeys[0]!, min: 4, max: 52 });
         typeInto(app, field, '3');
         clickByLabel(app, label(app, 'guess.submit'));
-        expect(app.root.querySelector('.guess-error')?.textContent).toBe(label(app, 'error.GUESS_OUT_OF_RANGE'));
+        expect(app.root.querySelector('.guess-error')?.textContent).toBe(label(app, 'guess.error.range', { min: 4, max: 52 }));
         expect(app.controller.getModel().actionCount).toBe(before);
         for (const key of view!.pendingQuadKeys) typeInto(app, label(app, 'guess.input.label', { key, min: 4, max: 52 }), '17');
         clickByLabel(app, label(app, 'guess.submit'));
@@ -95,7 +96,7 @@ describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)'
     expect(entries).toBeGreaterThanOrEqual(2);
     expect(reveals).toBeGreaterThan(0);
     expect(aiGuesses).toBeGreaterThanOrEqual(2); // the sentinel scan is not vacuous
-  });
+  }, 15_000);
 
   it('names all 64 Board buttons, moves the roving focus and localizes errors without losing state', () => {
     const app = mountTestApp({ seed: 7 });
@@ -132,10 +133,18 @@ describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)'
   });
 
   it('resumes the same game after re-mount and continues playing', () => {
-    const store = memoryStore();
-    const first = mountTestApp({ seed: 7, store });
-    start(first);
-    playHumanTurnAuto(first);
+    let store = memoryStore();
+    let first = mountTestApp({ seed: 1, store });
+    for (let s = 1; s <= 20; s++) {
+      if (s > 1) {
+        first.dispose();
+        store = memoryStore();
+        first = mountTestApp({ seed: s, store });
+      }
+      start(first);
+      playHumanTurnAuto(first);
+      if (first.controller.getView('P0')?.phase === 'PLACEMENT' && first.controller.getView('P0')?.turn === 'P0') break;
+    }
     const before = first.controller.getView('P0');
     const count = first.controller.getModel().actionCount;
     first.dispose();

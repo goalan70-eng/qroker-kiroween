@@ -25,7 +25,7 @@ Scope, in priority order:
 ## Glossary
 
 - **Game_Engine**: The pure, DOM-independent TypeScript module under `src/game/core/` that holds all rules. Its main entry points are `newGame` and `reduce`.
-- **Game_State**: The complete, sealed state of one game, including hands, deck order, pending Guess values and Hidden_Sum values. It is never handed to AI_Player or to the UI.
+- **Game_State**: The complete, sealed state of one game, including hands, deck order, pending Guess values and Hidden_Sum values. It is never handed to AI_Player or to screen components.
 - **Action**: A request to change the Game_State. The kinds are `PLACE`, `SUBMIT_GUESSES` and `ACK_REVEAL`.
 - **Action_Log**: The ordered list of all accepted Actions of one game.
 - **Result**: The outcome of an engine operation, either `{ ok: true, value }` or `{ ok: false, error }`, where `error.code` is a member of the closed Error_Code set.
@@ -34,17 +34,18 @@ Scope, in priority order:
 - **Seeded_Random**: The engine's own deterministic pseudo-random number generator (PRNG). It is the only source of randomness in `core/` and `ai/`.
 - **CardId**: A string of the form `<Suit>-<Rank>`, for example `H-7`, `S-10`, `D-A`. Suit is one of `H`, `D`, `C`, `S`. Rank is one of `A`, `2`–`10`, `J`, `Q`, `K`. The convention matches the card keys used by the optical module, but the engine defines its own type and does not import that module.
 - **Seat**: One of the 4 player positions `P0`–`P3`. Each Seat is a human Seat or an AI Seat.
-- **Hand**: The cards held privately by one Seat.
+- **Hand**: The cards held privately by one Seat. Each Seat starts with 3 cards (owner decision on the three-card rules).
+- **Completed_Code_Count**: The number of distinct, eligible Composite_Codes completed on the table so far, shared by all Seats, equal to the length of `scoredGroups` (qroker-game Glossary). The starting neutral group is not counted. Guess submissions and Prediction_Batches do not change it.
 - **Neutral_Card**: One of the 4 cards placed on D4, E4, D5, E5 at the start. Neutral_Cards have no owner.
 - **Quad_Key**: The public identifier of a 2×2 group, equal to the notation of its top-left cell (for example `D4`). It contains no card identity.
 - **Group_Id**: The internal identifier of a Quad_Group, the sorted set of its 4 CardIds serialized as in qroker-game Requirement 4.3. It is sealed and never part of a Player_View while cards are hidden.
 - **Prediction_Batch**: The set of all Composite_Codes newly formed by one placement. All Seats submit a Guess for every code of the batch, and the batch is revealed once (qroker-game Requirement 6.5).
-- **Player_View**: The only data structure that AI_Player and the UI may read. It contains the viewer's own Hand and public information only.
+- **Player_View**: The per-Seat projection used for game decisions. It includes the viewer's Hand and the information permitted by the active visibility mode. The renderer also receives card-back artwork as described in 10.1.
 - **View_Projector**: The function `viewFor(state, viewer)` that derives a Player_View from a Game_State.
-- **Identity_Visibility**: A game option with the values `OWNER_ONLY` and `FACE_UP`. Under `OWNER_ONLY`, the identity of a placed card is visible only to the Seat that placed it until the Composite_Code containing it is revealed. Under `FACE_UP`, every placed card is public. See Open Question OQ-1.
+- **Identity_Visibility**: Normal (`OWNER_ONLY`) and Blind are the two setup modes. Blind offers `BLIND` (sum and scores) and `BLIND_SCORE_ONLY` (scores only). The engine also supports `FACE_UP` for compatibility.
 - **ScoreConfig**: The injected configuration `{ rewardByError: number[]; handEmptyBonus: number }` (qroker-game design, ScoreEngine).
 - **DEV_PLACEHOLDER_SCORE_CONFIG**: The single named constant holding the provisional development ScoreConfig. It carries the flag `provisional: true`. Its numeric values are not a balance claim.
-- **Reveal_Result**: The public outcome of one Prediction_Batch: Hidden_Sum and card identities of each code, plus earned score and cumulative score per Seat. It contains no Guess values.
+- **Reveal_Result**: The result of a scored Prediction_Batch as projected for display. Each code has a Quad_Key. Its visible cards and sum depend on Identity_Visibility (10.4–10.5). Earned and cumulative scores are public per Seat for the batch. Guess values are private.
 - **Pass_Device_Gate**: A full-screen interstitial shown before the screen of a human Seat is displayed to that Seat, so that the previous human Seat's private information is not visible.
 - **Browser_Practice_Mode**: The complete browser game defined by this spec (qroker-game Requirement 8).
 - **Practice_UI**: The DOM-based user interface layer under `src/game/ui/`.
@@ -63,7 +64,7 @@ Scope, in priority order:
 - **Rotation_Control**: The control labelled "180° rotation" (Korean "180° 회전") that switches the draft orientation of a Placement_Draft between 0 and 180.
 - **Meaningful_Rotation**: The property of a card identity that rotating the card by 180° changes its printed fragment-corner arrangement in the Fragment_Layout. It is true for clubs and spades and false for hearts and diamonds (Requirement 4 Criterion 2).
 
-Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Code, Hidden_Sum, Guess, Score, Placement_Action, Card_Orientation, Inward_Corner, Suit_Group, Fragment_Layout, Draw_Rule, Hand_Empty_End) keep their approved meaning.
+Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Code, Hidden_Sum, Guess, Score, Placement_Action, Card_Orientation, Inward_Corner, Suit_Group, Fragment_Layout, Draw_Rule, Hand_Empty_End, Code_Limit_End) keep their approved meaning, as amended by the owner's three-card rules (qroker-game requirements, Amendment).
 
 ---
 
@@ -91,8 +92,8 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 #### Acceptance Criteria
 
 1. THE Seeded_Random SHALL produce an identical sequence of values for an identical Seed, and SHALL be implemented inside `src/game/core/` without importing `src/optical`.
-2. WHEN `newGame` is called with a Seed and a game configuration, THE Game_Engine SHALL shuffle the 52 cards with a Fisher–Yates shuffle that consumes only Seeded_Random, place 4 Neutral_Cards on D4, E4, D5 and E5, deal 4 Hand cards to each of the 4 Seats, and keep the remaining 32 cards as the deck (qroker-game Requirements 3.1 and 3.2).
-3. FOR ALL Seeds, THE Game_Engine SHALL deal 20 pairwise-distinct cards (4 neutral plus 16 Hand cards) and 32 deck cards, and the union of the three zones SHALL equal the 52-card catalog (qroker-game design Property 7).
+2. WHEN `newGame` is called with a Seed and a game configuration, THE Game_Engine SHALL shuffle the 52 cards with a Fisher–Yates shuffle that consumes only Seeded_Random, place 4 Neutral_Cards on D4, E4, D5 and E5, deal 3 Hand cards to each of the 4 Seats, and keep the remaining 36 cards as the deck (draw pile) (qroker-game Requirements 3.1 and 3.2).
+3. FOR ALL Seeds, THE Game_Engine SHALL deal 16 pairwise-distinct cards (4 neutral plus 12 Hand cards) and 36 deck cards, and the union of the three zones SHALL equal the 52-card catalog (qroker-game design Property 7).
 4. FOR ALL game configurations, calling `newGame` twice with the same Seed and configuration SHALL return deeply equal Game_State values.
 5. WHEN the user supplies seed text, THE Seed_Parser SHALL map a decimal integer in the range 0 to 4294967295 to that integer, SHALL map any other non-empty text to an unsigned 32-bit integer by a documented, deterministic hash, and SHALL map text that is empty or whitespace only to the Error_Code `SEED_EMPTY`.
 6. THE Game_Engine and the AI_Player modules SHALL NOT call `Math.random`, `Date`, `performance.now` or `crypto`, so that all randomness derives from the Seed.
@@ -146,23 +147,23 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 4. THE Composite_Code_Detector SHALL derive the Group_Id from the sorted set of the 4 CardIds, and SHALL record the Group_Id of every code that enters a Prediction_Batch in a scored-groups record (qroker-game Requirement 4.3).
 5. THE Composite_Code_Detector SHALL grant scoring eligibility only when the Composite_Code is formed, is newly formed by the current placement, and its Group_Id is not in the scored-groups record (qroker-game Requirement 4.4).
 6. FOR ALL Board states, running the detector repeatedly on the same Board state and the same scored-groups record SHALL not return any additional eligible code after the first run has recorded its results (qroker-game Requirement 4.5).
-7. THE Game_Engine SHALL NOT make the 2×2 group of the 4 Neutral_Cards eligible for scoring, because that group is not newly formed by a placement (qroker-game Requirement 4.4b; Open Question OQ-3).
+7. THE Game_Engine SHALL NOT make the 2×2 group of the 4 Neutral_Cards eligible for scoring, because that group is not newly formed by a placement (qroker-game Requirement 4.4b; Open Question OQ-3, closed). The starting group earns no points, opens no guesses and counts zero toward the Completed_Code_Count; there is no redeal. Later codes that include Neutral_Cards score normally.
 8. THE Game_Engine SHALL identify each Composite_Code in every public structure by its Quad_Key and SHALL NOT place the Group_Id or any CardId of a hidden card in a public structure before the code is revealed.
 
 ---
 
 ### Requirement 6: Turn Management and Drawing
 
-**User Story:** As a player, I want turns, drawing and the first-round exemption to follow the approved rules, so that hand sizes and the game length are predictable.
+**User Story:** As a player, I want turns and drawing to follow the approved rules (the same draw rule from the first placement), so that hand sizes and the game length are predictable.
 
 #### Acceptance Criteria
 
 1. THE Turn_Manager SHALL give the turn to Seat `P0` first and then to the Seats in increasing order `P0`, `P1`, `P2`, `P3`, `P0`, and so on (Open Question OQ-5).
 2. WHILE the phase is `PLACEMENT`, THE Game_Engine SHALL accept a `PLACE` Action only from the Seat whose turn it is, and SHALL reject any other Action or Seat with the Error_Code `NOT_YOUR_TURN` or `WRONG_PHASE`.
-3. WHEN a placement does not complete a new Composite_Code and the Seat has already completed its first placement, THE Draw_Manager SHALL draw 1 card from the top of the deck into the Seat's Hand (qroker-game Requirement 3.5).
-4. WHEN a placement is the first placement of that Seat, THE Draw_Manager SHALL NOT draw, whether or not the placement completes a Composite_Code (qroker-game Requirement 3.5 and Open Question OQ-4).
+3. WHEN a placement completes no new Composite_Code, THE Draw_Manager SHALL draw 1 card from the top of the deck into the Seat's Hand if the deck holds a card, for every placement including the very first placement of each Seat (qroker-game Requirement 3.5). A Seat that holds 3 cards and makes its first placement without a code therefore holds 3 cards afterwards.
+4. THE Draw_Manager SHALL NOT exempt any placement from Criterion 3: there is no first-placement exemption and the Game_State holds no record of first placements (qroker-game Requirement 3.5; Open Question OQ-4, resolved by the owner). The check of whether the placing Seat's Hand is empty (Requirement 9 Criterion 1) is made AFTER the draw of this placement has been resolved.
 5. WHEN a placement completes one or more new Composite_Codes, THE Draw_Manager SHALL NOT draw (qroker-game Requirement 3.6).
-6. WHEN a draw is required while the deck is empty, THE Draw_Manager SHALL skip the draw and keep the Hand size unchanged (qroker-game Requirement 3.8).
+6. WHEN a draw takes the last card of the draw pile, THE Draw_Manager SHALL give that card to the drawing Seat and THE Game_Engine SHALL end the game at once at the current scores (Requirement 9 Criterion 3; qroker-game Requirement 3.8). No bonus is awarded. A draw cannot be requested on an empty draw pile, because the game has already ended.
 7. FOR ALL reachable Game_States, the number of deck cards plus Board cards plus the sum of all Hand sizes SHALL equal 52, all those cards SHALL be pairwise distinct, and the number of Board cards SHALL equal the number of accepted `PLACE` Actions plus 4 (qroker-game Requirements 3.2 and 3.10; design GameStateManager invariants).
 
 ---
@@ -173,12 +174,12 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 
 #### Acceptance Criteria
 
-1. WHEN a placement newly forms one or more Composite_Codes, THE Game_Engine SHALL move to the phase `GUESS_COLLECT` with one Prediction_Batch that contains all those codes, and SHALL require every one of the 4 Seats, including the placing Seat, to submit one Guess per code (qroker-game Requirements 6.1 and 6.5; Open Question OQ-5).
+1. WHEN a placement newly forms one or more Composite_Codes, THE Game_Engine SHALL move to the phase `GUESS_COLLECT` with one Prediction_Batch that contains all those codes, and SHALL require every one of the 4 Seats, including the placing Seat, to submit one Guess per code (qroker-game Requirements 6.1 and 6.5; Open Question OQ-5). This applies without exception to the batch of the placement that ends the game, including when that batch takes the Completed_Code_Count past five (Requirement 9 Criterion 8).
 2. WHEN a `SUBMIT_GUESSES` Action contains a Guess that is not an integer or is outside 4 to 52 inclusive, THE Game_Engine SHALL reject the Action with the Error_Code `GUESS_NOT_INTEGER` or `GUESS_OUT_OF_RANGE` and SHALL keep the Seat's submission pending (qroker-game Requirements 2.8 and 11.3).
 3. IF a Seat submits a second `SUBMIT_GUESSES` Action for the same Prediction_Batch, THEN THE Game_Engine SHALL reject the second Action with the Error_Code `DUPLICATE_SUBMISSION` and SHALL keep the first submission.
 4. IF a `SUBMIT_GUESSES` Action does not contain exactly one Guess for each Quad_Key of the Prediction_Batch, THEN THE Game_Engine SHALL reject the Action with the Error_Code `GUESS_KEYS_MISMATCH`.
 5. WHILE a Prediction_Batch is not fully collected, THE View_Projector SHALL NOT include the Hidden_Sum of any code of the batch, and SHALL NOT include any Guess value of any Seat other than the viewer, in any Player_View (qroker-game Requirements 6.1 and 6.3).
-6. WHEN the last Seat's Guesses of a Prediction_Batch are accepted, THE Game_Engine SHALL reveal all codes of the batch at the same time as one Reveal_Result containing for each code the Hidden_Sum and the 4 card identities, and for each Seat the earned score and the cumulative Score, and SHALL NOT include any Guess value (qroker-game Requirements 2.7 and 6.2).
+6. WHEN the last Seat submits, THE Game_Engine SHALL score all codes in the batch together and record each Quad_Key, its four cards and Hidden_Sum internally. THE View_Projector SHALL publish the batch scores and only the code details permitted by 10.4–10.5, without Guess values.
 7. FOR ALL Prediction_Batches and ALL orders in which the 4 Seats submit, the resulting Reveal_Result SHALL be identical (confluence).
 8. THE Game_Engine SHALL NOT expose any Seat's Guess value to any other Seat during the game, and SHALL NOT expose any Guess value in any Player_View or Reveal_Result at any time, including after the game has ended (qroker-game Requirement 6.3; Open Question OQ-14).
 9. WHEN a placement completes no Composite_Code, THE Game_Engine SHALL NOT enter `GUESS_COLLECT` and SHALL move the turn to the next Seat.
@@ -198,7 +199,7 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 5. THE Game_Engine SHALL provide DEV_PLACEHOLDER_SCORE_CONFIG with `provisional: true`, a non-increasing table that awards the highest value at e=0, and a comment stating that the values are a development placeholder, chosen only to make scoring visible during development, and that no balance claim is made (docs/open-decisions.md item 7).
 6. THE Game_Engine SHALL NOT award a completion bonus for forming a Composite_Code (qroker-game Requirement 2.5).
 7. THE Score_Engine SHALL compute a prediction score only from the Guess and Hidden_Sum of the current Prediction_Batch (qroker-game Requirement 2.6).
-8. WHEN a Seat's Hand reaches 0 cards, THE Game_Engine SHALL add `handEmptyBonus` to that Seat's cumulative Score exactly once (qroker-game Requirement 2.9).
+8. WHEN a code-completing placement leaves a Seat's Hand empty, THE Game_Engine SHALL add `handEmptyBonus` to that Seat's cumulative Score exactly once, after the batch of that placement has been scored (qroker-game Requirement 2.9). A game that ends only because the Completed_Code_Count reached five, or because a draw took the last card of the draw pile (Deck_Exhaustion_End), SHALL award no `handEmptyBonus`, so a finished game does not always have a bonus recipient. The reward table and `handEmptyBonus` stay configurable and provisional; the current new-game configuration uses `rewardByError` `[10, 5, 4, 3, 2, 1]` and `handEmptyBonus` 5.
 
 ---
 
@@ -208,13 +209,17 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 
 #### Acceptance Criteria
 
-1. WHEN a placement reduces a Seat's Hand to 0 cards, THE Game_Engine SHALL finish the scoring and Guess collection that belong to that placement, apply the hand-empty bonus, and then set the phase to `ENDED` (qroker-game Requirement 3.7).
+1. WHEN a code-completing placement leaves the placing Seat's Hand empty, THE Game_Engine SHALL finish the scoring and Guess collection that belong to that placement, apply the hand-empty bonus, and then set the phase to `ENDED` (qroker-game Requirement 3.7). A placement without a code draws one card while the draw pile has a card, so it never leaves the placing Seat with no cards; if its draw takes the last card of the draw pile, Criterion 3 ends the game instead.
 2. WHILE the phase is `ENDED`, THE Game_Engine SHALL reject every Action with the Error_Code `GAME_ENDED`.
-3. WHEN the deck becomes empty, THE Game_Engine SHALL continue the game and SHALL NOT end the game (qroker-game Requirement 3.8).
+3. WHEN a draw takes the last card of the draw pile, THE Game_Engine SHALL end the game at once at the current scores, without a bonus and without any further placement, guess collection or reveal (Deck_Exhaustion_End; qroker-game Requirement 3.8).
 4. WHEN the game ends, THE Ranking_Function SHALL rank Seats by descending final Score, assign the same rank to Seats with equal Scores, and apply no further tiebreak (qroker-game Requirement 3.9; Open Question OQ-6).
 5. FOR ALL final score distributions, Seats with equal Scores SHALL have equal ranks, a Seat with a higher Score SHALL have a lower rank number, and at least one Seat SHALL have rank 1 (qroker-game design Property 19).
 6. FOR ALL Seeds and ALL combinations of AI strategies, THE Game_Engine SHALL reach the phase `ENDED` after at most 48 accepted `PLACE` Actions (52 cards minus 4 Neutral_Cards), with every placement succeeding from a legal cell.
-7. WHEN the phase is `ENDED`, THE Game_Engine SHALL provide the full history of revealed Composite_Codes, each with its Quad_Key, card identities, Hidden_Sum and per-Seat earned score, for display on the final scoreboard (qroker-game Requirement 8.4).
+7. WHEN the phase is `ENDED`, THE View_Projector SHALL provide every scored batch in order, with its Quad_Keys and per-Seat earned and cumulative scores. The same card and sum visibility rules apply to history and to the live reveal (10.4–10.5).
+8. WHEN a placement takes the Completed_Code_Count to five or more, THE Game_Engine SHALL collect the Guesses of all 4 Seats for EVERY code created by that placement, score and reveal the entire Prediction_Batch, and then set the phase to `ENDED` (qroker-game Requirement 3.13). The batch SHALL NOT be truncated at five. For example, with four previous codes and a placement that creates two more, both new codes are scored and the game ends with six codes. The code limit value is `COMPLETED_CODE_LIMIT = 5` in `src/game/core/rules.ts` (Open Question OQ-16).
+9. THE Game_Engine SHALL count each newly completed, eligible Composite_Code once toward the Completed_Code_Count, including two codes formed by the same placement, SHALL NOT count the starting neutral group, and SHALL NOT change the count on `SUBMIT_GUESSES`, `ACK_REVEAL` or scoring (qroker-game Requirement 3.14). The count is shared by all Seats and belongs to the shared game; it is not a limit on any personal score record of a Scoring_Companion.
+10. WHEN the game ends only because the Completed_Code_Count reached five and the placing Seat still holds cards, THE Game_Engine SHALL award no `handEmptyBonus`. WHEN the same placement both empties the placing Seat's Hand after the draw and reaches the code limit, THE Game_Engine SHALL score the entire batch and award `handEmptyBonus` once, to that Seat (qroker-game Requirement 3.15).
+11. WHEN no code is completed and no Seat's Hand is empty after the draw, THE Game_Engine SHALL NOT end the game, however many cards remain in the deck.
 
 ---
 
@@ -224,11 +229,11 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 
 #### Acceptance Criteria
 
-1. THE Game_Engine SHALL expose the Game_State to consumers only through the View_Projector, and the AI_Player and Practice_UI modules SHALL read only Player_View values.
+1. THE AI_Player SHALL receive game information through Player_View. Screen components SHALL receive projected game data. For display the controller may also supply card-specific back artwork for the Board, seat hands and top of the deck. Artwork and its lookup table SHALL stay outside the AI decision input.
 2. THE Player_View SHALL contain the viewer's own Hand, the public Board, the Hand sizes of all Seats, the deck size, the cumulative Scores, the per-Seat flag whether a Guess was submitted, the viewer's own submitted Guesses, the phase, the active Seat, and the revealed history (qroker-game design PlayerView).
 3. THE Player_View SHALL NOT contain the Hand of any other Seat, the contents or order of the deck, any Guess of another Seat, any not-yet-revealed Hidden_Sum, or the identity of any card that is hidden from the viewer.
-4. WHERE Identity_Visibility is `OWNER_ONLY`, THE View_Projector SHALL show the identity of a placed card only to the Seat that placed it, SHALL show every Neutral_Card to all Seats, and SHALL show the 4 cards of a code to all Seats from the moment the code is revealed (Open Question OQ-1).
-5. WHERE Identity_Visibility is `FACE_UP`, THE View_Projector SHALL show the identity of every placed card to all Seats.
+4. WHERE Identity_Visibility is `OWNER_ONLY`, the four central Neutral_Cards SHALL start face up. A placed card SHALL be visible to its owner. After all Seats submit, all four cards of each scored code and its Hidden_Sum SHALL be public, and those cards SHALL remain visible on the Board.
+5. In either Blind setting, THE View_Projector SHALL expose the viewer's own Hand and each occupied cell's owner and orientation. Every Board identity SHALL remain hidden, including Neutral_Cards and the viewer's own placements. Live and historical reveals SHALL omit card identities in both settings. `BLIND` SHALL disclose each scored sum and `BLIND_SCORE_ONLY` SHALL withhold it. Legacy `FACE_UP` SHALL expose all placed cards and scored sums.
 6. FOR ALL pairs of Game_States that are identical in everything a given viewer is allowed to see and differ only in information hidden from that viewer, THE View_Projector SHALL return deeply equal Player_Views for that viewer (non-interference).
 7. FOR ALL AI strategies and ALL pairs of Game_States that give a viewer equal Player_Views and equal seeds, THE AI_Player SHALL return equal decisions.
 8. THE Practice_UI documentation SHALL state that hot-seat privacy is an honor-system protection on a shared screen, that `localStorage` content is readable through browser developer tools, and that no protection against a determined local user is claimed.
@@ -263,7 +268,7 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 3. THE Game_Engine, the AI_Player modules, the persistence layer and the Practice_UI SHALL NOT import any module under `src/optical` at runtime, except one test-only parity test named in Requirement 4 Criterion 6.
 4. WHEN `replay(seed, configuration, actionLog)` is called, THE Game_Engine SHALL return a Game_State deeply equal to the state reached by applying the same Actions one by one to `newGame(seed, configuration)`, and SHALL return an error identifying the index of the first rejected Action.
 5. THE Game_Engine SHALL include the AI_Players' Actions in the Action_Log, so that replay needs no AI computation.
-6. THE Game_Engine SHALL define a `RULES_VERSION` integer constant that is part of every configuration and every Save_Envelope, and that SHALL be incremented whenever a change alters the outcome of replaying an existing Action_Log.
+6. THE Game_Engine SHALL define a `RULES_VERSION` integer constant that is part of every configuration and every Save_Envelope, and that SHALL be incremented whenever a change alters the outcome of replaying an existing Action_Log. The approved three-card rules (3-card Hands, 36-card deck, draw from the first placement, five-code limit, bonus only for an empty hand) were `RULES_VERSION = 3` and are `RULES_VERSION = 4` in the current implementation (by Codex; version 4 adds the deck-exhaustion ending), so a save or configuration of an earlier rules version is incompatible. Earlier saves stay untouched in their own slot and are never resumed by the current build (Requirement 18 Criterion 9).
 7. THE Game_Engine SHALL report every rejection as an Error_Code from one closed enumeration, so that each code has exactly one Korean and one English message.
 
 ---
@@ -321,9 +326,9 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
     - e. THE Practice_UI SHALL keep scrolling and zooming of the page enabled and SHALL restrict touch-action handling to the draggable Hand cards (Requirement 17 Criterion 7).
 16. THE Practice_UI SHALL render the drag, draft and rotation features from PlayerView data and permitted UI metadata only, as follows:
     - a. THE Practice_UI SHALL NOT use an identity hidden from the viewer to preview, highlight or announce that a placement completes a Composite_Code.
-    - b. THE Practice_UI SHALL NOT place an identity hidden from the viewer (suit, rank, CardId or fragment layout) in any label, tooltip, attribute, CSS class or drag payload.
+    - b. THE Practice_UI SHALL use face-down labels for hidden cards and SHALL NOT put a hidden suit, rank or CardId into accessible names, tooltips, classes or drag payloads. A rendered back may display its card-specific printed marks (10.1).
     - c. THE Practice_UI SHALL show no Rotation_Control on the cards of other Seats and none on committed Board cards.
-    - d. THE Practice_UI SHALL leave the Identity_Visibility rules (`OWNER_ONLY`, `FACE_UP`), the reveal rules, the scoring rules and the initial-state rules unchanged by the placement interaction.
+    - d. THE Practice_UI SHALL leave the Identity_Visibility rules, the reveal rules, the scoring rules and the initial-state rules unchanged by the placement interaction.
 
 ---
 
@@ -338,7 +343,7 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 3. WHILE the Pass_Device_Gate is shown, THE Practice_UI SHALL NOT render any Hand card, Guess value or owner-only card identity of any Seat.
 4. THE Practice_UI SHALL accept only integer Guess input from 4 to 52 and SHALL show the localized message for `GUESS_NOT_INTEGER` or `GUESS_OUT_OF_RANGE` otherwise (qroker-game Requirement 2.8).
 5. THE Practice_UI SHALL NOT display any AI Seat's Guess, and SHALL show only a submitted or waiting status per Seat during `GUESS_COLLECT` (qroker-game Requirement 6.3).
-6. WHEN the Reveal_Result is available, THE Practice_UI SHALL show, on one screen, the Hidden_Sum and the 4 revealed cards of each code, and the earned score and cumulative Score of each Seat, and SHALL NOT show any Guess value (qroker-game Requirements 2.7 and 6.2).
+6. WHEN the Reveal_Result is available, THE Practice_UI SHALL show each Quad_Key, any cards and sum permitted by 10.4–10.5, and each Seat's earned and cumulative scores for the batch. It SHALL omit all Guess values.
 7. THE Practice_UI SHALL show a scoreboard on every game screen with the cumulative Score, the Hand size and the Seat name of each Seat, and the deck size.
 8. WHILE the active ScoreConfig has `provisional: true`, THE Practice_UI SHALL display a banner on every game screen with the text "provisional scoring" (Korean "임시 점수 규칙").
 
@@ -350,9 +355,9 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 
 #### Acceptance Criteria
 
-1. THE Practice_UI SHALL provide a setup screen with a seed field, the number of human Seats from 1 to 4 (default 1), the Difficulty_Label of each AI Seat, the Identity_Visibility option, and the language option.
+1. THE Practice_UI SHALL provide a setup screen with a seed field, the number of human Seats from 1 to 4 (default 1), the Difficulty_Label of each AI Seat, Normal (default) or Blind, with a sum-and-scores or scores-only choice under Blind, and the language option.
 2. WHEN the user starts a game from the setup screen, THE Practice_UI SHALL call `newGame` with the entered values and SHALL display the Seed on the game screen.
-3. WHEN the game ends, THE Practice_UI SHALL show the final ranking with shared ranks for ties, the final Scores, and the Hidden_Sum details of every revealed code (qroker-game Requirements 3.9 and 8.4).
+3. WHEN the game ends, THE Practice_UI SHALL show the final ranking with shared ranks for ties, the final Scores, and the history of all scored batches with code details filtered as in 9.7 (qroker-game Requirements 3.9 and 8.4).
 4. THE Practice_UI SHALL offer on the final screen a "rematch" that starts a new game with the same Seats and options and a new Seed, and a "replay same seed" that starts a new game with the same Seed and options.
 5. WHEN the user chooses to abandon a game in progress, THE Practice_UI SHALL ask for confirmation before discarding the game.
 6. FOR ALL games started with the same Seed and the same options, THE Practice_UI SHALL produce the same initial deal as the headless engine (shared `newGame`).
@@ -365,7 +370,7 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 
 #### Acceptance Criteria
 
-1. THE Practice_UI SHALL provide a rules and help overlay, openable from every screen, that summarizes the placement rules, orientation, drawing, Guess and reveal, and ranking, states that scoring is provisional while the ScoreConfig is provisional, and closes with the Escape key and a close button.
+1. THE Practice_UI SHALL provide a rules and help overlay, openable from every screen, that summarizes the placement rules, orientation, drawing (from the first placement), the two game-end conditions (an empty Hand after the draw, or five codes in total, with the whole last batch scored and the bonus only for the player who emptied their Hand), Guess and reveal, and ranking, states that scoring is provisional while the ScoreConfig is provisional, and closes with the Escape key and a close button.
 2. THE Localizer SHALL provide every user-visible string through a key lookup in a Korean table and an English table, and a test SHALL fail if a key exists in one table and not in the other or if the placeholder names differ between the two.
 3. THE Localizer SHALL provide the Korean text of the approved Error Handling table of qroker-game design verbatim for the placement errors, and an English message for each Error_Code.
 4. WHEN the user changes the language, THE Practice_UI SHALL apply the new language without losing the game in progress and SHALL store the choice in `localStorage`.
@@ -407,6 +412,7 @@ Terms defined in qroker-game (Board, Card, Card_Value, Quad_Group, Composite_Cod
 6. IF `localStorage` is unavailable or a write fails, THEN THE Persistence_Layer SHALL keep the game in memory, SHALL show a notice that the game cannot be saved, and SHALL continue the game.
 7. FOR ALL valid Game_States reachable by legal Actions, serializing a Save_Envelope, parsing the result and replaying SHALL produce a Game_State deeply equal to the original (round-trip property).
 8. WHEN the game reaches the phase `ENDED`, THE Persistence_Layer SHALL remove the in-progress save, and SHALL keep the stored language and setup preferences (stored under a separate key).
+9. THE Persistence_Layer SHALL keep in-progress games of `RULES_VERSION = 4` in their own slot, `qroker.practice.save.rules4`. The `RULES_VERSION = 3` build used `qroker.practice.save.rules3`, and the earlier four-card build used `qroker.practice.save`. The current build SHALL NOT read, migrate, overwrite or delete those earlier slots, so older records survive, and SHALL resume games only from its own slot. `saveVersion` (the envelope format) and `rulesVersion` (the game rules) are separate integers and SHALL NOT be conflated. Criterion 5 therefore applies to the envelope found in the current slot.
 
 ---
 
@@ -477,20 +483,21 @@ Each item has a provisional default that the design and tasks use. Changing a de
 
 | ID | Question | Source | Options | Provisional default |
 |----|----------|--------|---------|---------------------|
-| OQ-1 | Hidden-identity handling (docs/open-decisions.md #2). With every placed card visible, any Seat can add 4 visible values, the Guess is trivial, and ties dominate. qroker-game 6.1 and 7.4 imply visible Board cards, while 6.4 implies face-down cards flipped at reveal. | open-decisions #2; qroker-game 6.1, 6.4, 7.4 | (a) `FACE_UP`: all placed cards public. (b) `OWNER_ONLY`: only the placer sees a placed card until its code is revealed. (c) Both as an option. | (c) Implement both as the option Identity_Visibility, default `OWNER_ONLY` so that the Guess is a real inference. The setup screen shows the option. No rule is changed. |
+| OQ-1 | Hidden-identity handling (docs/open-decisions.md #2). With every placed card visible, any Seat can add 4 visible values, the Guess is trivial, and ties dominate. qroker-game 6.1 and 7.4 imply visible Board cards, while 6.4 implies face-down cards flipped at reveal. | open-decisions #2; qroker-game 6.1, 6.4, 7.4 | (a) `FACE_UP`: all placed cards public. (b) `OWNER_ONLY`: only the placer sees a placed card until its code is revealed. (c) Both as an option. | Historical alternatives at left. The shipped setup offers Normal and Blind (16.1). `FACE_UP` is retained for compatibility and is absent from setup. |
 | OQ-2 | Orientation of the 4 Neutral_Cards (not stated in qroker-game 3.1). It matters for ♣ and ♠ in later groups. | qroker-game 3.1, 3.11 | (a) all 0°. (b) seeded random per card. | (a) all 0°. |
-| OQ-3 | Valid starting four cards (open-decisions #3). | open-decisions #3; qroker-game 4.4b | (a) starting group never scored. (b) adjust orientation or arrangement until valid. (c) redeal until valid. | (a), which follows qroker-game 4.4b because the starting group is not formed by a placement. No redeal. |
-| OQ-4 | First-round exemption scope (open-decisions #6). qroker-game 3.5 and the Glossary (Draw_Rule) already say "each player's first placement". | qroker-game 3.5; open-decisions #6 | (a) per-Seat first placement. (b) first N placements of the game. | (a), the approved text. The open-decisions row appears outdated. |
+| OQ-3 | Valid starting four cards (open-decisions #3). | open-decisions #3; qroker-game 4.4b | (a) starting group never scored. (b) adjust orientation or arrangement until valid. (c) redeal until valid. | CLOSED by the owner for `RULES_VERSION = 3`: (a). The four central neutral cards are dealt once. Even if they form a valid code, the starting group earns no points, opens no guesses and counts zero toward the shared code count. There is no redeal and no adjustment. Later codes formed by a placement may include neutral cards and score normally. |
+| OQ-4 | First-round exemption scope (open-decisions #6). RESOLVED by the owner's three-card rules: there is no exemption and the draw rule applies from the very first placement (qroker-game 3.5, as amended; docs/open-decisions.md row 6 updated by Codex). The earlier options below are kept as history. | qroker-game 3.5; open-decisions #6 | (a) per-Seat first placement. (b) first N placements of the game. (c) no exemption (chosen). | (c), the owner's decision. Superseded: (a) per-Seat first placement. |
 | OQ-5 | Unspecified turn rules: first Seat, direction, and whether the placing Seat also guesses. | qroker-game 3.x, 6.1 ("all participating players") | various | `P0` first, increasing order, all 4 Seats guess including the placer. |
 | OQ-6 | Numbering of tied ranks ("same rank", no tiebreak). | qroker-game 3.9 | (a) competition ranking 1,1,3,4. (b) dense ranking 1,1,2,3. | (a) competition ranking. |
 | OQ-7 | UI framework and bundler. | qroker-game design Overview ("bundler-agnostic") | (a) no bundler (tsc + static files). (b) Vite. (c) a UI framework. | (b) Vite as an explicit devDependency, no UI framework. Vite 8.3.8 is already installed as a transitive dependency of Vitest 5.1.0. Flagged decision D3. |
 | OQ-8 | Number of AI players in P1. | qroker-game 7.1, 8 | 1 or 3 AI | 3 AI plus 1 human, because qroker-game 3.2 fixes 4 players. Setup also allows 1–4 human Seats. |
 | OQ-9 | Localization scope. | user request | ko only; ko+en; more | Korean and English for all UI text, help and errors. Card names are glyph based. No other language. |
-| OQ-10 | Score table and hand-empty bonus (open-decisions #7). | qroker-game 2.2, 2.4, 2.9 | simulation | Placeholder only. Final values are decided in P3 or later. |
+| OQ-10 | Score table and hand-empty bonus (open-decisions #7). | qroker-game 2.2, 2.4, 2.9 | simulation | Placeholder only. The new-game configuration currently uses the owner-selected provisional values `[10, 5, 4, 3, 2, 1]` and bonus 5, both configurable. Final values are decided in P3 or later. |
 | OQ-11 | Headless DOM test environment and browser tests. | user request | jsdom, happy-dom, Playwright | `happy-dom` as a devDependency, selected per test file. Playwright is deferred and optional (large browser download). Flagged decision D4. |
 | OQ-12 | Depth of the Composite_Code visualization (qroker-game 8.3). `src/optical/fragments.ts` reads the codebook through `node:fs`, so the optical module cannot run in the browser without a change outside this spec. | qroker-game 8.3 | (a) schematic. (b) pixel patterns via optical module. | (a) schematic, pixel rendering deferred to the Scoring Companion integration. |
 | OQ-13 | Staging of the third AI tier. | qroker-game 7.1, 7.5 | P1 or P2 | P1 ships `BEGINNER` and `ADVANCED` (the two levels required by 7.5). `EXPERT` follows in P2, which completes 7.1. |
 | OQ-14 | Post-game disclosure of Guess values. | qroker-game 6.3 ("while the game is in progress") | never, or after the game | Never disclosed. |
+| OQ-16 | Three-card rules and the shared code limit (owner decision, recorded by Kiro; implementation by Codex, `RULES_VERSION = 3`, later `RULES_VERSION = 4` with the deck-exhaustion ending): 3-card Hands, 36-card draw pile, draw from the first placement, game end by an empty Hand after a code placement, by a draw of the last pile card (at once, no bonus), or by five distinct codes, whole last batch scored, bonus only for the emptier. CLOSED for this version: the Hand size and the code limit are fixed rules. | owner decision; qroker-game 3.2, 3.5, 3.7, 3.13 to 3.15 | (a) fixed constants. (b) configuration fields. | CLOSED: (a), `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` are fixed for `RULES_VERSION = 3` and `4`; the game configuration has no fields for them. The prediction reward table and the hand-empty bonus stay configurable and provisional (OQ-10). |
 | OQ-15 | Board row direction and cell naming. | qroker-game Glossary | row 1 top or bottom | Row 1 at the top. This does not affect any rule, because rules use TL/TR/BL/BR relative to the screen. |
 
 ## Inconsistencies and Gaps Found in the Approved Documents
@@ -501,7 +508,7 @@ None of these changes an approved rule. Each is resolved here by a provisional d
 - **IC-2**: qroker-game design defines `CardId` as an object `{ suit, rank }` in Core Types but uses a `"suit-rank"` string in `DeckState`, `groupId` and the optical keys (`H-7`). This spec uses the string form.
 - **IC-3**: qroker-game design `GridPosition` is described both as "row 1–8" and "row 0–7". This spec uses zero-based coordinates with notation conversion.
 - **IC-4**: `PredictionBatch.groupIds` in qroker-game design are sorted card ids, so a public batch would reveal the 4 card identities and therefore the Hidden_Sum before collection is complete. This spec uses the Quad_Key in public structures.
-- **IC-5**: docs/open-decisions.md #6 lists the first-round exemption scope as undecided, while qroker-game Requirement 3.5 states it. This spec follows Requirement 3.5.
+- **IC-5** (historical, superseded by the owner's three-card rules): docs/open-decisions.md #6 listed the first-round exemption scope as undecided, while qroker-game Requirement 3.5 stated a per-player exemption. The owner has since removed the exemption (OQ-4, OQ-16); this spec follows Requirement 3.5 as amended.
 - **IC-6**: qroker-game Requirements 6.1 and 7.4 (visible Board cards) and 6.4 (cards flipped at reveal) do not agree on whether Board cards are hidden (see OQ-1).
 - **IC-7**: qroker-game Requirement 8.3 asks Practice Mode to render the Composite_Code for optical verification, but the optical module is a separate library that is not browser-loadable (see OQ-12).
 - **IC-8**: qroker-game Requirement 11.4 says to "document the tiebreaking rule" while Requirement 3.9 says no separate tiebreak applies. This spec treats equal Guesses as equal scores and equal final Scores as shared ranks, and documents that no tiebreak exists.

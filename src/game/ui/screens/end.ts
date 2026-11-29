@@ -68,6 +68,7 @@ import type { PlayerView } from '../../core/view';
 import { errorMessageKey } from '../../i18n';
 import type { StringKey } from '../../i18n';
 import type { Translate } from '../components/card-face';
+import { renderRoundScores } from '../components/round-scores';
 import { createH, renderWithFocus } from '../dom';
 import type { CreateDoc, FocusDoc } from '../dom';
 import { regionCells } from '../guess-model';
@@ -102,7 +103,7 @@ export interface EndHistoryCode {
   readonly cells: readonly string[];
   /** The card identities the record supplies (public once revealed). */
   readonly cards: readonly CardId[];
-  readonly hiddenSum: number;
+  readonly hiddenSum: number | null;
 }
 
 export interface EndHistorySeat {
@@ -381,7 +382,8 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
   // ---- rendering ------------------------------------------------------------------------------------------
 
   function paintCard(card: CardId): HTMLElement {
-    return h('li', { class: 'end-card' }, revealCardFace(h, card, t));
+    const cell = current.view?.board.find(cell => cell?.card === card);
+    return h('li', { class: 'end-card' }, revealCardFace(h, card, t, cell?.orientation));
   }
 
   function paintRanking(model: EndViewModel): HTMLElement {
@@ -448,8 +450,8 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
             { class: 'end-code', attrs: { 'data-quad-key': code.quadKey }, aria: { labelledby: codeTitleId } },
             h('h5', { id: codeTitleId }, t('reveal.code.title', { key: code.quadKey })),
             h('p', { class: 'end-cells' }, t('end.history.cells', { cells: code.cells.join(', ') })),
-            h('p', { class: 'end-sum' }, t('reveal.code.sum', { sum: code.hiddenSum })),
-            h('ul', { class: 'end-cards', aria: { label: t('reveal.code.cards', { key: code.quadKey }) } }, ...code.cards.map(paintCard)),
+            code.hiddenSum === null ? null : h('p', { class: 'end-sum' }, t('reveal.code.sum', { sum: code.hiddenSum })),
+            code.cards.length === 0 ? null : h('ul', { class: 'end-cards', aria: { label: t('reveal.code.cards', { key: code.quadKey }) } }, ...code.cards.map(paintCard)),
           ),
         );
       }
@@ -508,6 +510,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     }
     contentSlot.appendChild(paintRanking(model));
     contentSlot.appendChild(h('p', { class: 'end-note' }, t('end.note')));
+    if (view?.phase === 'ENDED') contentSlot.appendChild(renderRoundScores(h, view, t));
     contentSlot.appendChild(paintHistory(model));
   }
 

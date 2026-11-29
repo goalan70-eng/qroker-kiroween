@@ -6,8 +6,8 @@
  * legal, is this Guess in range, does the log replay) belong to `core/replay`, which the loader of task 20.2 calls.
  * So a text can be `OK` here and still be rejected by `replay`; that is intended (see docs/game/save-format.md).
  *
- * Imports (design table row `persistence/`: `core/replay`, `core/types`): this module imports only the TYPES of
- * `core/types` and the constant `RULES_VERSION` from `core/score`. DOCUMENTED DEVIATION from the design table text:
+ * Imports (design table row `persistence/`: `core/replay`, `core/types`): this module imports types and limit
+ * validation from `core/types` and the constant `RULES_VERSION` from `core/score`. DOCUMENTED DEVIATION from the design table text:
  * `core/score` is not listed for `persistence/`, but no enforced boundary rule forbids it (boundaries.test.ts only
  * bans `node:` here) and the constant has one home. It does not use `core/replay` (20.2 does).
  *
@@ -29,17 +29,21 @@
  */
 
 import { RULES_VERSION } from '../core/score';
-import type {
-  Action,
-  CardId,
-  Difficulty,
-  GameConfig,
-  IdentityVisibility,
-  NamedScoreConfig,
-  Orientation,
-  PlayerId,
-  QuadKey,
-  SeatConfig,
+import {
+  COMPLETED_CODE_RANGE,
+  STARTING_HAND_RANGE,
+  isGameLimit,
+  isTurnOrder,
+  type Action,
+  type CardId,
+  type Difficulty,
+  type GameConfig,
+  type IdentityVisibility,
+  type NamedScoreConfig,
+  type Orientation,
+  type PlayerId,
+  type QuadKey,
+  type SeatConfig,
 } from '../core/types';
 
 export const SAVE_FORMAT = 'qroker-save';
@@ -84,7 +88,7 @@ const MAX_SEED = 4294967295;
 
 const SEAT_IDS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
 const DIFFICULTIES: readonly string[] = ['BEGINNER', 'ADVANCED', 'EXPERT'] satisfies readonly Difficulty[];
-const VISIBILITIES: readonly string[] = ['OWNER_ONLY', 'FACE_UP'] satisfies readonly IdentityVisibility[];
+const VISIBILITIES: readonly string[] = ['OWNER_ONLY', 'FACE_UP', 'BLIND', 'BLIND_SCORE_ONLY'] satisfies readonly IdentityVisibility[];
 /** `<Suit>-<Rank>`: suits H D C S, ranks A 2..10 J Q K (the 52 CardIds of core/cards). */
 const CARD_ID_PATTERN = /^[HDCS]-(?:A|10|[2-9]|J|Q|K)$/;
 /** Notation of the top-left cell of a 2x2 region: columns A-G, rows 1-7 (core/geometry `quadKey`). */
@@ -150,7 +154,7 @@ function readScoreConfig(raw: unknown): NamedScoreConfig | undefined {
 }
 
 function readConfig(raw: unknown, rulesVersion: number): GameConfig | undefined {
-  if (!isRecord(raw) || !hasKeys(raw, ['rulesVersion', 'seats', 'scoreConfig', 'identityVisibility'])) return undefined;
+  if (!isRecord(raw) || !hasKeys(raw, ['rulesVersion', 'seats', 'scoreConfig', 'identityVisibility'], ['startingHandSize', 'completedCodeLimit', 'turnOrder'])) return undefined;
   if (raw.rulesVersion !== rulesVersion) return undefined;
   const rawSeats = raw.seats;
   if (!Array.isArray(rawSeats) || rawSeats.length !== SEAT_IDS.length) return undefined;
@@ -162,11 +166,18 @@ function readConfig(raw: unknown, rulesVersion: number): GameConfig | undefined 
   }
   const visibility = raw.identityVisibility;
   if (typeof visibility !== 'string' || !VISIBILITIES.includes(visibility)) return undefined;
+  const { startingHandSize, completedCodeLimit, turnOrder } = raw;
+  if (startingHandSize !== undefined && !isGameLimit(startingHandSize, STARTING_HAND_RANGE)) return undefined;
+  if (completedCodeLimit !== undefined && !isGameLimit(completedCodeLimit, COMPLETED_CODE_RANGE)) return undefined;
+  if (turnOrder !== undefined && !isTurnOrder(turnOrder)) return undefined;
   const scoreConfig = readScoreConfig(raw.scoreConfig);
   if (scoreConfig === undefined) return undefined;
   return {
     rulesVersion,
     seats: seats as unknown as GameConfig['seats'],
+    ...(startingHandSize === undefined ? {} : { startingHandSize }),
+    ...(completedCodeLimit === undefined ? {} : { completedCodeLimit }),
+    ...(turnOrder === undefined ? {} : { turnOrder: [...turnOrder] as const }),
     scoreConfig,
     identityVisibility: visibility as IdentityVisibility,
   };
@@ -333,6 +344,9 @@ export function serializeSave(e: SaveEnvelope): string {
         },
       },
       identityVisibility: c.identityVisibility,
+      ...(c.startingHandSize === undefined ? {} : { startingHandSize: c.startingHandSize }),
+      ...(c.completedCodeLimit === undefined ? {} : { completedCodeLimit: c.completedCodeLimit }),
+      ...(c.turnOrder === undefined ? {} : { turnOrder: [...c.turnOrder] }),
     },
     actions: e.actions.map(serializeAction),
   });

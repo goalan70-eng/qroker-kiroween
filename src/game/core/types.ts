@@ -30,6 +30,14 @@ export type Orientation = 0 | 180;
 export type Corner = 'TL' | 'TR' | 'BL' | 'BR';
 export type Slot = Corner; // position of a card inside a 2x2 group
 export type PlayerId = 'P0' | 'P1' | 'P2' | 'P3';
+export type TurnOrder = readonly [PlayerId, PlayerId, PlayerId, PlayerId];
+export const DEFAULT_TURN_ORDER: TurnOrder = Object.freeze(['P0', 'P1', 'P2', 'P3'] as const);
+
+export function isTurnOrder(value: unknown): value is TurnOrder {
+  return Array.isArray(value) &&
+    value.length === DEFAULT_TURN_ORDER.length &&
+    DEFAULT_TURN_ORDER.every(seat => value.includes(seat));
+}
 export type Owner = PlayerId | 'NEUTRAL';
 export type Difficulty = 'BEGINNER' | 'ADVANCED' | 'EXPERT';
 export type QuadKey = string; // notation of the top-left cell, e.g. 'D4'
@@ -80,7 +88,12 @@ export interface NamedScoreConfig {
   readonly config: ScoreConfig;
 }
 
-export type IdentityVisibility = 'OWNER_ONLY' | 'FACE_UP';
+/** FACE_UP is retained for existing saves. New sessions offer normal and two blind feedback settings. */
+export type IdentityVisibility = 'OWNER_ONLY' | 'FACE_UP' | 'BLIND' | 'BLIND_SCORE_ONLY';
+
+export function isBlindMode(mode: IdentityVisibility): boolean {
+  return mode === 'BLIND' || mode === 'BLIND_SCORE_ONLY';
+}
 
 export interface SeatConfig {
   readonly id: PlayerId;
@@ -89,8 +102,19 @@ export interface SeatConfig {
   readonly name: string;
 }
 
+// A deal reserves four neutral cards. At most 48 of the 49 board squares of size 2x2 can score.
+export const STARTING_HAND_RANGE = Object.freeze({ min: 1, max: 12, default: 3 });
+export const COMPLETED_CODE_RANGE = Object.freeze({ min: 1, max: 48, default: 5 });
+
+export function isGameLimit(value: unknown, range: { readonly min: number; readonly max: number }): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= range.min && value <= range.max;
+}
+
 export interface GameConfig {
   readonly rulesVersion: number; // RULES_VERSION
+  readonly startingHandSize?: number;
+  readonly completedCodeLimit?: number;
+  readonly turnOrder?: TurnOrder;
   readonly seats: readonly [SeatConfig, SeatConfig, SeatConfig, SeatConfig];
   readonly scoreConfig: NamedScoreConfig;
   readonly identityVisibility: IdentityVisibility;

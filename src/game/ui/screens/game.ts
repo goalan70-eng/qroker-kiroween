@@ -46,19 +46,25 @@
 //
 // Imports: ui/, i18n/, core/types and core/view (screen-class module of boundaries.test.ts).
 
-import type { QuadKey } from '../../core/types';
+import type { PlayerId, QuadKey, SeatConfig } from '../../core/types';
 import type { PlayerView } from '../../core/view';
 import { t } from '../../i18n';
+import type { AudioController } from '../audio-settings';
+import { renderAudioControls } from '../components/audio-controls';
+import type { AudioControlsHandle } from '../components/audio-controls';
+import type { ShellHandle } from '../shell';
 import { renderBanner } from '../components/banner';
 import type { BannerHandle } from '../components/banner';
 import { renderNotices } from '../components/notices';
 import type { NoticesHandle } from '../components/notices';
-import { boardModel, renderBoard, viewerOwnerLabel, defaultOwnerLabel } from '../components/board';
+import { boardModel, renderBoard, viewerOwnerLabel, defaultOwnerLabel, type BoardView } from '../components/board';
 import type { Translate } from '../components/card-face';
 import { renderPlacementPanel } from '../components/placement-panel';
 import type { PlacementPanelDocument, PlacementPanelHandle } from '../components/placement-panel';
 import { renderScoreboard } from '../components/scoreboard';
 import type { ScoreboardHandle } from '../components/scoreboard';
+import type { SeatTiming, TimerClock } from '../components/seat-timers';
+import { DEFAULT_PLACEMENT_SECONDS, DEFAULT_PREDICTION_SECONDS } from '../setup-model';
 import type { RenderInput } from '../controller';
 import { createH, renderWithFocus } from '../dom';
 import type { FocusDoc } from '../dom';
@@ -88,6 +94,9 @@ import type { SetupHandle } from './setup';
 export type GameScreenDocument = PlacementPanelDocument & ModalDocument & FocusDoc;
 
 export interface GameScreenOptions {
+  readonly timerClock?: TimerClock;
+  readonly audio?: AudioController;
+  readonly settingsShell?: Pick<ShellHandle, 'header' | 'languageRow'>;
   readonly doc: GameScreenDocument;
   /** The page root. The host appends its element to it on the first render (after the shell). */
   readonly root: HTMLElement;
@@ -133,6 +142,21 @@ function findCell(el: Element, row: number, col: number): Element | null {
   return null;
 }
 
+// Translate generated names at display time so old and resumed games follow the current language.
+function humanName(id: PlayerId, name: string): string {
+  if (name === 'You') return t('common.seat.human');
+  const n = Number(id.slice(1)) + 1;
+  return name === `Player ${n}` ? t('common.seat.player', { n }) : name;
+}
+
+function displayView(view: PlayerView | null): PlayerView | null {
+  if (view === null) return null;
+  const localize = (seat: SeatConfig): SeatConfig =>
+    seat.kind === 'HUMAN' ? { ...seat, name: humanName(seat.id, seat.name) } : seat;
+  const [a, b, c, d] = view.rules.seats;
+  return { ...view, rules: { ...view.rules, seats: [localize(a), localize(b), localize(c), localize(d)] } };
+}
+
 const seatName = (view: PlayerView, id: string): string => view.rules.seats.find((s) => s.id === id)?.name ?? id;
 
 /** True when every AI Seat has submitted its Guesses (public flags): only then may a Guess form be mounted. */
@@ -157,6 +181,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   let mode: Mode = 'SETUP';
   let focusedRegion: QuadKey | null = null;
   let boardSig = '';
+  let boardView: BoardView = 'portrait';
 
   // ---- static DOM -----------------------------------------------------------------------------------------
 
@@ -166,6 +191,39 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     class: 'game-bar__button',
     attrs: { type: 'button' },
     on: { click: () => openOverlay({ type: 'OPEN_HELP' }) },
+  });
+  const page = root.ownerDocument;
+  const canFullscreen = !!page?.fullscreenEnabled && typeof page.documentElement.requestFullscreen === 'function';
+  const fullscreenFeedback = h('span', { class: 'fullscreen-feedback', attrs: { role: 'status' } });
+  const fullscreenButton = h('button', {
+    id: 'game-fullscreen', class: 'game-bar__button', attrs: { type: 'button' },
+    on: { click: async () => {
+      if (!canFullscreen) return;
+      setText(fullscreenFeedback, '');
+      try {
+        if (page.fullscreenElement) await page.exitFullscreen();
+        else await page.documentElement.requestFullscreen();
+      } catch {
+        if (!disposed) setText(fullscreenFeedback, tr('game.fullscreen.failed'));
+      }
+    } },
+  });
+  function syncFullscreen(): void {
+    const active = !!page?.fullscreenElement;
+    const label = tr(active ? 'game.fullscreen.exit' : 'game.fullscreen.enter');
+    setText(fullscreenButton, label);
+    fullscreenButton.setAttribute('title', label);
+    fullscreenButton.setAttribute('data-active', String(active));
+  }
+  if (canFullscreen) page.addEventListener('fullscreenchange', syncFullscreen);
+
+  const boardViewButton = h('button', {
+    id: 'game-board-view', class: 'settings-board-view', attrs: { type: 'button' },
+    on: { click: () => {
+      if (disposed || latest === null) return;
+      boardView = boardView === 'portrait' ? 'landscape' : 'portrait';
+      render(latest);
+    } },
   });
   const abandonButton = h('button', {
     id: 'game-abandon-open',
@@ -183,7 +241,9 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   });
   const bannerSlot = h('div', { class: 'game-banner-slot' });
   const noticesSlot = h('div', { class: 'game-notices-slot' });
-  const bar = h('div', { class: 'game-bar', attrs: { role: 'group' } }, helpButton, abandonButton, bannerSlot, noticesSlot);
+  const settingsSlot = h('div', { class: 'game-settings-slot' });
+  const tools = h('div', { class: 'table-tools' }, helpButton, fullscreenButton, settingsSlot, abandonButton, fullscreenFeedback);
+  const bar = h('div', { class: 'game-bar', attrs: { role: 'group' } }, tools, bannerSlot, noticesSlot);
   const seedEl = h('p', { class: 'game-seed' });
   const liveEl = h('div', { class: 'game-live', aria: { live: 'polite', atomic: 'true' } });
   const setupSlot = h('div', { class: 'game-setup-slot' });
@@ -193,6 +253,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   const boardSlot = h('div', { class: 'game-board-slot' });
   const panelSlot = h('div', { class: 'game-panel-slot' });
   const mainSlot = h('div', { class: 'game-main-slot' });
+  const formCountdown = h('span', { class: 'guess-countdown', attrs: { role: 'timer' } });
   const scoreSlot = h('div', { class: 'game-score-slot' });
   const layout = h('div', { class: 'game-layout' }, statusEl, errorEl, boardSlot, panelSlot, mainSlot, scoreSlot);
   const inertEl = h('main', { class: 'game-main', id: 'game-main' }, bar, seedEl, liveEl, setupSlot, gateSlot, layout);
@@ -200,6 +261,10 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   const hostEl = h('div', { class: 'game-host' }, inertEl, overlaySlot);
 
   const banner: BannerHandle = renderBanner(doc, bannerSlot, { view: NO_GAME_RULES }, tr);
+  const settingsShell = options.settingsShell;
+  const settings: AudioControlsHandle | null = options.audio
+    ? renderAudioControls(doc, settingsSlot, options.audio, tr, { languageRow: settingsShell?.languageRow, boardViewButton })
+    : null;
 
   // ---- handles --------------------------------------------------------------------------------------------
 
@@ -274,6 +339,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
 
   const newHelp = (): HelpHandle =>
     renderHelp(doc, overlaySlot, { model: { language: latest?.model.language ?? 'en' }, provisional: true }, tr, {
+      onLanguageChange: (language) => latest?.handlers.setLanguage(language),
       fallbackFocus: helpButton,
       onClose: () => applyOverlay({ type: 'CLOSE' }),
     });
@@ -295,6 +361,8 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   let abandon: AbandonHandle = newAbandon();
 
   function setInert(on: boolean): void {
+    if (on) tools.setAttribute('inert', '');
+    else tools.removeAttribute('inert');
     if (on) {
       inertEl.setAttribute('inert', '');
       inertEl.setAttribute('aria-hidden', 'true');
@@ -348,6 +416,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   }
 
   function openOverlay(event: OverlayEvent): void {
+    settings?.close();
     if (disposed || latest === null || latest.model.gate !== null || latest.model.resume !== null) return; // no overlay opens over a gate or the resume prompt
     if (overlay === 'NONE') overlayOpener = doc.activeElement as unknown as Pick<HTMLElement, 'focus'> | null;
     applyOverlay(event);
@@ -356,24 +425,30 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
 
   // ---- Board (read-only, with the pending-region highlight) ------------------------------------------------
 
-  function markRegion(board: HTMLElement, key: QuadKey): void {
+  function markRegion(board: HTMLElement, key: QuadKey, focused = true): void {
     for (const notation of regionCells(key)) {
       const match = /^([A-H])([1-8])$/.exec(notation);
       if (match === null) continue;
       const cell = findCell(board, Number(match[2]) - 1, (match[1] as string).charCodeAt(0) - 65);
-      if (cell !== null) cell.setAttribute('class', `${cell.getAttribute('class') ?? ''} is-focused-region`);
+      if (cell !== null) {
+        const classes = (cell.getAttribute('class') ?? '').split(' ').filter(name => name !== 'is-focused-region');
+        if (focused) classes.push('is-focused-region');
+        cell.setAttribute('class', classes.join(' '));
+        if (notation === key && focused) cell.setAttribute('data-focused-junction', '');
+        else if (notation === key) cell.removeAttribute('data-focused-junction');
+      }
     }
   }
 
   function paintBoard(input: RenderInput, data: PlayerView): void {
     const privateView = input.view !== null;
-    const sig = [input.model.actionCount, input.model.language, data.viewer, data.phase, privateView ? 'v' : 'p', focusedRegion ?? ''].join('|');
+    const sig = [input.model.actionCount, input.model.language, data.viewer, data.phase, privateView ? 'v' : 'p', boardView].join('|');
     if (sig === boardSig && boardSlot.firstChild !== null) return;
     boardSig = sig;
     const build = (): void => {
       clear(boardSlot);
       const ownerLabel = privateView ? viewerOwnerLabel(data.viewer, tr) : defaultOwnerLabel(tr);
-      const board = renderBoard(h, boardModel(data, EMPTY_DRAFT), tr, NOOP_BOARD_HANDLERS, { ownerLabel });
+      const board = renderBoard(h, boardModel(data, EMPTY_DRAFT), tr, NOOP_BOARD_HANDLERS, { ownerLabel, boardBacks: input.backs?.board, boardView });
       boardSlot.appendChild(board);
       if (focusedRegion !== null) markRegion(board, focusedRegion);
     };
@@ -452,7 +527,12 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     gate = { handle, seat: wanted.forSeat, purpose: wanted.purpose };
   }
 
-  function reconcile(input: RenderInput): void {
+  function reconcile(raw: RenderInput): void {
+    const pendingGate = raw.model.gate;
+    const input: RenderInput = {
+      ...raw, view: displayView(raw.view), publicView: displayView(raw.publicView),
+      model: pendingGate ? { ...raw.model, gate: { ...pendingGate, name: humanName(pendingGate.forSeat, pendingGate.name) } } : raw.model,
+    };
     latest = input;
     const data = input.publicView ?? input.view;
     if (data !== null) lastRules = { rules: data.rules };
@@ -471,10 +551,26 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
 
     // The bar, the Seed line and the texts.
     const inGame = input.model.screen !== 'SETUP' && mode !== 'GATE';
+    const hasBoard = mode === 'PLACEMENT' || mode === 'WAIT' || mode === 'GUESS' || mode === 'REVEAL';
+    const toolbarParent = hasBoard ? bar : (settingsShell?.header ?? bar);
+    if (tools.parentNode !== toolbarParent) {
+      settings?.close();
+      tools.parentNode?.removeChild(tools);
+      toolbarParent.appendChild(tools);
+    }
+    setHidden(fullscreenButton, mode === 'GATE' || !canFullscreen);
+    syncFullscreen();
+    setText(boardViewButton, tr('board.view.landscape'));
+    boardViewButton.setAttribute('title', tr('board.view.rotate'));
+    helpButton.setAttribute('title', tr('help.open'));
+    abandonButton.setAttribute('title', tr('abandon.open'));
+    boardViewButton.setAttribute('aria-pressed', String(boardView === 'landscape'));
     setText(helpButton, tr('help.open'));
     setText(abandonButton, tr('abandon.open'));
     bar.setAttribute('aria-label', tr('game.bar.label'));
     setHidden(helpButton, mode === 'GATE' || mode === 'RESUME');
+    settings?.setHidden(mode === 'GATE');
+    settings?.update();
     setHidden(abandonButton, mode === 'GATE' || !isAbandonable({ screen: input.model.screen, phase: data === null ? null : data.phase }));
     banner.update({ view: data !== null ? data : mode === 'GATE' ? lastRules : NO_GAME_RULES });
     setHidden(seedEl, !inGame || input.seed === null);
@@ -552,17 +648,36 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
 
   function showGame(input: RenderInput, data: PlayerView, previous: Mode): void {
     // Scoreboard: public numbers of the view that is shown (private view or `publicView`).
-    if (score === null) score = renderScoreboard(doc, scoreSlot, data, tr, { banner: false });
-    else score.update(data);
+    let timing: SeatTiming | undefined;
+    const prefs = input.model.setupPrefs;
+    if (data.phase === 'PLACEMENT' && prefs.placementSeconds !== null) {
+      timing = { phase: 'placement', seconds: prefs.placementSeconds ?? DEFAULT_PLACEMENT_SECONDS,
+        seats: [data.turn], actionCount: input.model.actionCount };
+    } else if (data.phase === 'GUESS_COLLECT' && prefs.predictionSeconds !== null) {
+      const seats = mode === 'GUESS' && input.view ? [input.view.viewer]
+        : data.rules.seats.filter(seat => seat.kind === 'AI' && !data.guessSubmitted[seat.id]).map(seat => seat.id);
+      timing = { phase: 'prediction', seconds: prefs.predictionSeconds ?? DEFAULT_PREDICTION_SECONDS,
+        seats, actionCount: input.model.actionCount };
+    }
+    const scoreOptions = {
+      timing,
+      formCountdown: mode === 'GUESS' && timing ? formCountdown : undefined,
+      clock: options.timerClock,
+      banner: false,
+      backs: input.backs,
+      openHandSeat: mode === 'PLACEMENT' ? input.view?.viewer : undefined,
+    };
+    if (score === null) score = renderScoreboard(doc, scoreSlot, data, tr, scoreOptions);
+    else score.update(data, scoreOptions);
 
     // Placement panel (private view of the viewer).
     if (mode === 'PLACEMENT') {
       clearBoard();
       if (panel === null) {
-        panel = renderPlacementPanel(doc, panelSlot, input, tr);
+        panel = renderPlacementPanel(doc, panelSlot, { ...input, boardView }, tr);
         if (previous !== 'PLACEMENT') focusFirstCard();
       } else {
-        panel.update(input);
+        panel.update({ ...input, boardView });
       }
     } else {
       disposePanel();
@@ -579,13 +694,13 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
       if (guess !== null && guess.key !== key) disposeGuess();
       if (guess === null) {
         const handle = renderGuessEntry(doc, mainSlot, input, tr, {
+          countdown: timing ? formCountdown : undefined,
           onRegionFocus: (quadKey) => {
             if (disposed || quadKey === focusedRegion) return;
+            const board = boardSlot.firstChild as HTMLElement | null;
+            if (board && focusedRegion) markRegion(board, focusedRegion, false);
             focusedRegion = quadKey;
-            if (latest !== null && mode === 'GUESS') {
-              const shown = latest.view;
-              if (shown !== null) paintBoard(latest, shown);
-            }
+            if (board && quadKey) markRegion(board, quadKey);
           },
         });
         guess = { handle, key };
@@ -600,7 +715,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     const screenInput = { view: data, model: input.model, handlers: input.handlers };
     if (mode === 'REVEAL') {
       if (reveal !== null && reveal.count !== input.model.actionCount) disposeReveal();
-      if (reveal === null) reveal = { handle: renderReveal(doc, mainSlot, screenInput, tr, { banner: false }), count: input.model.actionCount };
+      if (reveal === null) reveal = { handle: renderReveal(doc, mainSlot, screenInput, tr, { banner: false, clock: options.timerClock }), count: input.model.actionCount };
       else reveal.handle.update(screenInput);
     } else {
       disposeReveal();
@@ -659,9 +774,11 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     disposeGameplay();
     notices?.dispose();
     notices = null;
+    settings?.dispose();
     help.dispose();
     abandon.dispose();
     banner.dispose();
+    if (canFullscreen) page.removeEventListener('fullscreenchange', syncFullscreen);
     disposed = true;
     latest = null;
     overlayOpener = null;

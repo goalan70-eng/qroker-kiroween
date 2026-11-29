@@ -59,14 +59,16 @@
 //
 // Imports: ui/, i18n/, core/types and core/view only.
 
-import type { CardId, ErrorCode, PlayerId, QuadKey } from '../../core/types';
+import type { CardId, Orientation, ErrorCode, PlayerId, QuadKey } from '../../core/types';
 import type { PlayerView } from '../../core/view';
 import { errorMessageKey } from '../../i18n';
 import type { StringKey } from '../../i18n';
 import { createH, renderWithFocus } from '../dom';
 import type { CreateDoc, FocusDoc, HFunction } from '../dom';
-import { cardFaceModel } from '../components/card-face';
+import { cardFaceModel, renderFaceArt, renderFragments } from '../components/card-face';
 import type { Translate } from '../components/card-face';
+import { renderRoundScores } from '../components/round-scores';
+import type { TimerClock } from '../components/seat-timers';
 
 // ---------------------------------------------------------------------------------------------------------
 // View model
@@ -77,7 +79,7 @@ export interface RevealCode {
   /** The card identities the record supplies (public once revealed). */
   readonly cards: readonly CardId[];
   /** The publicly revealed Hidden_Sum. */
-  readonly hiddenSum: number;
+  readonly hiddenSum: number | null;
 }
 
 export interface RevealSeat {
@@ -160,7 +162,11 @@ export interface RevealInput {
   readonly handlers: { readonly dispatch: (action: RevealAckAction) => RevealDispatchResult };
 }
 
+const AUTO_CONTINUE_MS = 10_000;
+
 export interface RevealOptions {
+  /** When supplied, Continue is activated after ten seconds. */
+  readonly clock?: TimerClock;
   /** Move the focus to the continue button when the screen is shown. Default `true`. */
   readonly autoFocus?: boolean;
   /** Draw the provisional banner inside the screen. Default `true`; a host that mounts components/banner.ts passes `false`. */
@@ -201,6 +207,7 @@ export const REVEAL_STRING_KEYS = [
   'reveal.points.total',
   'reveal.points.final',
   'reveal.continue',
+  'reveal.continue.auto',
   'reveal.status.continuing',
   'reveal.status.stale',
   'reveal.status.ended',
@@ -216,20 +223,22 @@ function clear(el: HTMLElement): void {
 }
 
 /** A face for a publicly revealed card: rank and suit only. See the module comment for why not `renderCardFace`. */
-export function revealCardFace(h: HFunction, card: CardId, t: Translate): HTMLElement {
-  // The owner and the orientation are required by the model but never written: the record does not supply them.
-  const face = cardFaceModel({ card, owner: 'NEUTRAL', orientation: 0, size: 'hand', ownerLabel: '' });
+export function revealCardFace(h: HFunction, card: CardId, t: Translate, orientation?: Orientation): HTMLElement {
+  // The reveal record has no owner. Only reconstruct the corners when its public board face supplies the orientation.
+  const face = cardFaceModel({ card, owner: 'NEUTRAL', orientation: orientation ?? 0, size: 'hand', ownerLabel: '' });
   const rankKey = face.nameKeyParams.rank as StringKey | undefined;
   const rank = face.nameParams.rank ?? (rankKey === undefined ? '' : t(rankKey));
   const suit = t(face.nameKeyParams.suit as StringKey);
   return h(
     'span',
     { class: face.className, attrs: { role: 'img' }, aria: { label: t('reveal.card.name', { rank, suit }) } },
+    ...(orientation === undefined ? [] : renderFragments(h, face)),
     h(
       'span',
       { class: 'card-face__glyphs', aria: { hidden: 'true' } },
       h('span', { class: 'card-face__rank' }, face.rankText),
       h('span', { class: 'card-face__suit' }, face.suitGlyph),
+      renderFaceArt(h, face),
     ),
   );
 }
@@ -251,6 +260,9 @@ export function renderReveal(
   let engineError: ErrorCode | null = null;
   let buttonEl: HTMLElement | null = null;
   let statusEl: HTMLElement | null = null;
+  const clock = options.clock;
+  const deadline = clock === undefined ? undefined : clock.now() + AUTO_CONTINUE_MS;
+  let cancelAutoContinue: (() => void) | undefined;
 
   const titleEl = h('h2', { id: 'reveal-title', class: 'reveal-title' });
   const contentSlot = h('div', { class: 'reveal-content' });
@@ -280,9 +292,6 @@ export function renderReveal(
     if (model.provisional && options.banner !== false) {
       contentSlot.appendChild(h('p', { class: 'reveal-banner', attrs: { role: 'note' } }, t('common.provisionalScoring')));
     }
-    contentSlot.appendChild(
-      h('p', { class: 'reveal-placer' }, t('reveal.placer', { n: model.batchIndex + 1, name: model.placer.name })),
-    );
     for (const code of model.codes) {
       const titleId = `reveal-code-${code.quadKey}-title`;
       contentSlot.appendChild(
@@ -290,11 +299,9 @@ export function renderReveal(
           'section',
           { class: 'reveal-code', attrs: { 'data-quad-key': code.quadKey }, aria: { labelledby: titleId } },
           h('h3', { id: titleId, class: 'reveal-code-title' }, t('reveal.code.title', { key: code.quadKey })),
-          h('p', { class: 'reveal-sum' }, t('reveal.code.sum', { sum: code.hiddenSum })),
-          h(
-            'ul',
-            { class: 'reveal-cards', aria: { label: t('reveal.code.cards', { key: code.quadKey }) } },
-            ...code.cards.map((card) => h('li', { class: 'reveal-card' }, revealCardFace(h, card, t))),
+          code.hiddenSum === null ? null : h('p', { class: 'reveal-sum' },
+            h('span', null, t('reveal.code.sum', { sum: '' })),
+            h('strong', null, code.hiddenSum),
           ),
         ),
       );
@@ -315,13 +322,33 @@ export function renderReveal(
               'tr',
               { attrs: { 'data-seat': seat.id } },
               h('th', { attrs: { scope: 'row' } }, seat.name),
-              h('td', { class: 'reveal-earned' }, seat.earned),
+              h('td', { class: 'reveal-earned' }, h('span', { class: 'score-stamp' }, seat.earned)),
               h('td', { class: 'reveal-total' }, seat.cumulative),
               seat.finalScore === null ? null : h('td', { class: 'reveal-final' }, seat.finalScore),
             ),
           ),
         ),
       ),
+    );
+    if (current.view !== null) contentSlot.appendChild(renderRoundScores(h, current.view, t));
+    for (const code of model.codes) {
+      if (code.cards.length === 0) continue;
+      contentSlot.appendChild(
+        h('div', { class: 'reveal-card-detail', attrs: { 'data-quad-key': code.quadKey } },
+          h('span', { class: 'reveal-detail-key' }, code.quadKey),
+          h(
+            'ul',
+            { class: 'reveal-cards', aria: { label: t('reveal.code.cards', { key: code.quadKey }) } },
+            ...code.cards.map(card => {
+              const cell = current.view?.board.find(cell => cell?.card === card);
+              return h('li', { class: 'reveal-card' }, revealCardFace(h, card, t, cell?.orientation));
+            }),
+          ),
+        ),
+      );
+    }
+    contentSlot.appendChild(
+      h('p', { class: 'reveal-placer' }, t('reveal.placer', { n: model.batchIndex + 1, name: model.placer.name })),
     );
   }
 
@@ -366,8 +393,34 @@ export function renderReveal(
     if (engineEl.textContent !== message) engineEl.textContent = message; // an unchanged alert is not announced again
     if (mode === 'active') {
       showButton();
-      if (buttonEl !== null && buttonEl.textContent !== t('reveal.continue')) buttonEl.textContent = t('reveal.continue');
-    } else if (mode === 'sent') {
+      paintContinue();
+    } else {
+      stopAutoContinue();
+      paintStatus();
+    }
+  }
+
+  function remainingSeconds(): number | undefined {
+    return clock === undefined || deadline === undefined
+      ? undefined
+      : Math.max(0, Math.ceil((deadline - clock.now()) / 1000));
+  }
+
+  function paintContinue(): void {
+    if (buttonEl === null) return;
+    const seconds = remainingSeconds();
+    buttonEl.setAttribute('aria-label', t('reveal.continue'));
+    const text = seconds === undefined ? t('reveal.continue') : t('reveal.continue.auto', { n: seconds });
+    if (buttonEl.textContent !== text) buttonEl.textContent = text;
+  }
+
+  function stopAutoContinue(): void {
+    cancelAutoContinue?.();
+    cancelAutoContinue = undefined;
+  }
+
+  function paintStatus(): void {
+    if (mode === 'sent') {
       showStatus('reveal.status.continuing');
     } else if (mode === 'stale') {
       showStatus('reveal.status.stale');
@@ -432,7 +485,14 @@ export function renderReveal(
   mode = modeFor(input.view);
   root.appendChild(panel);
   paint();
-  if (options.autoFocus !== false && mode === 'active') focusContinue();
+  if (mode === 'active') {
+    if (options.autoFocus !== false) focusContinue();
+    cancelAutoContinue = clock?.repeat(() => {
+      if (disposed || mode !== 'active') return;
+      if (remainingSeconds() === 0) acknowledge();
+      else paintContinue();
+    });
+  }
 
   return {
     element: panel,
@@ -445,6 +505,7 @@ export function renderReveal(
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopAutoContinue();
       buttonEl = null;
       statusEl = null;
       if (panel.parentNode !== null) panel.parentNode.removeChild(panel);

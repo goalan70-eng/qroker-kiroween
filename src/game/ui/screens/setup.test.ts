@@ -46,15 +46,11 @@ const SEAT_IDS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
 /** A stub of the two handlers: records the options of each start and answers with `reply`. */
 class StubHandlers {
   readonly starts: SetupOptions[] = [];
-  readonly languages: Lang[] = [];
   reply: (options: SetupOptions) => SetupStartResult = () => ({ ok: true });
   readonly handlers = {
     startFromSetup: (options: SetupOptions): SetupStartResult => {
       this.starts.push(options);
       return this.reply(options);
-    },
-    setLanguage: (lang: Lang): void => {
-      this.languages.push(lang);
     },
   };
 }
@@ -127,7 +123,7 @@ describe('string keys', () => {
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       for (const key of SETUP_STRING_KEYS) {
-        const shown = t(key, { n: 2 });
+        const shown = t(key, { n: 2, hands: '1-12', codes: '1-48' });
         expect(shown, `${lang} ${key}`).not.toBe(key);
         expect(shown, `${lang} ${key}`).not.toMatch(/\{[A-Za-z_]+\}/);
       }
@@ -142,17 +138,15 @@ describe('structure and defaults', () => {
     const m = mount({}, { randomSeedText: () => '1' });
     const all = m.doc.all();
     const labelFor = new Set(all.filter((el) => el.tagName === 'label').map((el) => el.getAttribute('for')));
-    for (const id of ['setup-seed', 'setup-humans-1', 'setup-humans-4', 'setup-difficulty-P1', 'setup-difficulty-P3', 'setup-visibility-OWNER_ONLY', 'setup-visibility-FACE_UP', 'setup-language']) {
+    for (const id of ['setup-seed', 'setup-humans-1', 'setup-humans-4', 'setup-difficulty-P1', 'setup-difficulty-P3', 'setup-visibility-OWNER_ONLY', 'setup-visibility-BLIND']) {
       expect(labelFor.has(id), id).toBe(true);
       expect(m.doc.getElementById(id), id).not.toBeNull();
     }
     const fieldsets = all.filter((el) => el.tagName === 'fieldset');
-    expect(fieldsets).toHaveLength(3);
-    for (const fieldset of fieldsets) expect(fieldset.children[0]?.tagName).toBe('legend');
+    expect(fieldsets.map(fieldset => fieldset.children[0]?.tagName)).toEqual(Array(6).fill('legend'));
     expect(get(m.doc, 'setup-seed').getAttribute('type')).toBe('text');
     expect(get(m.doc, 'setup-humans-1').getAttribute('type')).toBe('radio');
     expect(get(m.doc, 'setup-difficulty-P1').tagName).toBe('select');
-    expect(get(m.doc, 'setup-language').tagName).toBe('select');
     expect(get(m.doc, 'setup-start').getAttribute('type')).toBe('submit');
     expect(all.filter((el) => el.tagName === 'form')).toHaveLength(1);
   });
@@ -169,19 +163,18 @@ describe('structure and defaults', () => {
     expect(checkedOf(get(m.doc, 'setup-humans-1'))).toBe(true);
     expect(checkedOf(get(m.doc, 'setup-humans-2'))).toBe(false);
     expect(checkedOf(get(m.doc, 'setup-visibility-OWNER_ONLY'))).toBe(true);
-    expect(checkedOf(get(m.doc, 'setup-visibility-FACE_UP'))).toBe(false);
+    expect(checkedOf(get(m.doc, 'setup-visibility-BLIND'))).toBe(false);
     expect(text(m.doc.all().find((el) => el.getAttribute('for') === 'setup-visibility-OWNER_ONLY') as FakeEl)).toContain(t('setup.visibility.default'));
-    expect(text(m.doc.all().find((el) => el.getAttribute('for') === 'setup-visibility-FACE_UP') as FakeEl)).not.toContain(t('setup.visibility.default'));
-    expect(valOf(get(m.doc, 'setup-language'))).toBe('en');
+    expect(text(m.doc.all().find((el) => el.getAttribute('for') === 'setup-visibility-BLIND') as FakeEl)).not.toContain(t('setup.visibility.default'));
     expect(tierSelects(m)).toEqual(['P1', 'P2', 'P3']);
     for (const seat of ['P1', 'P2', 'P3']) expect(valOf(get(m.doc, `setup-difficulty-${seat}`))).toBe('BEGINNER');
   });
 
-  it('offers BEGINNER and ADVANCED in the difficulty selector and not EXPERT', () => {
+  it('offers BEGINNER, ADVANCED and EXPERT in the difficulty selector', () => {
     const m = mount();
     const options = get(m.doc, 'setup-difficulty-P1').children.filter((c) => c.tagName === 'option');
-    expect(options.map((o) => o.getAttribute('value'))).toEqual(['BEGINNER', 'ADVANCED']);
-    expect(options.map((o) => text(o))).toEqual([t('common.difficulty.BEGINNER'), t('common.difficulty.ADVANCED')]);
+    expect(options.map((o) => o.getAttribute('value'))).toEqual(['BEGINNER', 'ADVANCED', 'EXPERT']);
+    expect(options.map((o) => text(o))).toEqual([t('common.difficulty.BEGINNER'), t('common.difficulty.ADVANCED'), t('common.difficulty.EXPERT')]);
   });
 
   it('shows the random-seed button only when a generator is given, and it replaces the text', () => {
@@ -196,11 +189,11 @@ describe('structure and defaults', () => {
   });
 
   it('applies initialPrefs through the sanitizer: valid fields are used, garbage falls back', () => {
-    const m = mount({ initialPrefs: { humanCount: 3, difficulties: ['ADVANCED', 'EXPERT', 'ADVANCED', 'ADVANCED'], identityVisibility: 'FACE_UP' } });
+    const m = mount({ initialPrefs: { humanCount: 3, difficulties: ['ADVANCED', 'EXPERT', 'ADVANCED', 'ADVANCED'], identityVisibility: 'BLIND' } });
     expect(checkedOf(get(m.doc, 'setup-humans-3'))).toBe(true);
     expect(tierSelects(m)).toEqual(['P3']);
     expect(valOf(get(m.doc, 'setup-difficulty-P3'))).toBe('ADVANCED');
-    expect(checkedOf(get(m.doc, 'setup-visibility-FACE_UP'))).toBe(true);
+    expect(checkedOf(get(m.doc, 'setup-visibility-BLIND'))).toBe(true);
     const bad = mount({ initialPrefs: { humanCount: 99, difficulties: 'EXPERT', identityVisibility: 'x' } });
     expect(checkedOf(get(bad.doc, 'setup-humans-1'))).toBe(true);
     expect(checkedOf(get(bad.doc, 'setup-visibility-OWNER_ONLY'))).toBe(true);
@@ -278,14 +271,14 @@ describe('start with a stub handler', () => {
     typeSeed(m, 'my seed');
     chooseHumans(m, 2);
     chooseTier(m, 'P2', 'ADVANCED');
-    chooseVisibility(m, 'FACE_UP');
+    chooseVisibility(m, 'BLIND');
     clickStart(m);
     expect(m.stub.starts).toHaveLength(1);
     expect(m.stub.starts[0]).toEqual({
       seedText: 'my seed',
       humanCount: 2,
       difficulties: ['BEGINNER', 'BEGINNER', 'ADVANCED', 'BEGINNER'],
-      identityVisibility: 'FACE_UP',
+      identityVisibility: 'BLIND',
     });
   });
 
@@ -340,12 +333,12 @@ describe('start with a stub handler', () => {
     typeSeed(m, 'keep me');
     chooseHumans(m, 3);
     chooseTier(m, 'P3', 'ADVANCED');
-    chooseVisibility(m, 'FACE_UP');
+    chooseVisibility(m, 'BLIND');
     clickStart(m);
     expect(valOf(get(m.doc, 'setup-seed'))).toBe('keep me');
     expect(checkedOf(get(m.doc, 'setup-humans-3'))).toBe(true);
     expect(valOf(get(m.doc, 'setup-difficulty-P3'))).toBe('ADVANCED');
-    expect(checkedOf(get(m.doc, 'setup-visibility-FACE_UP'))).toBe(true);
+    expect(checkedOf(get(m.doc, 'setup-visibility-BLIND'))).toBe(true);
     expect(alertText(m, 'setup-general-error')).toBe(t('error.INVALID_CONFIG'));
     m.stub.reply = () => ({ ok: true });
     clickStart(m);
@@ -429,12 +422,12 @@ describe('onPrefsChange', () => {
     expect(m.prefs).toHaveLength(0); // the seed is not a pref
     chooseHumans(m, 2);
     chooseTier(m, 'P2', 'ADVANCED');
-    chooseVisibility(m, 'FACE_UP');
+    chooseVisibility(m, 'BLIND');
     clickStart(m);
     expect(m.prefs).toHaveLength(4);
     expect(m.prefs[0]).toEqual({ ...DEFAULT_SETUP_PREFS, humanCount: 2 });
     expect(m.prefs[1]?.difficulties[2]).toBe('ADVANCED');
-    expect(m.prefs[3]).toEqual({ humanCount: 2, difficulties: ['BEGINNER', 'BEGINNER', 'ADVANCED', 'BEGINNER'], identityVisibility: 'FACE_UP' });
+    expect(m.prefs[3]).toEqual({ humanCount: 2, difficulties: ['BEGINNER', 'BEGINNER', 'ADVANCED', 'BEGINNER'], identityVisibility: 'BLIND' });
     for (const prefs of m.prefs) {
       expect(Object.keys(prefs).sort()).toEqual(['difficulties', 'humanCount', 'identityVisibility']);
       expect(Object.isFrozen(prefs)).toBe(true);
@@ -442,13 +435,12 @@ describe('onPrefsChange', () => {
     }
   });
 
-  it('does not report a failed start or a language change, and sanitizes tampered values', () => {
+  it('does not report a failed start, and sanitizes tampered values', () => {
     const m = mount();
     m.stub.reply = () => ({ ok: false, reason: 'ENGINE', code: 'SEED_EMPTY' });
     clickStart(m);
-    get(m.doc, 'setup-language').fire('change');
     expect(m.prefs).toHaveLength(0);
-    chooseTier(m, 'P1', 'EXPERT'); // tampered
+    chooseTier(m, 'P1', 'GRANDMASTER'); // tampered
     expect(m.prefs[0]).toEqual(DEFAULT_SETUP_PREFS);
   });
 });
@@ -458,17 +450,6 @@ describe('onPrefsChange', () => {
 // ---------------------------------------------------------------------------------------------------------
 
 describe('language', () => {
-  it('forwards a valid choice to handlers.setLanguage only, ignores an unknown one, and never calls the prefs hook', () => {
-    const m = mount();
-    const select = get(m.doc, 'setup-language');
-    setVal(select, 'ko');
-    select.fire('change');
-    setVal(select, 'fr');
-    select.fire('change');
-    expect(m.stub.languages).toEqual(['ko']);
-    expect(m.prefs).toHaveLength(0);
-  });
-
   it('with the real controller: switching ko <-> en changes the labels and keeps every entered value and the focus', () => {
     const doc = new FakeDocument();
     const root = doc.createElement('div');
@@ -490,31 +471,28 @@ describe('language', () => {
     typeSeed(m, 'hello');
     chooseHumans(m, 3);
     chooseTier(m, 'P3', 'ADVANCED');
-    chooseVisibility(m, 'FACE_UP');
-    const select = get(doc, 'setup-language');
-    select.focus();
+    chooseVisibility(m, 'BLIND');
+    const seedInput = get(doc, 'setup-seed');
+    seedInput.focus();
     expect(text(get(doc, 'setup-start'))).toBe('Start game');
 
-    setVal(select, 'ko');
-    select.fire('change');
+    ctl.setLanguage('ko');
     expect(getLanguage()).toBe('ko');
     expect(ctl.getModel().language).toBe('ko');
     expect(text(get(doc, 'setup-start'))).toBe(t('setup.start'));
     expect(text(get(doc, 'setup-start'))).toBe('게임 시작');
     expect(text(doc.all().find((el) => el.getAttribute('for') === 'setup-seed') as FakeEl)).toBe('시드');
-    expect(valOf(select)).toBe('ko');
     expect(valOf(get(doc, 'setup-seed'))).toBe('hello');
     expect(checkedOf(get(doc, 'setup-humans-3'))).toBe(true);
     expect(valOf(get(doc, 'setup-difficulty-P3'))).toBe('ADVANCED');
-    expect(checkedOf(get(doc, 'setup-visibility-FACE_UP'))).toBe(true);
-    expect(doc.activeElement).toBe(select);
+    expect(checkedOf(get(doc, 'setup-visibility-BLIND'))).toBe(true);
+    expect(doc.activeElement).toBe(seedInput);
     expect(text(doc.all().find((el) => el.getAttribute('for') === 'setup-humans-3') as FakeEl)).toBe('3명');
 
-    setVal(select, 'en');
-    select.fire('change');
+    ctl.setLanguage('en');
     expect(text(get(doc, 'setup-start'))).toBe('Start game');
     expect(valOf(get(doc, 'setup-seed'))).toBe('hello');
-    expect(doc.activeElement).toBe(select);
+    expect(doc.activeElement).toBe(seedInput);
     ctl.dispose();
   });
 
@@ -525,7 +503,6 @@ describe('language', () => {
     setLanguage('ko');
     m.handle.update({ ...m.input, model: { language: 'ko' } });
     expect(text(get(m.doc, 'setup-start'))).toBe('게임 시작');
-    expect(valOf(get(m.doc, 'setup-language'))).toBe('ko');
     expect(valOf(get(m.doc, 'setup-seed'))).toBe('abc');
     expect(checkedOf(get(m.doc, 'setup-humans-4'))).toBe(true);
     expect(alertText(m, 'setup-ai-none')).toBe('모든 자리가 사람 플레이어이므로 선택할 AI 난이도가 없습니다.');
@@ -561,7 +538,7 @@ function real(): Real {
     language: () => 'en',
   });
   const stub = new StubHandlers();
-  const m = mount({ handlers: { startFromSetup: ctl.startFromSetup, setLanguage: ctl.setLanguage } }, {}, stub);
+  const m = mount({ handlers: { startFromSetup: ctl.startFromSetup } }, {}, stub);
   return { m, ctl, renders };
 }
 
@@ -586,10 +563,10 @@ describe('start with the real controller', () => {
         typeSeed(m, '31337');
         chooseHumans(m, humans);
         for (const seat of tierSelects(m)) chooseTier(m, seat as PlayerId, tiers[SEAT_IDS.indexOf(seat as PlayerId)] as string);
-        chooseVisibility(m, 'FACE_UP');
+        chooseVisibility(m, 'BLIND');
         clickStart(m);
         expect(ctl.getModel().screen, `${humans}`).toBe('GAME');
-        expect(ctl.getView('P0'), `${humans} ${tiers.join()}`).toEqual(directView(31337, humans, tiers, 'FACE_UP'));
+        expect(ctl.getView('P0'), `${humans} ${tiers.join()}`).toEqual(directView(31337, humans, tiers, 'BLIND'));
         expect(m.prefs.at(-1)?.humanCount).toBe(humans);
       }
     }
@@ -618,7 +595,7 @@ describe('start with the real controller', () => {
         setLanguage(lang);
         m.handle.update({ ...m.input, model: { language: lang } });
         chooseHumans(m, 2);
-        chooseVisibility(m, 'FACE_UP');
+        chooseVisibility(m, 'BLIND');
         typeSeed(m, blank);
         clickStart(m);
         expect(ctl.getModel().screen).toBe('SETUP');
@@ -627,7 +604,7 @@ describe('start with the real controller', () => {
         expect(get(m.doc, 'setup-seed').getAttribute('aria-invalid')).toBe('true');
         expect(m.doc.activeElement).toBe(get(m.doc, 'setup-seed'));
         expect(checkedOf(get(m.doc, 'setup-humans-2'))).toBe(true);
-        expect(checkedOf(get(m.doc, 'setup-visibility-FACE_UP'))).toBe(true);
+        expect(checkedOf(get(m.doc, 'setup-visibility-BLIND'))).toBe(true);
         expect(valOf(get(m.doc, 'setup-seed'))).toBe(blank);
         // the setup can be completed afterwards
         typeSeed(m, '5');
@@ -637,11 +614,10 @@ describe('start with the real controller', () => {
     }
   });
 
-  it('tampered controls reach the controller and are rejected with INVALID_CONFIG: EXPERT, unknown tier, bad counts, bad visibility', () => {
+  it('tampered controls reach the controller and are rejected with INVALID_CONFIG: unknown tier, bad counts, bad visibility', () => {
     const cases: readonly [string, (m: Mounted) => void][] = [
-      ['EXPERT', (m) => chooseTier(m, 'P2', 'EXPERT')],
       ['unknown tier', (m) => chooseTier(m, 'P1', 'GRANDMASTER')],
-      ['tier set without a change event', (m) => setVal(get(m.doc, 'setup-difficulty-P3'), 'EXPERT')],
+      ['tier set without a change event', (m) => setVal(get(m.doc, 'setup-difficulty-P3'), 'GRANDMASTER')],
       ['humans 5', (m) => tamperHumans(m, 3, '5')],
       ['humans 0', (m) => tamperHumans(m, 3, '0')],
       ['humans 2.5', (m) => tamperHumans(m, 3, '2.5')],
@@ -663,10 +639,10 @@ describe('start with the real controller', () => {
 
   it('recovers after fixing a tampered value', () => {
     const { m, ctl } = real();
-    chooseTier(m, 'P1', 'EXPERT');
+    chooseTier(m, 'P1', 'GRANDMASTER');
     clickStart(m);
     expect(ctl.getView('P0')).toBeNull();
-    chooseTier(m, 'P1', 'ADVANCED');
+    chooseTier(m, 'P1', 'EXPERT');
     clickStart(m);
     expect(ctl.getModel().screen).toBe('GAME');
     expect(alertText(m, 'setup-general-error')).toBe('');
@@ -689,7 +665,7 @@ function tamperHumans(m: Mounted, count: number, value: string): void {
   radio.fire('change');
 }
 function tamperVisibility(m: Mounted, value: string): void {
-  const radio = get(m.doc, 'setup-visibility-FACE_UP');
+  const radio = get(m.doc, 'setup-visibility-BLIND');
   setVal(radio, value);
   radio.fire('change');
 }
@@ -727,12 +703,30 @@ describe('dispose and stale handles', () => {
       'setup-humans-2',
       'setup-humans-3',
       'setup-humans-4',
+      'setup-placement-seconds',
+      'setup-placement-seconds-unlimited',
+      'setup-prediction-seconds',
+      'setup-prediction-seconds-unlimited',
       'setup-difficulty-P1',
       'setup-difficulty-P2',
       'setup-difficulty-P3',
       'setup-visibility-OWNER_ONLY',
-      'setup-visibility-FACE_UP',
-      'setup-language',
+      'setup-visibility-BLIND',
+      'setup-turn-order-mode',
+      'setup-turn-order-1',
+      'setup-turn-order-2',
+      'setup-turn-order-3',
+      'setup-turn-order-4',
+      'setup-starting-hand-size',
+      'setup-completed-code-limit',
+      'setup-score-error-0',
+      'setup-score-error-1',
+      'setup-score-error-2',
+      'setup-score-error-3',
+      'setup-score-error-4',
+      'setup-score-error-5',
+      'setup-score-bonus',
+      'setup-score-reset',
       'setup-start',
     ]);
     for (const el of focusable) expect(el.getAttribute('tabindex'), el.getAttribute('id') ?? '').toBeNull();

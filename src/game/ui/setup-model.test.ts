@@ -25,11 +25,10 @@ const problemFields = (value: unknown): string[] => {
 };
 
 describe('constants', () => {
-  it('offers BEGINNER and ADVANCED, both visibilities, and 1 to 4 humans', () => {
-    expect([...SETUP_DIFFICULTIES]).toEqual(['BEGINNER', 'ADVANCED']);
-    expect([...SETUP_VISIBILITIES]).toEqual(['OWNER_ONLY', 'FACE_UP']);
+  it('offers BEGINNER, ADVANCED and EXPERT, both visibilities, and 1 to 4 humans', () => {
+    expect([...SETUP_DIFFICULTIES]).toEqual(['BEGINNER', 'ADVANCED', 'EXPERT']);
+    expect([...SETUP_VISIBILITIES]).toEqual(['OWNER_ONLY', 'BLIND', 'BLIND_SCORE_ONLY']);
     expect([MIN_HUMANS, MAX_HUMANS]).toEqual([1, 4]);
-    expect(SETUP_DIFFICULTIES).not.toContain('EXPERT');
   });
   it('has frozen defaults: 1 human, BEGINNER everywhere, OWNER_ONLY', () => {
     expect(DEFAULT_SETUP_PREFS).toEqual({ humanCount: 1, difficulties: ['BEGINNER', 'BEGINNER', 'BEGINNER', 'BEGINNER'], identityVisibility: 'OWNER_ONLY' });
@@ -112,11 +111,12 @@ describe('validateSetup', () => {
     }
   });
 
-  it('rejects EXPERT and unknown difficulties of an AI seat, naming the seat', () => {
-    expect(problemFields(options({ difficulties: ['BEGINNER', 'EXPERT', 'BEGINNER', 'BEGINNER'] }))).toEqual(['difficulties:P1']);
+  it('accepts EXPERT and rejects unknown difficulties of an AI seat, naming the seat', () => {
+    expect(problemFields(options({ difficulties: ['BEGINNER', 'EXPERT', 'ADVANCED', 'EXPERT'] }))).toEqual([]);
+    expect(problemFields(options({ difficulties: ['BEGINNER', 'GRANDMASTER', 'BEGINNER', 'BEGINNER'] }))).toEqual(['difficulties:P1']);
     expect(problemFields(options({ difficulties: ['BEGINNER', 'BEGINNER', 'master', 'BEGINNER'] }))).toEqual(['difficulties:P2']);
     expect(problemFields(options({ difficulties: ['BEGINNER', 'BEGINNER', 'BEGINNER', 3] }))).toEqual(['difficulties:P3']);
-    expect(problemFields(options({ humanCount: 4, difficulties: ['EXPERT', 'EXPERT', 'EXPERT', 'EXPERT'] }))).toEqual([]); // no AI seat
+    expect(problemFields(options({ humanCount: 4, difficulties: ['nope', 'nope', 'nope', 'nope'] }))).toEqual([]); // no AI seat
   });
 
   it('rejects a difficulty list that is not an array of four', () => {
@@ -158,12 +158,13 @@ describe('sanitizeSetupPrefs', () => {
   });
 
   it('keeps valid fields and falls back field by field', () => {
+    expect(sanitizeSetupPrefs({ identityVisibility: 'FACE_UP' })).toEqual(DEFAULT_SETUP_PREFS);
     expect(sanitizeSetupPrefs({ humanCount: 3 })).toEqual({ ...DEFAULT_SETUP_PREFS, humanCount: 3 });
-    expect(sanitizeSetupPrefs({ identityVisibility: 'FACE_UP' })).toEqual({ ...DEFAULT_SETUP_PREFS, identityVisibility: 'FACE_UP' });
-    expect(sanitizeSetupPrefs({ humanCount: 5, identityVisibility: 'FACE_UP' })).toEqual({ ...DEFAULT_SETUP_PREFS, identityVisibility: 'FACE_UP' });
+    expect(sanitizeSetupPrefs({ identityVisibility: 'BLIND' })).toEqual({ ...DEFAULT_SETUP_PREFS, identityVisibility: 'BLIND' });
+    expect(sanitizeSetupPrefs({ humanCount: 5, identityVisibility: 'BLIND' })).toEqual({ ...DEFAULT_SETUP_PREFS, identityVisibility: 'BLIND' });
     expect(sanitizeSetupPrefs({ humanCount: 2.5 }).humanCount).toBe(1);
     expect(sanitizeSetupPrefs({ humanCount: '2' }).humanCount).toBe(1);
-    expect([...sanitizeSetupPrefs({ difficulties: ['ADVANCED', 'EXPERT', 'ADVANCED'] }).difficulties]).toEqual(['ADVANCED', 'BEGINNER', 'ADVANCED', 'BEGINNER']);
+    expect([...sanitizeSetupPrefs({ difficulties: ['ADVANCED', 'EXPERT', 'unknown'] }).difficulties]).toEqual(['ADVANCED', 'EXPERT', 'BEGINNER', 'BEGINNER']);
     expect([...sanitizeSetupPrefs({ difficulties: 'ADVANCED' }).difficulties]).toEqual(['BEGINNER', 'BEGINNER', 'BEGINNER', 'BEGINNER']);
   });
 
@@ -175,7 +176,7 @@ describe('sanitizeSetupPrefs', () => {
   });
 
   it('is idempotent and survives a JSON round trip', () => {
-    const prefs = sanitizeSetupPrefs({ humanCount: 3, difficulties: ['BEGINNER', 'ADVANCED', 'ADVANCED', 'BEGINNER'], identityVisibility: 'FACE_UP' });
+    const prefs = sanitizeSetupPrefs({ humanCount: 3, difficulties: ['BEGINNER', 'ADVANCED', 'ADVANCED', 'BEGINNER'], identityVisibility: 'BLIND' });
     expect(sanitizeSetupPrefs(prefs)).toEqual(prefs);
     expect(sanitizeSetupPrefs(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs);
   });
@@ -187,12 +188,12 @@ describe('sanitizeSetupPrefs', () => {
 });
 
 describe('source', () => {
-  it('imports core/types only and uses no storage, console or global', () => {
+  it('uses only pure core dependencies and no storage, console or global', () => {
     const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'setup-model.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|[^:])\/\/.*$/gm, '$1');
     const imports = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-    expect(imports).toEqual(['../core/types']);
+    expect(imports.sort()).toEqual(['../core/geometry', '../core/score', '../core/types']);
     expect(source).not.toMatch(/\b(?:localStorage|sessionStorage|console|globalThis|window|document|Math\s*\.\s*random|Date|crypto)\b/);
   });
 });

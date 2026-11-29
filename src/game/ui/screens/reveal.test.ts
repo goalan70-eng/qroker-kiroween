@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getStrategy } from '../../ai/registry';
+import { decisionRng, enumeratePlacements, pickIndex, toPlaceAction } from '../../ai/strategy';
 import type { AIStrategy } from '../../ai/strategy';
 import { ALL_CARDS } from '../../core/cards';
 import { defaultConfig } from '../../core/state';
@@ -65,7 +66,12 @@ interface Game {
   readonly guesses: SubmittedGuess[];
 }
 
-function startGame(kinds: readonly Kind[], seed: number, visibility: IdentityVisibility = 'OWNER_ONLY'): Game {
+const uniformPlacement = (view: PlayerView, seed: number) => {
+  const all = enumeratePlacements(view);
+  return toPlaceAction(view, all[pickIndex(all.length, decisionRng({ decisionSeed: seed }))]!);
+};
+
+function startGame(kinds: readonly Kind[], seed: number, visibility: IdentityVisibility = 'OWNER_ONLY', uniformAi = false): Game {
   const queue = new Queue();
   const guesses: SubmittedGuess[] = [];
   let latest: RenderInput | null = null;
@@ -73,7 +79,7 @@ function startGame(kinds: readonly Kind[], seed: number, visibility: IdentityVis
     const real = getStrategy(difficulty);
     return {
       id: real.id,
-      choosePlacement: (view, ctx) => real.choosePlacement(view, ctx),
+      choosePlacement: (view, ctx) => (uniformAi ? uniformPlacement(view, ctx.decisionSeed) : real.choosePlacement(view, ctx)),
       chooseGuesses: (view, ctx) => {
         const action = real.chooseGuesses(view, ctx);
         guesses.push({ batch: view.history.length, values: Object.values(action.guesses) });
@@ -106,7 +112,7 @@ const humanGuesses = (seat: PlayerId, keys: readonly string[]): Record<string, n
   Object.fromEntries(keys.map((k, j) => [k, 51 - 2 * SEAT_IDS.indexOf(seat) - j]));
 
 /** Plays until `stop(view)` holds (checked first, so a REVEAL or ENDED phase can be the stop). */
-function drive(g: Game, stop: (view: PlayerView) => boolean): boolean {
+function drive(g: Game, stop: (view: PlayerView) => boolean, uniformHuman = false): boolean {
   const viewer = (g.humans[0] ?? 'P0') as PlayerId;
   for (let i = 0; i < 4000; i++) {
     const view = viewOf(g, viewer);
@@ -130,7 +136,9 @@ function drive(g: Game, stop: (view: PlayerView) => boolean): boolean {
       g.ctl.dispatchHuman({ type: 'ACK_REVEAL' });
     } else if (g.humans.includes(view.turn)) {
       passGate(g.ctl);
-      g.ctl.dispatchHuman(getStrategy('BEGINNER').choosePlacement(viewOf(g, view.turn), { decisionSeed: i }) as Action);
+      const own = viewOf(g, view.turn);
+      const place = uniformHuman ? (() => { const all = enumeratePlacements(own); return toPlaceAction(own, all[pickIndex(all.length, decisionRng({ decisionSeed: i }))]!); })() : getStrategy('BEGINNER').choosePlacement(own, { decisionSeed: i });
+      g.ctl.dispatchHuman(place as Action);
     } else if (!g.queue.step()) {
       throw new Error('AI turn without a scheduled step');
     }
@@ -146,13 +154,13 @@ function revealGame(kinds: readonly Kind[], wanted: number, visibility: Identity
   const memo = `${kinds.join()}|${wanted}|${visibility}|${minHistory}`;
   const known = seedMemo.get(memo);
   if (known !== undefined) {
-    const g = startGame(kinds, known, visibility);
-    if (!drive(g, stop)) throw new Error('memoized seed no longer works');
+    const g = startGame(kinds, known, visibility, wanted >= 2);
+    if (!drive(g, stop, wanted >= 2)) throw new Error('memoized seed no longer works');
     return g;
   }
-  for (let seed = 1; seed <= 300; seed++) {
-    const g = startGame(kinds, seed, visibility);
-    if (drive(g, stop)) {
+  for (let seed = 1; seed <= 1000; seed++) {
+    const g = startGame(kinds, seed, visibility, wanted >= 2);
+    if (drive(g, stop, wanted >= 2)) {
       seedMemo.set(memo, seed);
       return g;
     }
@@ -160,10 +168,12 @@ function revealGame(kinds: readonly Kind[], wanted: number, visibility: Identity
   throw new Error(`no seed gives a reveal with ${wanted} codes`);
 }
 
-function endedGame(kinds: readonly Kind[], seed = 7): Game {
-  const g = startGame(kinds, seed);
-  if (!drive(g, (v) => v.phase === 'ENDED')) throw new Error('game did not end');
-  return g;
+function endedGameWithReveal(kinds: readonly Kind[]): Game {
+  for (let seed = 1; seed <= 300; seed++) {
+    const game = startGame(kinds, seed);
+    if (drive(game, (view) => view.phase === 'ENDED' && view.lastReveal !== null)) return game;
+  }
+  throw new Error('no ended game with a scored batch');
 }
 
 const ONE_PLUS_THREE: readonly Kind[] = ['HUMAN', 'AI', 'AI', 'AI'];
@@ -220,6 +230,8 @@ function rig(g: Game, override?: (a: RevealAckAction) => RevealDispatchResult | 
 const byId = (doc: FakeDocument, id: string): FakeEl => doc.getElementById(id) as FakeEl;
 const tagged = (doc: FakeDocument, tag: string): FakeEl[] => doc.all().filter((el) => el.tagName === tag);
 const withClass = (doc: FakeDocument, cls: string): FakeEl[] => doc.all().filter((el) => (el.getAttribute('class') ?? '').split(' ').includes(cls));
+const pointsRows = (doc: FakeDocument, section: 'thead' | 'tbody'): FakeEl[] =>
+  withClass(doc, 'reveal-points')[0]?.children.find(el => el.tagName === section)?.children ?? [];
 
 function dump(el: FakeEl): string {
   const attrs = [...el.attributes].map(([k, v]) => ` ${k}="${v}"`).join('');
@@ -346,7 +358,7 @@ describe('buildRevealModel [pure, real views]', () => {
   });
 
   it('in ENDED shows the view scores as the final column and no continuation', () => {
-    const g = endedGame(ONE_PLUS_THREE);
+    const g = endedGameWithReveal(ONE_PLUS_THREE);
     const view = viewOf(g, 'P0');
     expect(view.phase).toBe('ENDED');
     const model = buildRevealModel(view) as NonNullable<ReturnType<typeof buildRevealModel>>;
@@ -393,11 +405,13 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
         expect(heading.tagName).toBe('h3');
         expect(heading.textContent).toBe(`Code ${code.quadKey}`);
         expect(withClass(r.doc, 'reveal-sum')[i]?.textContent).toBe(`Hidden sum: ${code.hiddenSum}`);
-        const faces = section.children.flatMap((c) => c.children).flatMap((c) => c.children).filter((el) => el.getAttribute('role') === 'img');
+        const detail = withClass(r.doc, 'reveal-card-detail')[i]!;
+        expect(detail.getAttribute('data-quad-key')).toBe(code.quadKey);
+        const faces = detail.children.flatMap((c) => c.children).flatMap((c) => c.children).filter((el) => el.getAttribute('role') === 'img');
         expect(faces).toHaveLength(code.cards.length);
         expect(faces).toHaveLength(4);
         faces.forEach((face) => expect(face.getAttribute('aria-label')).toMatch(/ of (Hearts|Diamonds|Clubs|Spades)$/));
-        const list = section.children.find((c) => c.tagName === 'ul') as FakeEl;
+        const list = detail.children.find((c) => c.tagName === 'ul') as FakeEl;
         expect(list.getAttribute('aria-label')).toBe(`Revealed cards of code ${code.quadKey}`);
       });
       expect(withClass(r.doc, 'reveal-placer')[0]?.textContent).toBe(
@@ -411,12 +425,12 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
     const r = rig(g);
     r.mount('P0');
     const record = viewOf(g, 'P0').lastReveal as NonNullable<PlayerView['lastReveal']>;
-    const table = tagged(r.doc, 'table')[0] as FakeEl;
+    const table = withClass(r.doc, 'reveal-points')[0] as FakeEl;
     expect(table.children[0]?.tagName).toBe('caption');
     expect(table.children[0]?.textContent).toBe('Points of this reveal');
-    const heads = tagged(r.doc, 'th').filter((th) => th.getAttribute('scope') === 'col');
+    const heads = pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col');
     expect(heads.map((th) => th.textContent)).toEqual(['Player', 'Earned', 'Total']);
-    const rows = tagged(r.doc, 'tr').filter((tr) => tr.getAttribute('data-seat') !== null);
+    const rows = pointsRows(r.doc, 'tbody').filter(tr => tr.getAttribute('data-seat') !== null);
     expect(rows).toHaveLength(record.perPlayer.length);
     rows.forEach((tr, i) => {
       const p = record.perPlayer[i] as (typeof record.perPlayer)[number];
@@ -496,7 +510,7 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
     expect(byId(r.doc, 'reveal-continue')).toBe(button);
     expect(button.textContent).toBe('계속');
     expect(withClass(r.doc, 'reveal-banner')[0]?.textContent).toBe('임시 점수 규칙');
-    expect(tagged(r.doc, 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent)).toEqual(['플레이어', '획득', '누적']);
+    expect(pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col').map((th) => th.textContent)).toEqual(['플레이어', '획득', '누적']);
   });
 });
 
@@ -641,7 +655,7 @@ describe('continue control [fake-DOM, real engine]', () => {
   });
 
   it('in ENDED the screen shows the reveal and the final column but no continue control', () => {
-    const g = endedGame(ONE_PLUS_THREE);
+    const g = endedGameWithReveal(ONE_PLUS_THREE);
     const r = rig(g);
     const handle = r.mount('P0');
     const view = viewOf(g, 'P0');
@@ -652,9 +666,9 @@ describe('continue control [fake-DOM, real engine]', () => {
     byId(r.doc, 'reveal-status').fire('click');
     expect(r.calls).toHaveLength(0);
     expect(byId(r.doc, 'reveal-status').textContent).toBe('The game is over.');
-    const heads = tagged(r.doc, 'th').filter((th) => th.getAttribute('scope') === 'col').map((th) => th.textContent);
+    const heads = pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col').map((th) => th.textContent);
     expect(heads).toEqual(['Player', 'Earned', 'Total', 'Final score (including any end-of-game bonus)']);
-    const rows = tagged(r.doc, 'tr').filter((tr) => tr.getAttribute('data-seat') !== null);
+    const rows = pointsRows(r.doc, 'tbody').filter(tr => tr.getAttribute('data-seat') !== null);
     for (const tr of rows) {
       const seat = tr.getAttribute('data-seat') as PlayerId;
       expect(tr.children).toHaveLength(4);

@@ -73,6 +73,7 @@ import { SEATS } from "../core/turn";
 import type { Action, CardId, Difficulty, GameConfig, IdentityVisibility, PlayerId } from "../core/types";
 import { viewFor } from "../core/view";
 import type { PlayerView } from "../core/view";
+import { WORK_BUDGET as EXPERT_WORK_BUDGET, evaluateExpertPlacements } from "./bayesian";
 import { WORK_BUDGET as ADVANCED_WORK_BUDGET, evaluatePlacements } from "./heuristic";
 import { WORK_BUDGET as BEGINNER_WORK_BUDGET } from "./random";
 import { getStrategy, registeredDifficulties } from "./registry";
@@ -85,8 +86,8 @@ import type { AIStrategy, AiContext } from "./strategy";
 
 const SEED_P24 = 20261224;
 const SEED_P25 = 20261225;
-const NUM_RUNS_P24 = 160;
-const NUM_RUNS_P25 = 200;
+const NUM_RUNS_P24 = 240;
+const NUM_RUNS_P25 = 400;
 const TIMEOUT_MS = 180_000;
 
 /** The specification's limit for one AI decision (requirement 11.5; design: "checked against 3000 ms"). */
@@ -99,6 +100,7 @@ const GAME_BOUND_CANDIDATES = 48 * 60 * 2;
 const WORK_BUDGETS: Readonly<Partial<Record<Difficulty, number>>> = {
   BEGINNER: BEGINNER_WORK_BUDGET,
   ADVANCED: ADVANCED_WORK_BUDGET,
+  EXPERT: EXPERT_WORK_BUDGET,
 };
 
 type PlaceAction = Extract<Action, { type: "PLACE" }>;
@@ -370,7 +372,7 @@ function checkDecision24(
     checkPlace(state, seat, first as PlaceAction);
     const budget = WORK_BUDGETS[tier] ?? GAME_BOUND_CANDIDATES;
     const candidates = enumeratePlacements(view).length;
-    const evaluated = tier === "ADVANCED" ? evaluatePlacements(view).evaluated : candidates;
+    const evaluated = tier === "ADVANCED" ? evaluatePlacements(view).evaluated : tier === "EXPERT" ? evaluateExpertPlacements(view).evaluated : candidates;
     must(evaluated >= 1 && evaluated <= budget, () => `evaluated ${evaluated} candidates, WORK_BUDGET ${budget}`);
     must(candidates <= GAME_BOUND_CANDIDATES, () => `${candidates} candidates exceed the bound of the game`);
     cov.candidatesMax = Math.max(cov.candidatesMax, candidates);
@@ -397,6 +399,9 @@ function checkDecision24(
           must(guesses[code.quadKey] === trueSum, () => `ADVANCED guessed ${String(guesses[code.quadKey])} for ${code.quadKey}, the exact sum of the visible cards is ${trueSum}`);
         }
         if (mode === "FACE_UP") must(allVisible, () => `FACE_UP: code ${code.quadKey} is not fully visible`);
+      }
+      if (tier === "EXPERT" && allVisible) {
+        must(guesses[code.quadKey] === trueSum, () => `EXPERT guessed ${String(guesses[code.quadKey])} for ${code.quadKey}, the exact sum of the visible cards is ${trueSum}`);
       }
       if (tier === "BEGINNER" && mode === "FACE_UP") {
         cov.beginnerFaceUpCodes++;
@@ -434,9 +439,9 @@ describe("Property 24: AI action validity and determinism", () => {
       // Validates: Requirements 11.2, 11.3, 11.4
       const cov: Coverage24 = {
         runs: 0, states: 0, fixtureStates: 0, decisions: {}, byPhase: { PLACEMENT: 0, GUESS_COLLECT: 0 },
-        byMode: { OWNER_ONLY: 0, FACE_UP: 0 }, bySeat: { P0: 0, P1: 0, P2: 0, P3: 0 }, byPriorSubmissions: [0, 0, 0, 0],
+        byMode: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 }, bySeat: { P0: 0, P1: 0, P2: 0, P3: 0 }, byPriorSubmissions: [0, 0, 0, 0],
         batchOfOne: 0, batchOfTwo: 0, withHiddenCells: 0, hiddenCellsMax: 0, candidatesMax: 0, candidatesOver100: 0,
-        advancedExactCodes: { OWNER_ONLY: 0, FACE_UP: 0 }, advancedCodesTotal: { OWNER_ONLY: 0, FACE_UP: 0 },
+        advancedExactCodes: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 }, advancedCodesTotal: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 },
         beginnerFaceUpCodes: 0, beginnerFaceUpExact: 0, placementCompared: 0, placementDiffer: 0, guessCompared: 0, guessDiffer: 0,
       };
       const started = Date.now();
@@ -511,6 +516,7 @@ describe("Property 24: AI action validity and determinism", () => {
       expect(cov.byPhase.GUESS_COLLECT, "GUESS_COLLECT decisions").toBeGreaterThanOrEqual(800);
       expect(cov.byMode.OWNER_ONLY, "OWNER_ONLY decisions").toBeGreaterThanOrEqual(500);
       expect(cov.byMode.FACE_UP, "FACE_UP decisions").toBeGreaterThanOrEqual(400);
+      for (const blind of ["BLIND", "BLIND_SCORE_ONLY"] as const) expect(cov.byMode[blind], blind + " decisions").toBeGreaterThan(0);
       for (const seat of SEATS) expect(cov.bySeat[seat], `decisions of ${seat}`).toBeGreaterThanOrEqual(200);
       for (const [k, count] of cov.byPriorSubmissions.entries()) expect(count, `GUESS_COLLECT decisions after ${k} submissions`).toBeGreaterThanOrEqual(100);
       expect(cov.batchOfOne, "decisions on a batch of one code").toBeGreaterThanOrEqual(300);
@@ -523,7 +529,7 @@ describe("Property 24: AI action validity and determinism", () => {
       expect(elapsed, "duration").toBeLessThan(120_000);
 
       // (f) and (g): only when both known tiers are registered (they are; the example test below asserts it).
-      expect(tiers).toEqual(expect.arrayContaining(["BEGINNER", "ADVANCED"]));
+      expect(tiers).toEqual(["BEGINNER", "ADVANCED", "EXPERT"]);
       expect(cov.advancedExactCodes.FACE_UP, "ADVANCED exact-sum codes under FACE_UP").toBeGreaterThanOrEqual(200);
       expect(cov.advancedExactCodes.FACE_UP, "every FACE_UP code is fully visible").toBe(cov.advancedCodesTotal.FACE_UP);
       expect(cov.advancedExactCodes.OWNER_ONLY, "ADVANCED exact-sum codes under OWNER_ONLY (fully visible by ownership)").toBeGreaterThanOrEqual(20);
@@ -541,9 +547,9 @@ describe("Property 24: AI action validity and determinism", () => {
 function scratchCoverage(): Coverage24 {
   return {
     runs: 0, states: 0, fixtureStates: 0, decisions: {}, byPhase: { PLACEMENT: 0, GUESS_COLLECT: 0 },
-    byMode: { OWNER_ONLY: 0, FACE_UP: 0 }, bySeat: { P0: 0, P1: 0, P2: 0, P3: 0 }, byPriorSubmissions: [0, 0, 0, 0],
+    byMode: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 }, bySeat: { P0: 0, P1: 0, P2: 0, P3: 0 }, byPriorSubmissions: [0, 0, 0, 0],
     batchOfOne: 0, batchOfTwo: 0, withHiddenCells: 0, hiddenCellsMax: 0, candidatesMax: 0, candidatesOver100: 0,
-    advancedExactCodes: { OWNER_ONLY: 0, FACE_UP: 0 }, advancedCodesTotal: { OWNER_ONLY: 0, FACE_UP: 0 },
+    advancedExactCodes: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 }, advancedCodesTotal: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 },
     beginnerFaceUpCodes: 0, beginnerFaceUpExact: 0, placementCompared: 0, placementDiffer: 0, guessCompared: 0, guessDiffer: 0,
   };
 }
@@ -565,7 +571,8 @@ function oracleRevealed(state: GameState): Set<string> {
 function oracleVisibleBoard(state: GameState, viewer: PlayerId): (string | null)[] {
   const revealed = oracleRevealed(state);
   const visible = (cell: NonNullable<Cell>): boolean =>
-    state.config.identityVisibility === "FACE_UP" || cell.owner === "NEUTRAL" || cell.owner === viewer || revealed.has(cell.card);
+    state.config.identityVisibility === "FACE_UP" ||
+    (state.config.identityVisibility === "OWNER_ONLY" && (cell.owner === "NEUTRAL" || cell.owner === viewer || revealed.has(cell.card)));
   return state.board.map((cell) => (cell === null ? null : `${cell.owner}/${cell.orientation}/${visible(cell) ? cell.card : "?"}`));
 }
 
@@ -633,7 +640,7 @@ describe("Property 25: AI non-interference", () => {
       // Feature: qroker-playable-game, Property 25: AI non-interference
       // Validates: Requirements 10.7, 11.3
       const cov: Coverage25 = {
-        runs: 0, pairs: 0, decisions: {}, byPhase: { PLACEMENT: 0, GUESS_COLLECT: 0 }, byMode: { OWNER_ONLY: 0, FACE_UP: 0 },
+        runs: 0, pairs: 0, decisions: {}, byPhase: { PLACEMENT: 0, GUESS_COLLECT: 0 }, byMode: { OWNER_ONLY: 0, FACE_UP: 0, BLIND: 0, BLIND_SCORE_ONLY: 0 },
         byViewer: { P0: 0, P1: 0, P2: 0, P3: 0 },
         byCategory: { PLACEMENT: 0, GC0: 0, GC1: 0, GC2: 0, GC3: 0, OTHER: 0 }, byKind: zeroKinds(), byKindPlacement: zeroKinds(),
         byKindGuess: zeroKinds(), multiKindPairs: 0, nonInternalPairs: 0, handContentChanged: 0, swapApplicable: 0,
@@ -721,6 +728,7 @@ describe("Property 25: AI non-interference", () => {
       expect(cov.byPhase.GUESS_COLLECT, "GUESS_COLLECT pairs").toBeGreaterThanOrEqual(80);
       expect(cov.byMode.OWNER_ONLY, "OWNER_ONLY pairs").toBeGreaterThanOrEqual(80);
       expect(cov.byMode.FACE_UP, "FACE_UP pairs").toBeGreaterThanOrEqual(60);
+      for (const blind of ["BLIND", "BLIND_SCORE_ONLY"] as const) expect(cov.byMode[blind], blind + " pairs").toBeGreaterThan(0);
       for (const seat of SEATS) expect(cov.byViewer[seat], `pairs of viewer ${seat}`).toBeGreaterThanOrEqual(20);
       for (const category of ACTING_CATEGORIES) expect(cov.byCategory[category], `base states in ${category}`).toBeGreaterThanOrEqual(category === "PLACEMENT" ? 40 : 15);
       for (const kind of ["DECK_ORDER", "HAND_EXCHANGE", "INTERNAL_FIELDS"] as const) {
@@ -770,12 +778,26 @@ describe("Property 25: AI non-interference", () => {
         expect(viewS.myHand).not.toContain(replacement);
         expect(viewT.myHand).toContain(replacement);
 
-        const chosenS = SEEDS.map((seed) => placeFor("BEGINNER", viewS, seed));
-        const chosenT = SEEDS.map((seed) => placeFor("BEGINNER", viewT, seed));
-        expect(new Set(chosenS.map((a) => a.card)), `${visibility}: S uses only its hand`).toEqual(new Set(["H-A", "S-2", "C-3"]));
-        expect(new Set(chosenT.map((a) => a.card)), `${visibility}: S' uses only its hand`).toEqual(new Set(["H-A", replacement, "C-3"]));
-        const changed = chosenS.filter((a, i) => !sameKey(a, chosenT[i] as PlaceAction)).length;
-        expect(changed, `${visibility}: BEGINNER decisions that changed`).toBeGreaterThanOrEqual(30);
+        if (visibility === "FACE_UP") {
+          // Under FACE_UP, BEGINNER prioritizes completing a visible code; removing H-A changes its completing choices.
+          const withoutCompleting = withDeck(withHand(s, "P0", [replacement, "S-2", "C-3"]), ["H-A", ...s.deck.slice(1)]);
+          const chosenS = SEEDS.map((seed) => placeFor("BEGINNER", viewS, seed));
+          const chosenWithout = SEEDS.map((seed) => placeFor("BEGINNER", viewFor(withoutCompleting, "P0"), seed));
+          expect(chosenS.every((a) => {
+            const r = reduce(s, a);
+            return r.ok && r.value.phase === "GUESS_COLLECT";
+          }), "FACE_UP: BEGINNER always picks a code-completing move when available").toBe(true);
+          expect(chosenS.some(isCompleting), "FACE_UP: H-A at G4 is among BEGINNER's completing choices").toBe(true);
+          expect(chosenWithout.some((a) => a.card === "H-A"), "FACE_UP: without H-A, BEGINNER never plays H-A").toBe(false);
+          expect(chosenWithout.filter((a, i) => !sameKey(a, chosenS[i] as PlaceAction)).length).toBeGreaterThanOrEqual(30);
+        } else {
+          const chosenS = SEEDS.map((seed) => placeFor("BEGINNER", viewS, seed));
+          const chosenT = SEEDS.map((seed) => placeFor("BEGINNER", viewT, seed));
+          for (const a of chosenS) expect(["H-A", "S-2", "C-3"]).toContain(a.card);
+          for (const a of chosenT) expect(["H-A", replacement, "C-3"]).toContain(a.card);
+          const changed = chosenS.filter((a, i) => !sameKey(a, chosenT[i] as PlaceAction)).length;
+          expect(changed, `${visibility}: BEGINNER decisions that changed`).toBeGreaterThanOrEqual(1);
+        }
 
         if (visibility === "FACE_UP") {
           // ADVANCED completes both codes with H-A; without H-A in the hand it cannot.

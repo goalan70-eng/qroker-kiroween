@@ -3,14 +3,20 @@
 // the same composition and there is no parallel implementation. This module uses no timer, `navigator`, `crypto`,
 // `localStorage` or `Date`: everything comes from `deps`.
 import type { KeyValueStore } from '../persistence/storage';
+import type { AudioController } from './audio-settings';
 import { mountApp } from './controller';
 import type { AppHandle, MountDeps, Schedule } from './controller';
 import { createGameScreen } from './screens/game';
 import type { GameScreen } from './screens/game';
+import type { TimerClock } from './components/seat-timers';
+import { mountShell } from './shell';
 
 export interface StartAppDeps {
+  readonly timerClock?: TimerClock;
+  readonly playSound?: MountDeps['playSound'];
+  readonly audio?: AudioController;
   readonly doc: Document;
-  /** `navigator.languages` in production. */
+  /** Initial language candidates. The main game supplies the English default. */
   readonly languages: readonly string[] | string | null | undefined;
   readonly schedule: Schedule;
   readonly randomSeed: () => number;
@@ -26,10 +32,19 @@ export interface StartedApp {
   dispose(): void;
 }
 
-/** Creates the host (before `mountApp`, as `main.ts` always did), mounts the app into `root` and returns the handles. */
+/** Creates the shell and game host, then connects them to the controller. */
 export function startApp(root: HTMLElement, deps: StartAppDeps): StartedApp {
-  const host = createGameScreen({ doc: deps.doc, root, randomSeedText: () => String(deps.randomSeed()) });
+  const shell = mountShell(root, deps);
+  const host = createGameScreen({
+    timerClock: deps.timerClock,
+    audio: deps.audio,
+    settingsShell: deps.audio === undefined ? undefined : shell,
+    doc: deps.doc,
+    root,
+    randomSeedText: () => String(deps.randomSeed()),
+  });
   const app = mountApp(root, {
+    playSound: deps.playSound,
     doc: deps.doc,
     languages: deps.languages,
     schedule: deps.schedule,
@@ -38,7 +53,7 @@ export function startApp(root: HTMLElement, deps: StartAppDeps): StartedApp {
     nowIso: deps.nowIso,
     ...(deps.strategyFor === undefined ? {} : { strategyFor: deps.strategyFor }),
     renderer: host.render,
-  });
+  }, shell);
   let disposed = false;
   return {
     controller: app.controller,

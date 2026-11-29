@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
-import { boardLabels, currentStep, expect, handLabels, scoreboard, seedLine, startGame } from './game';
+import { boardLabels, currentStep, expect, handLabels, scoreboard, seedLine, selectLanguage, startGame } from './game';
 import type { StartOptions } from './game';
 
 // Additive helpers of e2e/persistence.spec.ts (task 20.4 stage C). They use the public DOM and `localStorage` only.
 
 /** The two storage keys of src/game/persistence/storage.ts (written here as literals so the e2e run imports no game code). */
-export const SAVE_KEY = 'qroker.practice.save';
+export const SAVE_KEY = 'qroker.practice.save.rules4';
 export const PREFS_KEY = 'qroker.practice.prefs';
 
 export const readStored = (page: Page, key: string): Promise<string | null> => page.evaluate((k) => window.localStorage.getItem(k), key);
@@ -49,7 +49,7 @@ export async function configureAndStart(
   options: { humans: 1 | 2 | 3 | 4; tiers?: readonly ('BEGINNER' | 'ADVANCED')[]; language?: 'en' | 'ko'; seedText?: string },
 ): Promise<void> {
   await expect(page.locator('#setup-start')).toBeVisible();
-  if (options.language !== undefined) await page.locator('#setup-language').selectOption(options.language);
+  if (options.language !== undefined) await selectLanguage(page, options.language);
   await page.locator(`#setup-humans-${options.humans}`).check();
   const selects = await page.locator('.setup-ai-row select').all();
   for (let i = 0; i < selects.length; i++) await selects[i]!.selectOption(options.tiers?.[i] ?? 'BEGINNER');

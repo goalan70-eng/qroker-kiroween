@@ -81,6 +81,15 @@ const STATES = prefixStates(SEED, GAME.final.config, GAME.log);
 const LOG = GAME.log;
 const FIRST_ACK = LOG.findIndex((a) => a.type === 'ACK_REVEAL');
 const PARTIAL = STATES.findIndex((s) => s.phase === 'GUESS_COLLECT' && s.pending !== null && Object.keys(s.pending.guesses).length === 2);
+it('preserves the four-card save when starting and resuming a new three-card game', () => {
+  const legacyKey = 'qroker.practice.save';
+  const store = memoryStore({ [legacyKey]: 'old four-card replay' });
+  expect(loadGame(store).kind).toBe('NONE');
+  saveGame(store, STATES[0]!, NOW);
+  expect(loadGame(store).kind).toBe('RESUMABLE');
+  expect(store.getItem(legacyKey)).toBe('old four-card replay');
+});
+
 const OTHER_KEY = 'unrelated.key';
 
 const consoleSpies: ReturnType<typeof vi.spyOn>[] = [];
@@ -145,6 +154,24 @@ describe('memoryStore', () => {
 });
 
 describe('saveGame and loadGame round trip', () => {
+  it('preserves the original score config and scored state when resuming a pre-revision save', () => {
+    const current = defaultConfig();
+    const legacy: GameConfig = { ...current, scoreConfig: {
+      ...current.scoreConfig, config: { rewardByError: [6, 4, 3, 2, 1], handEmptyBonus: 3 },
+    } };
+    expect(FIRST_ACK).toBeGreaterThan(0);
+    const before = prefixStates(SEED, legacy, LOG)[FIRST_ACK] as GameState;
+    expect(before.history.length).toBeGreaterThan(0); // exercise already scored Actions, not only an empty log
+    const store = memoryStore();
+    expect(saveGame(store, before, NOW).ok).toBe(true);
+    const restored = loadGame(store);
+    expect(restored.kind).toBe('RESUMABLE');
+    if (restored.kind !== 'RESUMABLE') throw new Error('legacy score configuration was not resumable');
+    expect(restored.state.config.scoreConfig.config).toEqual({ rewardByError: [6, 4, 3, 2, 1], handEmptyBonus: 3 });
+    expect(stateEquals(restored.state, before)).toBe(true);
+    expect(current.scoreConfig.config).toEqual({ rewardByError: [10, 5, 4, 3, 2, 1], handEmptyBonus: 5 });
+  });
+
   it('returns NONE for an empty store', () => {
     expect(loadGame(memoryStore())).toEqual({ kind: 'NONE' });
   });
@@ -304,7 +331,7 @@ describe('ENDED games (requirement 18.8)', () => {
     writePrefs(rec, { language: 'en', setup: { humans: 2 } });
     rec.calls.length = 0;
     expect(saveGame(rec, ended, NOW)).toEqual({ ok: true, durable: true });
-    expect(rec.calls).toEqual([`remove ${SAVE_KEY}`]);
+    expect(rec.calls).toEqual([`get ${SAVE_KEY}`, `remove ${SAVE_KEY}`]);
     expect(rec.inner.getItem(SAVE_KEY)).toBeNull();
     expect(readPrefs(rec)).toEqual({ language: 'en', setup: { humans: 2 } });
   });
@@ -464,14 +491,31 @@ describe('browserStore', () => {
     }
   }
 
+  it('preserves the newer game on stale autosave, discard and game end', () => {
+    const storage = new FakeStorage();
+    const older = browserStore(() => storage);
+    const newer = browserStore(() => storage);
+    expect(saveGame(older, STATES[1] as GameState, NOW).ok).toBe(true);
+    expect(loadGame(newer).kind).toBe('RESUMABLE');
+    expect(clearSave(newer).ok).toBe(true);
+    expect(saveGame(newer, STATES[PARTIAL] as GameState, NOW).ok).toBe(true);
+    const latest = storage.getItem(SAVE_KEY);
+    const conflict = { ok: false, reason: 'SAVE_CHANGED' };
+    expect(saveGame(older, STATES[2] as GameState, NOW)).toEqual(conflict);
+    expect(clearSave(older)).toEqual(conflict);
+    expect(saveGame(older, GAME.final, NOW)).toEqual(conflict);
+    expect(storage.getItem(SAVE_KEY)).toBe(latest);
+    expect(loadGame(older).kind).toBe('RESUMABLE');
+    expect(clearSave(older).ok).toBe(true);
+  });
+
   const fallbackCases: [string, () => unknown][] = [
     ['provider throws', () => { throw new DOMException('denied', 'SecurityError'); }],
     ['undefined', () => undefined],
     ['null', () => null],
     ['no functions', () => ({})],
     ['one function missing', () => ({ getItem: () => null, setItem: () => undefined })],
-    ['probe quota', () => ({ getItem: () => null, setItem: quota, removeItem: () => undefined })],
-    ['probe remove throws', () => ({ getItem: () => null, setItem: () => undefined, removeItem: fail })],
+    ['read throws', () => ({ getItem: fail, setItem: () => undefined, removeItem: () => undefined })],
   ];
   for (const [name, provider] of fallbackCases) {
     it(`falls back to a working memory store: ${name}`, () => {

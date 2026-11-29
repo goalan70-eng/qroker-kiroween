@@ -1,6 +1,6 @@
 # Save format and privacy (task 20.1)
 
-Code: `src/game/persistence/save-format.ts`. A save is a replay log, not a snapshot. Anyone who can read the text can rebuild the whole game.
+Code: `src/game/persistence/save-format.ts`. Rules version 4 uses `qroker.practice.save.rules4`. Version 3 saves remain in `qroker.practice.save.rules3`, and earlier four-card saves remain in `qroker.practice.save`. Use the original build to resume an older game. A save is a replay log, not a snapshot. Anyone who can read the text can rebuild the whole game.
 
 ## What the serialized envelope contains
 
@@ -39,7 +39,8 @@ No `GameState`, no deck array, no Hand arrays, no board, no `pending`, no scored
 - The parser accepts an empty or non-monotone `rewardByError` table and any finite Guess; the engine rejects them (`validateGameConfig`, `validateGuess`).
 
 ## Storage adapters and loading (task 20.2, `persistence/storage.ts`)
-- **Durability flag.** `KeyValueStore` has one optional extra member, `durable`. The design interface cannot tell a real browser store from a memory fallback, so a store without the member counts as NOT durable. `memoryStore()` is not durable. `browserStore()` is durable only when the storage exists, has the three functions and survives a probe write; otherwise it returns a memory store (never throws). After creation, operations on a durable store may still throw: `saveGame`, `loadGame`, `clearSave` and the prefs functions catch everything.
+- **Multiple tabs.** Browser clients serialize save writes and removals using a shared Web Lock (a readwrite IndexedDB transaction on browsers without Web Locks). Inside the lock each client compares the current save with its last observed value. Continue also checks that the offered save is still current. A mismatch leaves the save intact and asks the player to reload. A full storage area still allows reading and resuming a game. A failed write leaves the earlier save available.
+- **Durability flag.** `KeyValueStore` exposes an optional `durable` flag. The design interface cannot tell a real browser store from a memory fallback, so a store without the member counts as NOT durable. `memoryStore()` is not durable. `browserStore()` is durable only when the storage exists, has the three functions and allows reading the save key; otherwise it returns a memory store (never throws). After creation, operations on a durable store may still throw: `saveGame`, `loadGame`, `clearSave` and the prefs functions catch everything.
 - **`saveGame(store, state, nowIso)`** returns `{ ok: true, durable }` or `{ ok: false, reason: 'STORAGE_ERROR' | 'INVALID_STATE' }`. The text is checked with `parseSave` before it is written. A write is not read back (a silent drop without an exception cannot be detected). ENDED state: nothing is written and the save is removed (requirement 18.8); if that removal throws, the result is `STORAGE_ERROR`.
 - **`loadGame(store)`** returns `NONE` (`readFailed: true` when `getItem` threw: nothing is removed), `RESUMABLE { state, envelope }`, or `DISCARDED { reason, removed }`. Reasons: `CORRUPT`, `SAVE_VERSION`, `RULES_VERSION`, `REPLAY_REJECTED` (any replay or config rejection), `GAME_ENDED`, `INVALID_VALUE` (stored value is not a string). Every discard removes only `SAVE_KEY`; `removed` is false if that threw. Load never writes (a MIGRATED envelope is not re-saved) and no result holds save text or engine detail.
 - **For task 20.4:** show the "this game cannot be saved" notice when `saveGame` returns `ok === false` or `durable === false`.

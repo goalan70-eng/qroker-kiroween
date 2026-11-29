@@ -24,10 +24,14 @@ export const en = Object.freeze({
   'reveal.points.seat': 'Player',
   'reveal.points.earned': 'Earned',
   'reveal.points.total': 'Total',
+  'reveal.roundScores.caption': 'Scores by round',
+  'reveal.roundScores.total': 'Total',
+  'reveal.roundScores.round': 'Round {n}',
   'reveal.points.final': 'Final score (including any end-of-game bonus)',
 
   // Continue control and its states.
   'reveal.continue': 'Continue',
+  'reveal.continue.auto': 'Continue · {n}s',
   'reveal.status.continuing': 'Continuing the game.',
   'reveal.status.stale': 'This reveal is out of date.',
   'reveal.status.ended': 'The game is over.',
@@ -39,7 +43,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'reveal.empty': '아직 공개할 결과가 없습니다.',
   // REVIEW: new text, needs native-speaker check
-  'reveal.placer': '공개 {n}: {name}이(가) 카드를 놓았습니다.',
+  'reveal.placer': '공개 {n} · 카드를 놓은 사람: {name}',
 
   // REVIEW: new text, needs native-speaker check
   'reveal.code.title': '{key} 조합',
@@ -59,10 +63,18 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'reveal.points.total': '누적',
   // REVIEW: new text, needs native-speaker check
+  'reveal.roundScores.total': '합계',
+  // REVIEW: new text, needs native-speaker check
+  'reveal.roundScores.caption': '회차별 점수',
+  // REVIEW: new text, needs native-speaker check
+  'reveal.roundScores.round': '{n}회차',
+  // REVIEW: new text, needs native-speaker check
   'reveal.points.final': '최종 점수 (게임 종료 보너스 포함)',
 
   // REVIEW: new text, needs native-speaker check
   'reveal.continue': '계속',
+  // REVIEW: new text, needs native-speaker check
+  'reveal.continue.auto': '계속 · {n}초',
   // REVIEW: new text, needs native-speaker check
   'reveal.status.continuing': '게임을 계속합니다.',
   // REVIEW: new text, needs native-speaker check

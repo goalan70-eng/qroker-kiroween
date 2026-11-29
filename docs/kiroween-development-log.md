@@ -66,3 +66,144 @@ rewrite history or relabel Codex work as Kiro work.
   commit (`git log -- docs/kiroween-development-log.md`).
   No amend/rebase/history rewriting is used. Branch remains for review;
   no merge, application deployment or application publication is authorized by this entry.
+
+## 2026-11-16 — Owner-approved provisional score revision
+
+- Context: [Issue #9](https://github.com/goalan70-eng/qroker-kiroween/issues/9).
+  The owner explicitly requested `10 / 5·4·3·2·1 / 5` in this chat. This
+  authorizes the default-score revision, not completion of the balance study.
+- Implementation tool: **Codex**. Supporting tools: TypeScript, Vitest,
+  happy-DOM, Vite, Playwright/Chromium 159.0.8154.6 and Git/GitHub. No Kiro
+  execution or paid model API request occurred.
+- Changed files: `src/game/core/score.ts` (new defaults, provisional flag kept),
+  `src/game/core/score.test.ts` (exact/error/cutoff/bonus contract),
+  `src/game/persistence/storage.test.ts` (legacy-score save round trip),
+  `src/game/ui/overlays/help.test.ts` (derive prohibited score tokens rather
+  than pin the obsolete defaults), `.kiro/specs/qroker-playable-game/design.md`
+  (owner-authorized numeric examples and compatibility note),
+  `docs/practice-mode.md` (current points table) and this log.
+- New games: exact Guess 10; absolute errors 1–5 score 5,4,3,2,1; error ≥6
+  scores 0; empty-Hand bonus +5. Existing saves retain their serialized
+  ScoreConfig and already-earned scores. Replay semantics, RULES_VERSION,
+  save format, game flow, optical codebook and Kiro task history are unchanged.
+  Earlier diagnostic reports are historical evidence and were not rewritten.
+- Verification: new contract tests first failed on the old defaults (7
+  expected failures); after the change, root/game type checks and build
+  passed. `E2E_SEEDS=200 npm run test:ci`: **109 files / 3,048 tests passed**
+  (89.64 s), including 1,200 headless games. Fresh built-preview Chromium:
+  **4/4 passed** (1.4 min), covering full game, public reveal/scoring,
+  save/resume and calibrated Guess scoring after reload. Command:
+  `PLAYWRIGHT_PREVIEW=1 npx playwright test game.spec.ts persistence.spec.ts --grep 'one human and three BEGINNER|earned and cumulative points|calibrated Guesses|Continue restores Board'`.
+- Limits: no claim that these values are balanced; Issue #9's comparative
+  experiments remain outstanding. No new human/device or Firefox/Safari
+  testing, merge or deployment. Branch `codex/issue-9-score-table` is based on
+  the unmerged Issue #8 branch so that the existing audit PR remains separate.
+- Commit: `5d75eee`. PR: [#13](https://github.com/goalan70-eng/qroker-kiroween/pull/13)
+  (draft, stacked on PR #12; no merge). The successful local checks above are
+  distinct from the new PR-head GitHub Actions result, which is not yet verified.
+
+## 2026-11-20 — Offline Android companion prototype
+
+- Context: owner-requested Android prototype using the local 30 mm uniform-bar
+  layout. Related optical research: [Issue #16](https://github.com/goalan70-eng/qroker-kiroween/issues/16).
+  The source and evidence are on `codex/android-offline-companion`.
+- Actual implementation and test tool: **Codex**. Supporting tools: Git,
+  PowerShell, Python, JDK 21, Android SDK Build Tools and ADB. The historical
+  handoff identifies **Kiro** as the author of sections 0–10. The Codex
+  implementation and validation appear in subsequent sections.
+- Files: `prototypes/android-offline-companion/` contains the native Java
+  app, build and test scripts, and text evidence. The companion handoff is
+  `docs/optical-v2/android-prototype-handoff.md`.
+- Verification: the APK built and its signature verified, 19 JVM regression
+  checks passed, and the 480-row deck audit reproduced from the imported
+  source. In Android API 36 with networking disabled, a synthetic camera
+  sequence exercised scoring, a missing card, and restoring two rounds and
+  13 points after restarting the app.
+- Evidence and limits: recognition results are from synthetic inputs. Real
+  phone cameras and printed cards await testing. The prototype build uses
+  local 30 mm data and fixtures. Artwork, print assets, APKs and signing keys
+  are held locally. Optical V2 acceptance and scoring decisions remain open
+  as recorded in the handoff.
+- Source and evidence commit: `8d91e53`.
+
+## 2026-11-20 — Android confirmation race
+
+- Codex added the device-side cancellation and duplicate-scoring tests in
+  `dcc17f8`. On the original score code, delaying the result of a changed
+  scene reproduced two stale 10-point writes, one for a missing card and
+  one for a different complete group.
+- Codex changed the Android companion to confirm the same group on a new
+  Camera2 capture requested after the tap. The code and tests are under
+  `prototypes/android-offline-companion/`. The report records the capture
+  boundary and the remaining physical-test limits.
+- Supporting tools: JDK, Android SDK, PowerShell, ADB and Android API 36
+  emulator. The APK build and signature verification succeeded. All 33 JVM
+  checks passed. The offline emulator recorded 10 points, blocked repeats
+  and restored the score after restarting the app.
+- Evidence: the delayed-result race was controlled in the JVM. The emulator
+  exercised camera confirmation and score persistence with a synthetic scene.
+  Real phone and printed-card timing remains unmeasured.
+
+## 2026-11-20 — Android confirmation capture matching
+
+- Codex reproduced a dropped-confirmation case at `3b26ecb`. A later
+  preview could supply the submission number when the requested image
+  was unavailable. The companion now matches the requested exposure by
+  its exact timestamp. It buffers a small number of early image deliveries
+  and prioritizes the matched image over preview decoding.
+- Changes: `ConfirmationFrame.java`, `LiveCamera.java`, `OfflineTest.java`
+  and the guess-flow report within `prototypes/android-offline-companion/`.
+  The workspace-level `AGENTS.md` separately records the read-only rule
+  for Kiro files in all local checkouts.
+- Supporting tools: JDK, Android SDK, PowerShell and Android API 36
+  emulator via ADB. The JVM check for the dropped image failed before
+  the fix. After the change 37 JVM checks passed, the APK signature
+  verified, and the offline emulator scored and restored one 10-point
+  round while blocking repeats. Physical camera timing remains unmeasured.
+
+## 2026-11-21 — Local Optical V2 screen playtest
+
+- **Codex** composed the 52 Kennard faces, evaluated partial marker loss,
+  and added the standalone screen playtest. It reuses the existing
+  Kiro-specified game and the Codex Android companion. The companion
+  confirmation-frame fix is recorded in `903d37a`.
+- Source and reproducible checks are in `prototypes/screen-playtest/`.
+  The web layer presents the 52 matching card faces and a scannable
+  2×2 layout for the sample or a code the game has already revealed.
+  Android uses the latest trial word table, replicated observations
+  on the original grid, and a one-sided central observation. The
+  protected V1 format and canonical game rules are independent.
+- Layout experiments used the same 30 mm assembly and Joker artwork.
+  The trial word set increased minimum pairwise bit distance from 8 to
+  13. The central-grid variant read 22/26 deliberately damaged groups
+  versus 13/26 before adding the central observation. Its 160 synthetic
+  comparison cases matched the previous layout's verdicts.
+- Supporting tools: Python, TypeScript, Vite, Playwright Chromium,
+  JDK, Android SDK and ADB. Browser captures with only the composite code
+  retained both sets of four IDs and gave sums 27 and 20. Covering the
+  central code while leaving the visible ranks intact caused rejection.
+  The JVM also verified cancellation of a pending guess, two scores,
+  persistence and duplicate rejection. The screen APK was signed and
+  installed on the offline emulator. System UI stopped responding
+  before its camera flow could be verified. The owner reported
+  successful screen recognition on a phone. Controlled real-device and
+  printed-card measurements are pending.
+- Local inputs, artwork, screenshots, videos, binaries and signing
+  materials stay outside Git. No milestone approval is implied by
+  this local experiment.
+
+## 2026-11-22 — Archive matched optical stress and scoring checks
+
+- Codex recorded the 2026-11-21 stress comparison at `aa0f384` in
+  `prototypes/screen-playtest/stress/` and added its replay commands.
+  The renderer's local inputs and derived captures remain outside Git.
+- Java and Python checks compared 1,490 matched scenarios per variant.
+  Complete groups read correctly in 1,198/1,394 and 1,204/1,394 cases.
+  Both readers rejected all 96 incomplete or occluded groups. No wrong
+  identities were observed. The six additional reads occurred at 60°
+  with low light and partial glare.
+- JVM replay canceled a pending guess on card removal, replacement by
+  another group with the same or a different sum, and a dropped
+  confirmation. A new matching capture scored and restored its record.
+  Printed-card performance and Android camera delivery timing remain
+  unmeasured in this audit.

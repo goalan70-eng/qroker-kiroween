@@ -755,7 +755,14 @@ describe('3x3 boards with Distractor_Markers', () => {
       [{ dxMm: 0, dyMm: 0, rotationDeg: 0 }, { dxMm: 0, dyMm: 0, rotationDeg: 0 }],
       [{ dxMm: 0, dyMm: 0, rotationDeg: 0 }, { dxMm: 0.4, dyMm: -0.2, rotationDeg: 2 }],
     ];
-    const board = composeBoard(grid, {}, { errors: err, pxPerMm: 16, supersample: 4 });
+    // Keep the full board geometry and render the strip containing both raster sample points.
+    const regionMm = {
+      x0: Math.floor(B.cardWidthMm),
+      y0: Math.floor(B.cardHeightMm),
+      x1: Math.ceil(2 * B.cardWidthMm + 5),
+      y1: Math.ceil(B.cardHeightMm + 24),
+    };
+    const board = composeBoard(grid, {}, { errors: err, pxPerMm: 16, supersample: 4, regionMm });
     const info = board.cards[3] as BoardCardInfo;
     // top-left corner of the rotated card: centre + R(2 deg) * (-W/2, -H/2)
     const t = (2 * Math.PI) / 180;

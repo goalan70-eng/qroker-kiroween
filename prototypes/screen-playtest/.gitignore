@@ -1,0 +1,9 @@
+/inputs/*
+!/inputs/cards/
+/inputs/cards/*
+!/inputs/cards/*.svg
+/dist/
+/deliverables/
+/android-build/
+/evidence/
+__pycache__/

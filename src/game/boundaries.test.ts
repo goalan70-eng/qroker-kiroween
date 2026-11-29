@@ -96,12 +96,16 @@ export const UI_CONTROLLER_ALLOWED_CORE_MODULES: readonly string[] = [
 ];
 
 /**
- * The one other ui/ file with a special core import (task 18.1, design "Task 18 interaction contracts"): the pure
+ * The pure Guess input model has a narrow core import (task 18.1, design "Task 18 interaction contracts"): the
  * Guess input model calls `validateGuess` and reads `GUESS_MIN` and `GUESS_MAX` from `core/score` so that the 4..52
  * rule stays in one place. Same pattern as `controller.ts` importing `core/fragment-layout`; no other ui/ file may.
  */
 export const UI_GUESS_MODEL_FILE = "src/game/ui/guess-model.ts";
 export const UI_GUESS_MODEL_ALLOWED_CORE_MODULES: readonly string[] = [...UI_SCREEN_ALLOWED_CORE_MODULES, "score"];
+
+/** Setup reads the default score table and validates edits without reaching into the engine. */
+const UI_SETUP_MODEL_FILE = "src/game/ui/setup-model.ts";
+const UI_SETUP_MODEL_ALLOWED_CORE_MODULES = [...UI_SCREEN_ALLOWED_CORE_MODULES, "score", "geometry"];
 
 /** The ai/ modules the controller may import: the registry (design table) and the `AIStrategy` types. */
 export const UI_CONTROLLER_ALLOWED_AI_MODULES: readonly string[] = ["registry", "strategy"];
@@ -340,7 +344,9 @@ function uiAllowListProblem(file: string, specifier: string): string | undefined
     ? UI_CONTROLLER_ALLOWED_CORE_MODULES
     : file === UI_GUESS_MODEL_FILE
       ? UI_GUESS_MODEL_ALLOWED_CORE_MODULES
-      : UI_SCREEN_ALLOWED_CORE_MODULES;
+      : file === UI_SETUP_MODEL_FILE
+        ? UI_SETUP_MODEL_ALLOWED_CORE_MODULES
+        : UI_SCREEN_ALLOWED_CORE_MODULES;
   if (core !== null && coreList.includes(core[1] as string)) return undefined;
   const ai = /^src\/game\/ai\/([^/]+)$/.exec(resolved);
   if (controller && ai !== null && UI_CONTROLLER_ALLOWED_AI_MODULES.includes(ai[1] as string)) return undefined;
@@ -970,7 +976,7 @@ describe("rule: ui/ screens must not import core/state, engine, deck, replay, ru
   });
 });
 
-describe("rule: only ui/guess-model.ts (besides the controller) may import core/score (task 18.1)", () => {
+describe("rule: only the guess and setup models may import core/score", () => {
   const score = (depth: string): string => `import { validateGuess, GUESS_MIN, GUESS_MAX } from "${depth}core/score";`;
 
   it("lists core/types, core/view and core/score for the Guess model and nothing else", () => {
@@ -1006,13 +1012,13 @@ describe("rule: only ui/guess-model.ts (besides the controller) may import core/
     expect(UI_CONTROLLER_ALLOWED_CORE_MODULES).not.toContain("score");
     expect(rules(UI_CONTROLLER_FILE, score("../"))).toEqual(["ui-allow-list"]);
   });
-  it("the real guess-model.ts imports core/score, core/types and core/view only; no other real ui/ file imports core/score", () => {
+  it("the real guess-model.ts imports core/score, core/types and core/view only; only the setup model also imports core/score", () => {
     const specifiers = importSpecifiers(strip(readFileSync(join(REPO_ROOT, UI_GUESS_MODEL_FILE), "utf8"))).map((s) => s.value);
     expect([...new Set(specifiers)].sort()).toEqual(["../core/score", "../core/types", "../core/view"]);
     const files = listScannedFiles(REPO_ROOT).filter((f) => f.startsWith("src/game/ui/") && f !== UI_GUESS_MODEL_FILE);
     for (const file of files) {
       const found = importSpecifiers(strip(readFileSync(join(REPO_ROOT, file), "utf8"))).map((s) => s.value);
-      expect(found.filter((s) => /core\/score/.test(s)), file).toEqual([]);
+      expect(found.filter((s) => /core\/score/.test(s)), file).toEqual(file === UI_SETUP_MODEL_FILE ? ["../core/score"] : []);
     }
   });
 });

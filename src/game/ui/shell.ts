@@ -1,4 +1,4 @@
-// App shell (task 16.1, reduced in 19.4): the page header with the title and the language selector. The provisional-scoring
+// App shell (task 16.1, reduced in 19.4): the page header with the title and language controls. The provisional-scoring
 // banner and the "screens are not connected yet" notice of task 16.1 are gone: the composition host (screens/game.ts) shows
 // the one banner and the game screens. There is no Play button, no game and no camera here.
 //
@@ -14,12 +14,14 @@ import { detectLanguage, getLanguage, isLang, LANGUAGES, setLanguage, t } from '
 import type { Lang } from '../i18n';
 
 export interface ShellDeps {
-  /** `navigator.languages` (or `navigator.language`). Persistence of the choice is task 20; no saved value is read. */
+  /** Initial language candidates. The controller applies the saved preference when available. */
   readonly languages: readonly string[] | string | null | undefined;
   readonly doc: Document;
 }
 
 export interface ShellHandle {
+  readonly header: HTMLElement;
+  readonly languageRow: HTMLElement;
   /** The language selector element. */
   readonly select: HTMLSelectElement;
   /** Applies a language as if it had been chosen in the selector. */
@@ -86,5 +88,5 @@ export function mountShell(root: HTMLElement, deps: ShellDeps): ShellHandle {
   });
 
   applyLanguage(detectLanguage(deps.languages, null));
-  return { select, applyLanguage };
+  return { header: main, languageRow, select, applyLanguage };
 }

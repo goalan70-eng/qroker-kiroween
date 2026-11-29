@@ -23,16 +23,76 @@
   border: var(--stroke) solid var(--color-banner-border);
 }
 .reveal-code {
-  margin: var(--space-3) 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-areas: "cards title" "cards sum";
+  align-content: center;
+  gap: .2rem clamp(.65rem, 2vw, 1.5rem);
+  margin: .8rem 0;
+  padding: .85rem;
+  color: var(--felt);
+  background: var(--color-paper);
+  border: 1px solid var(--rule);
+  border-inline-start: .35rem solid var(--felt);
+}
+.reveal-code:not(:has(.reveal-cards)) { display: block; }
+.reveal-code-title {
+  grid-area: title;
+  align-self: end;
+  margin: 0;
+  font: bold 1.2rem var(--font-display);
+}
+.reveal-sum {
+  grid-area: sum;
+  margin: 0;
+  font-size: .875rem;
+}
+.reveal-sum strong {
+  display: block;
+  font: bold clamp(2rem, 4vw, 3.4rem)/1.1 var(--font-display);
+  color: var(--print-red);
 }
 .reveal-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  grid-area: cards;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.reveal-card .card-face--hand {
+  border-radius: 0;
+  --card-unit: clamp(2.75rem, 5vw, 3.4rem);
+  display: block;
+}
+/* Match the board's 5:7 pixel grid so adjacent rotated fragments meet on a raster edge. */
+@supports (width: round(nearest, 42px, 5px)) {
+  .reveal-card .card-face--hand {
+    inline-size: round(nearest, var(--card-unit), 5px);
+    block-size: calc(round(nearest, var(--card-unit), 5px) * var(--card-height-ratio));
+  }
+}
+.reveal-points caption, .scoreboard-table caption {
+  text-align: start;
+  font: bold 1.2rem var(--font-display);
+  color: var(--felt);
+  padding-block: .45rem;
+}
+.reveal-points thead, .scoreboard-table thead {
+  color: var(--stock);
+  background: var(--felt);
+}
+.reveal-points tbody tr, .scoreboard-table tbody tr { border-block-end: 1px solid var(--rule); }
+.score-stamp {
+  display: inline-block;
+  padding: .08rem .42rem;
+  border: 1px solid currentColor;
+  border-radius: .16rem;
+  color: var(--print-red);
+  font-weight: 750;
+}
+.score-stamp::before { content: '+'; }
 .reveal-points,
 .scoreboard-table {
   display: block;
@@ -52,6 +112,35 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+/* The mobile table shows all four players and the full round history without horizontal scrolling. */
+.round-score-sheet { display: none; }
+@media (max-width: 63.999rem), (hover: none) {
+  .reveal .reveal-points,
+  .end .end-batch-points { display: none; }
+  .round-score-sheet { display: grid; gap: .5rem; min-inline-size: 0; }
+  .round-scores {
+    display: table;
+    inline-size: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .round-scores caption {
+    padding-block: .3rem;
+    color: var(--felt);
+    font-weight: 700;
+    text-align: start;
+  }
+  .round-scores thead { color: var(--stock); background: var(--felt); }
+  .round-scores tr { border-block-end: 1px solid var(--rule); }
+  .round-scores :is(th, td) { padding: .24rem .14rem; text-align: center; overflow-wrap: anywhere; }
+  .round-scores th:first-child { inline-size: 28%; text-align: start; overflow-wrap: anywhere; }
+  .round-scores th.round-scores__total { inline-size: 15%; }
+  .round-scores__total { font-weight: 750; }
+  .round-scores td.round-scores__total { background: #e8eddd; }
+}
+
 .reveal-continue {
   box-sizing: border-box;
   min-inline-size: var(--touch-min);
@@ -73,7 +162,29 @@
 }
 .scoreboard-row.is-active {
   font-weight: 700;
-  box-shadow: inset var(--stroke-strong) 0 0 var(--color-ink);
+  background: #e8eddd;
+  box-shadow: inset var(--stroke-strong) 0 0 var(--felt);
+}
+.scoreboard {
+  padding: .65rem .85rem;
+  border: 1px solid #c0b796;
+  border-radius: .6rem;
+  background: var(--color-paper);
+}
+.scoreboard-table { display: table; width: 100%; overflow-wrap: anywhere; }
+.scoreboard-table th, .scoreboard-table td { padding: .35rem .48rem; }
+.scoreboard-kind { font-size: .82em; font-weight: 400; }
+.scoreboard-deck { margin: .6rem 0 0; font-size: .875rem; color: var(--felt); }
+.scoreboard-deck::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -.1em;
+  width: .72em;
+  height: 1em;
+  margin-inline: .1em .5em;
+  border-radius: 2px;
+  background: var(--print-red);
+  box-shadow: -2px 2px var(--color-paper), -3px 3px var(--print-red);
 }
 .scoreboard-active {
   margin-inline-start: var(--space-2);

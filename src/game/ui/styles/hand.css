@@ -15,9 +15,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: clamp(.5rem, 1.3vw, 1rem);
   margin: 0;
-  padding: var(--space-2) 0;
+  padding: .8rem 1rem 1rem;
+  border-radius: .7rem;
+  border: 1px solid #244b40;
+  color: var(--stock);
+  background: radial-gradient(ellipse at top left, #386958, var(--felt));
   font-family: var(--font-ui);
 }
 
@@ -25,7 +29,7 @@
   min-block-size: var(--touch-min);
   display: inline-flex;
   align-items: center;
-  color: var(--color-disabled-fg);
+  color: var(--stock);
 }
 
 .hand-card {
@@ -50,6 +54,16 @@
   display: block;
   pointer-events: none;
 }
+.hand .card-face--hand {
+  --card-unit: clamp(3.5rem, calc(var(--cell) + 1rem), 5rem);
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 30%));
+}
+.hand::before {
+  content: attr(aria-label) / "";
+  flex-basis: 100%;
+  font: bold 1rem/1.2 var(--font-display);
+}
+.hand-card:focus-visible { box-shadow: 0 0 0 5px var(--stock); }
 
 /* The drag source: only this class takes the touches of its own area. */
 .hand-card--draggable {
@@ -57,6 +71,21 @@
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
+}
+
+/* Scale the face inside the button; the hit area and neighbouring cards stay in place. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hand-card--draggable .hand-card__face {
+    transition: transform 150ms ease-out;
+  }
+
+  .hand-card--draggable:hover:not(:active) {
+    z-index: 2;
+  }
+
+  .hand-card--draggable:hover:not(:active) .hand-card__face {
+    transform: scale(1.07);
+  }
 }
 
 /* Selected: a solid ring inside the box and a bar at the bottom edge (shape cues, not colour alone). */

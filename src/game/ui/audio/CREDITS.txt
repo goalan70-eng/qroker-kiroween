@@ -1,0 +1,17 @@
+shuffle.wav and contact1.wav: Brian MacIntosh - Playing Card Sounds (CC0)
+https://opengameart.org/content/playing-card-sounds
+
+card-slide-4.ogg: Kenney - Casino Audio 1.1 (CC0)
+https://kenney.nl/assets/casino-audio
+
+code-complete.wav and reveal.wav were synthesized for QRoker without third-party audio samples.
+
+Default BGM intros and loops (bgm/01_the-grand-parlor-gambit.mp3 through bgm/07_controlled-madness.mp3):
+Created with Google Flow (matched intro and loop WAVs joined and encoded as MP3 for bundled web and offline playback):
+- 01_the-grand-parlor-gambit.mp3 ("The Grand Parlor Gambit")
+- 02_velvet-mind-games.mp3 ("Velvet Mind Games")
+- 03_bossa-de-strategia.mp3 ("Bossa de Strategia")
+- 04_reflections-in-the-parlor.mp3 ("Reflections in the Parlor")
+- 05_the-counter-gambit-tango.mp3 ("The Counter-Gambit Tango")
+- 06_the-mechanical-gambit.mp3 ("The Mechanical Gambit")
+- 07_controlled-madness.mp3 ("Controlled Madness")

@@ -19,7 +19,7 @@ This design implements `requirements.md` of this spec: the QRoker game engine an
 
 | ID | Decision | Rationale | Alternative | Flag |
 |----|----------|-----------|-------------|------|
-| D1 | Engine is a pure reducer `reduce(state, action) → Result` over a sealed `GameState`. Consumers read a `PlayerView` projection only. | Testable headless in Node. Makes illegal information access a type-level impossibility instead of a convention. | Class with mutable state and getters. | none |
+| D1 | Engine is a pure reducer `reduce(state, action) → Result` over a sealed `GameState`. AI decisions use the seat's `PlayerView`. Screens receive projected game data and separate presentation inputs. | Testable headless in Node. Keeps sealed engine state out of strategies and screens. | Class with mutable state and getters. | none |
 | D2 | DOM and CSS Grid, not Canvas. | 64 cells and at most 52 cards. Buttons give focus, keyboard, accessible names and large touch targets for free. CSS handles responsive layout and text scaling. happy-dom has no Canvas, so DOM is testable headless. | Canvas for drawing; needs hand-built hit testing, accessibility tree and text rendering. | none |
 | D3 | Vite as an explicit devDependency, no UI framework. | Provides dev server, ES module bundling and hashed assets with little configuration. Vite 8.3.8 is already present in `node_modules` as a transitive dependency of Vitest 5.1.0 (observed in this workspace), so adding it explicitly aligns versions. Task 16.1 must pin a version range that satisfies the Vitest peer range and verify it with `npm ls vite`. | tsc plus static files without a bundler (no dev server, no hashing). A UI framework (extra dependency, no need at this size). | **User decision** (OQ-7) |
 | D4 | `happy-dom` as a devDependency for UI smoke tests, selected per test file by a `// @vitest-environment happy-dom` docblock. The global Vitest environment stays `node`. | Light, fast, no change to `vitest.config.ts`, and no effect on `src/optical` tests. | jsdom (heavier). Playwright (real browsers, large download, deferred). | **User decision** (OQ-11) |
@@ -28,7 +28,7 @@ This design implements `requirements.md` of this spec: the QRoker game engine an
 | D7 | Public structures identify codes by `Quad_Key` (top-left cell notation), never by the sorted card-id `groupId`. | A sorted card-id string reveals the Hidden_Sum (IC-4). | Use `groupId` publicly (leaks in `OWNER_ONLY`). | none |
 | D8 | A second `tsconfig.game.json` adds the DOM library for `ui/` and `pwa/`. The root `tsconfig.json` excludes those two folders. | Keeps `src/optical` type checking unchanged and keeps DOM types out of `core/` and `ai/` at compile time. | Add `DOM` to the root `lib` (affects optical). | none |
 | D9 | Hand-written `sw.js` plus `scripts/build-sw.ts` that injects the file list and a content hash after `vite build`. | No extra dependency, small, and fully testable. | Workbox or a Vite PWA plugin (dependency). | none |
-| D10 | Identity_Visibility is an engine option, default `OWNER_ONLY`. | Makes the Guess a real inference (OQ-1) while keeping the approved text valid in `FACE_UP`. | One fixed mode. | **User decision** (OQ-1) |
+| D10 | Setup offers Normal (`OWNER_ONLY`, default) and Blind with two feedback choices. `FACE_UP` remains an engine value for legacy configurations. | Separates Board identity visibility from post-guess sum disclosure. | One fixed mode. | See the visibility table and OQ-1. |
 | D11 | Human placement goes through one UI-only `PlacementDraft` that two input paths fill: drag and drop of an own-Hand card, and position first then card. Only the explicit confirm action dispatches `PLACE`. The human `Rotation_Control` is offered only when a 180° rotation changes the printed fragment corners (clubs and spades). | One draft, one validation and one confirmation keep the two paths equivalent and make "no state change before confirmation" a property of one module. Hearts and diamonds have the same corner set at 0° and 180° in `FRAGMENT_LAYOUT`, so a rotation control for them would change nothing. The engine, the `Orientation` type, the AI and replay logs are unchanged (IC-12). | Card-first selection with an orientation toggle on every card (the earlier wording of requirement 13.3 and 13.4). | **Owner-directed update** (IC-11); not claimed as approved earlier |
 | D12 | Drag input uses Pointer Events in one small module (`ui/pointer-gesture.ts`), with the drop cell found by hit-testing the pointer coordinates. No drag-and-drop dependency. | One code path for mouse, touch and pen, and a pure gesture state machine that is testable without a browser. | The HTML Drag and Drop API or a drag-and-drop library. Revisit only if a real-device check shows that Pointer Events are insufficient; adding a dependency then needs a user decision. | **Owner-directed update** (IC-11) |
 
@@ -136,12 +136,12 @@ Rules enforced by the boundary test (task 1.3):
 ```mermaid
 stateDiagram-v2
     [*] --> PLACEMENT : newGame
-    PLACEMENT --> PLACEMENT : PLACE, no code, hand not empty (draw if due), turn advances
+    PLACEMENT --> PLACEMENT : PLACE, no code, hand not empty after the draw (draw if due), turn advances
     PLACEMENT --> GUESS_COLLECT : PLACE completes 1 or more codes
-    PLACEMENT --> ENDED : PLACE, no code, hand reaches 0 (bonus)
+    PLACEMENT --> ENDED : PLACE, no code, the draw takes the last card of the draw pile (Deck_Exhaustion_End; no bonus)
     GUESS_COLLECT --> GUESS_COLLECT : SUBMIT_GUESSES, not all 4 Seats yet
-    GUESS_COLLECT --> REVEAL : last SUBMIT_GUESSES, placer hand not empty
-    GUESS_COLLECT --> ENDED : last SUBMIT_GUESSES, placer hand is 0 (reveal then bonus)
+    GUESS_COLLECT --> REVEAL : last SUBMIT_GUESSES, neither end condition holds
+    GUESS_COLLECT --> ENDED : last SUBMIT_GUESSES, placer hand is 0 (reveal, then bonus) or code count is 5 or more (reveal, no bonus unless the hand is also 0)
     REVEAL --> PLACEMENT : ACK_REVEAL, turn advances
     ENDED --> [*]
 ```
@@ -206,7 +206,7 @@ export type ErrorCode =
 export interface ScoreConfig { readonly rewardByError: readonly number[]; readonly handEmptyBonus: number }
 export interface NamedScoreConfig { readonly id: string; readonly provisional: boolean; readonly config: ScoreConfig }
 
-export type IdentityVisibility = 'OWNER_ONLY' | 'FACE_UP';
+export type IdentityVisibility = 'OWNER_ONLY' | 'FACE_UP' | 'BLIND' | 'BLIND_SCORE_ONLY';
 export interface SeatConfig { readonly id: PlayerId; readonly kind: 'HUMAN' | 'AI'; readonly difficulty?: Difficulty; readonly name: string }
 export interface GameConfig {
   readonly rulesVersion: number;                // RULES_VERSION
@@ -283,12 +283,12 @@ The table is the one in the qroker-game design (Core Types and "Per-slot partici
 ```typescript
 export interface Deal {
   readonly neutral: readonly [CardId, CardId, CardId, CardId];     // D4, E4, D5, E5 in this order
-  readonly hands: Readonly<Record<PlayerId, readonly CardId[]>>;   // 4 cards each, in deal order
-  readonly deck: readonly CardId[];                                // 32 cards, top = last element
+  readonly hands: Readonly<Record<PlayerId, readonly CardId[]>>;   // 3 cards each (HAND_SIZE = 3), in deal order
+  readonly deck: readonly CardId[];                                // 36 cards (DECK_SIZE_AFTER_DEAL), top = last element
 }
 export function dealGame(seed: number): Deal;
 // shuffled = shuffle(ALL_CARDS, mulberry32(seed)); neutral = shuffled[0..3];
-// hand(Pk) = shuffled[4+4k .. 7+4k] for k = 0..3; deck = shuffled[20..51]
+// hand(Pk) = shuffled[4+3k .. 6+3k] for k = 0..3; deck = shuffled[16..51]
 export function drawTop(deck: readonly CardId[]): { card: CardId | null; deck: readonly CardId[] }; // null when empty
 ```
 
@@ -331,26 +331,27 @@ export function startingQuadIsExcluded(): true;  // documented: neutral quad is 
 ### DrawManager and TurnManager (`core/draw.ts`, `core/turn.ts`)
 
 ```typescript
-export function shouldDraw(player: PlayerId, firstPlacementDone: readonly PlayerId[], newCodes: number): boolean;
-// false if player not in firstPlacementDone (first placement exempt, qroker-game 3.5),
-// false if newCodes >= 1 (qroker-game 3.6), true otherwise
+export function shouldDraw(newCodes: number): boolean;
+// false if newCodes >= 1 (qroker-game 3.6), true otherwise. The same rule applies to every placement,
+// including each Seat's first (qroker-game 3.5 as amended). The earlier `firstPlacementDone` parameter,
+// `markFirstPlacement` and the `GameState.firstPlacementDone` field no longer exist.
 export function nextSeat(current: PlayerId): PlayerId;     // P0 -> P1 -> P2 -> P3 -> P0 (OQ-5)
 ```
 
-If `shouldDraw` is true and the deck is empty, `drawTop` returns `card: null` and the reducer leaves the hand unchanged (qroker-game 3.8).
+If `shouldDraw` is true, `drawTop` returns the top card. If that draw leaves the deck empty, the reducer ends the game at once at the current scores (Deck_Exhaustion_End, qroker-game 3.8), so `drawTop` is never called on an empty deck during play.
 
 ### ScoreEngine and Ranking (`core/score.ts`, `core/ranking.ts`)
 
 ```typescript
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 4;   // three-card rules (3-card Hands, 36-card deck, draw from the first placement, five-code limit, bonus only for an empty Hand) plus the deck-exhaustion ending; implemented by Codex. Version 3 is kept as history.
 export const DEV_PLACEHOLDER_SCORE_CONFIG: NamedScoreConfig = {
   id: 'DEV_PLACEHOLDER',
   provisional: true,
   config: {
-    // DEVELOPMENT PLACEHOLDER. Not a balance decision. Chosen only so that scores are visible and
-    // differ by accuracy during development. Final values are decided by simulation (open-decisions #7, milestone P3).
-    rewardByError: [6, 4, 3, 2, 1],
-    handEmptyBonus: 3,
+    // Owner-directed provisional revision, 2026-11-16, applied by Codex (not a Kiro execution).
+    // No balance claim; final balance remains subject to simulation (open-decisions #7, milestone P3).
+    rewardByError: [10, 5, 4, 3, 2, 1],
+    handEmptyBonus: 5,
   },
 };
 export function validateScoreConfig(c: ScoreConfig): Result<true>;      // INVALID_SCORE_CONFIG; rules in requirement 8.3
@@ -361,7 +362,7 @@ export interface RankEntry { readonly player: PlayerId; readonly score: number; 
 export function rankPlayers(scores: Readonly<Record<PlayerId, number>>): RankEntry[]; // competition ranking, order by rank then seat
 ```
 
-The numbers in `DEV_PLACEHOLDER_SCORE_CONFIG` are illustrative and live in exactly one place. No other module may contain a score value (checked by a scan test in task 6.1). The UI displays a "provisional scoring" banner whenever `scoreConfig.provisional` is true.
+The numbers in `DEV_PLACEHOLDER_SCORE_CONFIG` are owner-selected provisional defaults and live in exactly one place. No other module may contain a score value (checked by a scan test in task 6.1). The UI displays a "provisional scoring" banner whenever `scoreConfig.provisional` is true. Existing saves retain their serialized ScoreConfig; changing defaults does not change replay semantics or require a RULES_VERSION increment.
 
 ### GameState and Rules (`core/state.ts`, `core/rules.ts`)
 
@@ -372,13 +373,13 @@ export interface PendingBatch {
   readonly placer: PlayerId;
   readonly codes: readonly CompositeCodeResult[];
   readonly guesses: Readonly<Partial<Record<PlayerId, Readonly<Record<QuadKey, number>>>>>;   // SEALED
-  readonly endsGame: boolean;                    // placer hand reached 0 with this placement
+  readonly endsGame: boolean;                    // placer hand is empty after the draw step, OR scoredGroups.length >= COMPLETED_CODE_LIMIT (5) with this placement
 }
 
-export interface RevealRecord {                  // public once created
+export interface RevealRecord<Sum extends number | null = number> { // sealed records always have numeric sums
   readonly batchIndex: number;
   readonly placer: PlayerId;
-  readonly codes: readonly { quadKey: QuadKey; cards: readonly CardId[]; hiddenSum: number }[];
+  readonly codes: readonly { quadKey: QuadKey; cards: readonly CardId[]; hiddenSum: Sum }[];
   readonly perPlayer: readonly { player: PlayerId; earned: number; cumulative: number }[];   // no guess values
 }
 
@@ -390,7 +391,6 @@ export interface GameState {                     // SEALED: never leaves core/en
   readonly deck: readonly CardId[];
   readonly hands: Readonly<Record<PlayerId, readonly CardId[]>>;
   readonly turn: PlayerId;
-  readonly firstPlacementDone: readonly PlayerId[];
   readonly scoredGroups: readonly string[];      // sorted groupIds
   readonly revealedCards: readonly CardId[];     // cards of revealed codes (public)
   readonly pending: PendingBatch | null;
@@ -423,17 +423,17 @@ Processing of `PLACE` (all steps on a copy; the input is never mutated; any fail
 3. `validatePlacement` (orientation, bounds, empty, adjacent).
 4. Place; remove the card from the Hand; `placements += 1`.
 5. `codes = detect(board, pos, scoredGroups)`; add each `groupId` to `scoredGroups`.
-6. `draw = shouldDraw(player, firstPlacementDone, codes.length)`; add `player` to `firstPlacementDone`; if `draw`, `drawTop` and append to the Hand when a card exists.
-7. If `codes.length ≥ 1`: `phase = GUESS_COLLECT`, `pending = { placer, codes, guesses: {}, endsGame: hand.length === 0 }`.
-8. Else if the Hand is empty: add `handEmptyBonus` to the placer, set `bonusAwarded`, `phase = ENDED`.
+6. `draw = shouldDraw(codes.length)` (every placement, including each Seat's first); if `draw`, `drawTop` and append to the Hand when a card exists (a skipped draw on an empty deck leaves the Hand one card smaller). The Hand is evaluated for emptiness only AFTER this step.
+7. If `codes.length ≥ 1`: `phase = GUESS_COLLECT`, `pending = { placer, codes, guesses: {}, endsGame: hand.length === 0 || scoredGroups.length >= COMPLETED_CODE_LIMIT }`. `scoredGroups` already includes the groupIds of this placement's new codes, so the count is the shared Completed_Code_Count after this placement (the starting neutral group is not in it).
+8. Else if the draw took the last card of the draw pile (`deck` empty): `phase = ENDED` at the current scores, no bonus (Deck_Exhaustion_End). A code-free placement cannot leave its placer's Hand empty, because the draw step gives that Hand a card while the deck has one.
 9. Else `turn = nextSeat(turn)`.
 10. Append the action to `log`.
 
-Processing of `SUBMIT_GUESSES`: phase must be `GUESS_COLLECT`; every Guess is validated with `validateGuess`; keys must equal the batch Quad_Keys exactly (`GUESS_KEYS_MISMATCH`); a second submission by the same Seat → `DUPLICATE_SUBMISSION`. When all 4 Seats have submitted: compute earned score per Seat as the sum over codes of `score(guess, hiddenSum, config)`, add to `scores`, append a `RevealRecord` (no guesses) to `history` and `lastReveal`, add the cards of the codes to `revealedCards`, clear `pending`. If `endsGame`: add `handEmptyBonus` to the placer, set `bonusAwarded`, `phase = ENDED`; else `phase = REVEAL`.
+Processing of `SUBMIT_GUESSES`: phase must be `GUESS_COLLECT`; every Guess is validated with `validateGuess`; keys must equal the batch Quad_Keys exactly (`GUESS_KEYS_MISMATCH`); a second submission by the same Seat → `DUPLICATE_SUBMISSION`. When all 4 Seats have submitted: compute earned score per Seat as the sum over codes of `score(guess, hiddenSum, config)`, add to `scores`, append a `RevealRecord` (no guesses) to `history` and `lastReveal`, add the cards of the codes to `revealedCards`, clear `pending`. If `endsGame`: set `phase = ENDED`; add `handEmptyBonus` to the placer and set `bonusAwarded` only when the placer's Hand is empty (so a code-limit-only ending has `bonusAwarded = null`, and an ending where both conditions hold awards the bonus once); else `phase = REVEAL`. The batch is always scored in full before `ENDED`, whatever count it reaches.
 
 Processing of `ACK_REVEAL`: phase must be `REVEAL`; set `phase = PLACEMENT`, `turn = nextSeat(placer)`.
 
-Termination argument: every accepted `PLACE` adds one card to a Board that holds at most 52 cards, and 4 are Neutral, so at most 48 `PLACE` Actions exist. The game ends at the latest when all non-Neutral cards are placed, because the Seat that places the last card of its Hand reaches 0. A legal cell always exists (see Board). Guess collection and reveal terminate because exactly 4 submissions are required and `ACK_REVEAL` is a single step.
+Termination argument: every accepted `PLACE` adds one card to a Board that holds at most 52 cards, and 4 are Neutral, so at most 48 `PLACE` Actions exist. The game ends at the latest when the draw pile is exhausted (a draw takes its last card, Deck_Exhaustion_End), and earlier when a code-completing placement empties a Hand or the shared code count reaches five. A legal cell always exists (see Board). Guess collection and reveal terminate because exactly 4 submissions are required and `ACK_REVEAL` is a single step.
 
 ### ViewProjector and PlayerView (`core/view.ts`)
 
@@ -454,8 +454,8 @@ export interface PlayerView {
   readonly pendingQuadKeys: readonly QuadKey[];                   // codes awaiting Guesses (positions only)
   readonly guessSubmitted: Readonly<Record<PlayerId, boolean>>;
   readonly myGuesses: Readonly<Record<QuadKey, number>> | null;  // the viewer's own submission only
-  readonly lastReveal: RevealRecord | null;
-  readonly history: readonly RevealRecord[];
+  readonly lastReveal: RevealRecord<number | null> | null;
+  readonly history: readonly RevealRecord<number | null>[];
   readonly ranking: readonly RankEntry[] | null;                  // set when phase is ENDED
 }
 // NOT in PlayerView: seed, deck contents/order, other Hands, other Seats' guesses, hiddenSum of a pending code,
@@ -466,14 +466,18 @@ export function unseenCards(view: PlayerView): CardId[];          // ALL_CARDS m
 export function legalCellsFor(view: PlayerView): GridPosition[];  // pure helper over the view's board occupancy
 ```
 
-Visibility rule for `CellView.card`:
+Visibility in `PlayerView` after projection by `core/view.ts`:
 
-| Cell | `OWNER_ONLY` | `FACE_UP` |
-|------|--------------|-----------|
-| Neutral_Card | visible to all | visible to all |
-| Card placed by the viewer | visible | visible |
-| Card of another Seat, code not yet revealed | `null` | visible |
-| Card of a revealed code (in `revealedCards`) | visible to all | visible to all |
+| Information | Normal (`OWNER_ONLY`) | `BLIND` | `BLIND_SCORE_ONLY` | Legacy `FACE_UP` |
+|---|---|---|---|---|
+| Central four / viewer's own placed cards | face up | hidden | hidden | face up |
+| Other seats' placed cards before reveal | hidden | hidden | hidden | face up |
+| Cards of each scored code on the board and in the reveal | all four | hidden | hidden | all four |
+| Sum of each scored code | shown | shown | hidden | shown |
+
+In all modes the viewer sees their own hand, occupied cells, owners and orientations. The view also supplies batch points and cumulative scores for every seat. `copyReveal` projects both `lastReveal` and each `history` entry, including at game end. It returns `cards: []` in Blind and `hiddenSum: null` in scores-only Blind. The sealed record retains all four cards and the numeric sum for scoring.
+
+On the game screen, outside a pass-device gate, the controller separately builds `TableBacks` from `backArt(card)` for occupied cells, seat hands and the top card of the deck. These card-specific asset URLs render the printed marks, so a human can inspect a back, including in the board magnifier. The artwork is not a secrecy guarantee. A hidden `CellView` contains no CardId or marker-corner mask. Production AI receives neither `TableBacks` nor its artwork mapping.
 
 The seed is not in the view because a Seed determines the whole deal. The UI keeps the Seed in its own application model for display.
 
@@ -494,7 +498,7 @@ export interface SchematicSlot { readonly slot: Slot; readonly card: CardId; rea
 export function schematicModel(cards: readonly [CardId, CardId, CardId, CardId], orientations: readonly [Orientation, Orientation, Orientation, Orientation]): readonly SchematicSlot[]; // order TL, TR, BL, BR
 ```
 
-The view component draws each slot as a small square with dots at `fragmentCorners` and a ring at `inward`. It is available for revealed codes and, in `OWNER_ONLY` mode, for codes whose four cards are all visible to the viewer. It does not draw optical pixel patterns (D6).
+The view component draws each slot as a small square with dots at `fragmentCorners` and a ring at `inward`. A schematic requiring card identities may be shown only when all four cards are visible to the viewer. It does not draw optical pixel patterns (D6).
 
 ### AI Strategies (`ai/`)
 
@@ -520,7 +524,7 @@ The three strategies. Each has a documented `WORK_BUDGET` constant (maximum cand
 | `ADVANCED` (HeuristicStrategy) | Scores each candidate by the quads that contain the cell: a complete quad whose members are known valid scores `W_COMPLETE`; a complete quad with hidden members scores `W_COMPLETE` times the product of the probabilities that each hidden member is valid for its slot and orientation (fraction of unseen cards whose suit is valid, from `validOrientations`); quads with 2 or 3 filled cells and a valid placed card score `W_PARTIAL[k]`. Picks the maximum. | Sum of the known cards of the code plus, for each hidden card, the mean Card_Value of the unseen cards whose suit is valid for the slot and orientation, rounded and clamped to 4..52. | P1 |
 | `EXPERT` (BayesianStrategy) | The `ADVANCED` evaluation with probabilities from the posterior, plus a penalty `W_GIVE` for placements that leave a 3-filled quad that the next Seats are likely to complete (tuning hooks in `params.ts`). | For each hidden card of the code, the candidates are the unseen cards whose suit is valid for the slot and orientation (the code is public, so validity is known). The posterior over the hidden sum is the distribution of sums over distinct assignments, enumerated exactly when the product of candidate counts is at most `MAX_ENUMERATION`, otherwise estimated from `POSTERIOR_SAMPLES` seeded samples. The Guess is the integer g in 4..52 that maximizes `Σ_s P(s)·score(g, s, scoreConfig)`; ties go to the g nearest the posterior mean, then the lower g. | P2 |
 
-Stated approximation of `EXPERT`: the posterior treats the hidden cards of one code as drawn without replacement from the unseen pool and ignores other hidden Board cards outside the code. This is a modeling simplification and no accuracy claim is made. Under `FACE_UP` every card is known and all tiers compute the exact sum.
+Stated approximation of `EXPERT`: the posterior treats the hidden cards of one code as drawn without replacement from the unseen pool and ignores other hidden Board cards outside the code. This is a modeling simplification and no accuracy claim is made. In legacy `FACE_UP` the four board identities are available to the strategy.
 
 Placement-time budgets: with at most about 8 Hand cards, at most 56 legal cells and 2 orientations, a full enumeration is a few hundred candidates, and the budget constant is set above that. The measured decision time is recorded by a test and checked against 3000 ms (requirement 11.5); no speed claim is made in this document.
 
@@ -551,7 +555,7 @@ export interface GameSimulator { run(c: SimulationConfig): SimulationResult; run
 
 ```typescript
 export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
-export const SAVE_KEY = 'qroker.practice.save';
+export const SAVE_KEY = 'qroker.practice.save.rules4';   // RULES_VERSION 4 slot. The RULES_VERSION 3 slot 'qroker.practice.save.rules3' is never read, migrated, overwritten or deleted. The earlier four-card build used 'qroker.practice.save'; the current build never reads, migrates, overwrites or deletes that slot (requirement 18 Criterion 9). saveVersion and rulesVersion stay separate.
 export const PREFS_KEY = 'qroker.practice.prefs';
 export const SAVE_FORMAT = 'qroker-save';
 export const SAVE_VERSION = 1;
@@ -620,8 +624,8 @@ Behavior:
 - Placement flow (owner-directed update, IC-11; supersedes the earlier card-first flow with an orientation toggle for every card): two input paths fill one `PlacementDraft`. Path A, drag and drop: drag an own-Hand card onto a legal cell. Path B, position first: select a legal empty cell, keep it selected, then select a Hand card (card-first selection stays allowed, not required). Both paths show the preview, the `Rotation_Control` only for clubs and spades, "Confirm placement" ("배치 확정") and "Cancel" ("취소"), and only the confirm action sends `PLACE`. Legality comes from `legalCellsFor(view)`; the message for an illegal cell comes from the engine through `controller.explainTarget` (see "Placement interaction"). Nothing in the draft changes the `GameState`.
 - Gate flow (only when 2 or more human Seats): when the Seat to show changes from one human Seat to another, the DOM of the previous Seat's private area is removed, the gate is shown, and the next Seat's content is rendered only after "I am ready". AI Seats never need a gate because their information is never rendered. Gate sequencing model and scope: see "Task 18 interaction contracts". Seat-to-show, the controller-owned gate and the composition host: see "Task 19.4 composition contracts".
 - Guess flow: AI Seats submit immediately in the controller. Each human Seat in seat order sees (gate) → one numeric input per code, labelled with the code's Quad_Key and a Board highlight → submit. No Hidden_Sum is on screen. After the last submission the reveal screen shows `lastReveal`. Input parsing, stale-form and privacy rules: see "Task 18 interaction contracts".
-- Reveal screen: per code the 4 cards face up, the Hidden_Sum, and optionally the Schematic_Code_View; a table of earned and cumulative scores per Seat; a continue button that sends `ACK_REVEAL` (or moves to the final screen when `phase = ENDED`). View model, scoreboard and the PLACE boundary of `handlers.dispatch`: see "Task 18 interaction contracts".
-- End screen: ranking with shared ranks, final scores, all `history` records with Hidden_Sum details, buttons "rematch" (new seed), "replay same seed", "new setup".
+- Reveal screen: per code the Quad_Key and the cards and sum allowed by the visibility table; a table of earned and cumulative scores per Seat; a continue button that sends `ACK_REVEAL` (or moves to the final screen when `phase = ENDED`). View model, scoreboard and the PLACE boundary of `handlers.dispatch`: see "Task 18 interaction contracts".
+- End screen: ranking with shared ranks, final scores, all `history` records with the same disclosure as the live reveal, buttons "rematch" (new seed), "replay same seed", "new setup".
 - Banner: shown on every game screen while `rules.scoreConfig.provisional` (model flag in "Task 18 interaction contracts").
 
 Accessibility and styling:
@@ -877,7 +881,7 @@ export interface GuessFormToken { readonly viewer: PlayerId; readonly actionCoun
 ```typescript
 export interface RevealViewModel {                                 // built from view.lastReveal and view.rules only; no guess field
   readonly batchIndex: number; readonly placer: { readonly id: PlayerId; readonly name: string };
-  readonly codes: readonly { readonly quadKey: QuadKey; readonly cards: readonly CardId[]; readonly hiddenSum: number }[];
+  readonly codes: readonly { readonly quadKey: QuadKey; readonly cards: readonly CardId[]; readonly hiddenSum: number | null }[];
   readonly seats: readonly { readonly id: PlayerId; readonly name: string; readonly earned: number; readonly cumulative: number }[];
   readonly canContinue: boolean;                                   // view.phase === 'REVEAL'
 }
@@ -889,7 +893,7 @@ export interface ScoreboardModel {
 export function buildScoreboardModel(view: PlayerView): ScoreboardModel;
 ```
 
-- Reveal: per code it shows the Quad_Key, the card identities the record currently supplies (the existing four-card contract is rendered as is; the one-card versus four-card product policy stays open and is not decided here), the Hidden_Sum, and the earned and cumulative points per Seat. The model has no Guess field in its type (type-level test on `keyof`) and no Guess in its value (a scan of the serialized model against the Guesses submitted in the test game).
+- Reveal: the model copies each Quad_Key, `cards` and `hiddenSum` from the projected record. The renderer skips an absent sum and draws only the supplied cards. It always shows earned and cumulative points per Seat. The model contains no Guess field.
 - Continue control: sends `ACK_REVEAL` through `handlers.dispatch` once. It captures `actionCount` and does nothing when it changed or after the first activation (double acknowledgement prevented). It is the public continuation. When `phase` is `ENDED` the screen offers no ACK; the final screen is task 19.2.
 - Scoreboard: an accessible table with a caption, column headers and row headers (`scope`), built from `PlayerView` only. Columns: Seat name, cumulative score, current Hand count, and the active Seat marked by a visually distinct, non-color-only marker (a text or glyph plus a class). The remaining deck count and the provisional-scoring banner (driven by `rules.scoreConfig.provisional`, with no point value in its text) are shown with it. Labels exist in Korean and English.
 
@@ -912,7 +916,7 @@ Contracts for task 19.4, which composes the screens of tasks 17 to 19.3 into the
 
 - The controller computes the gate with the existing pure `nextGate` (policy unchanged, in particular no gate when the next private Seat equals the last private Seat). `lastPrivateSeat` and `acknowledgedSeat` live in the controller closure; no second state system. A new additive allow-list entry in `boundaries.test.ts` lets `ui/controller.ts` (that file only) import `nextGate` and the `GateModel` type from `ui/screens/privacy-gate.ts`, the same pattern as the `core/fragment-layout` entry of task 17.4.
 - `AppModel` gets `gate: { forSeat: PlayerId; name: string; purpose: GatePurpose } | null`: public data only (the same fields as `GateModel`). It replaces the `gate: { forSeat; reason: 'GUESS' | 'TURN' }` of the earlier sketch. While `gate` is not null, `viewer` is null. The controller invalidates the draft and the Guess form under the existing invalidation rules whenever `viewer` changes.
-- `RenderInput.view` stays `viewFor(state, model.viewer)` and is null whenever `model.viewer` is null, so in a multi-human game a screen cannot render a private view during a gate or an AI turn by construction. Gap found while writing this section: the reveal, end and scoreboard components take a `PlayerView`, so they need one when `viewer` is null. `RenderInput.publicView: PlayerView | null` is non-null only in a multi-human game while a game runs and `viewer` is null. The controller builds it from the view of the first human Seat with `myHand` empty, `myGuesses` null, and every board cell identity cleared unless that identity is visible in the views of all four Seats (Neutral and revealed cards, or every card in `FACE_UP`). It contains no private data by construction; a test serializes it and searches for the Hands, Guesses and owner-only identities of the test game. The host passes it only to the scoreboard, banner, Seed line, status line, reveal and end components, and to a read-only Board (no draft, no legal-cell marks) while an AI Seat acts. It never passes it to the Hand or the Guess form.
+- `RenderInput.view` stays `viewFor(state, model.viewer)` and is null whenever `model.viewer` is null, so in a multi-human game a screen cannot render a private view during a gate or an AI turn by construction. Gap found while writing this section: the reveal, end and scoreboard components take a `PlayerView`, so they need one when `viewer` is null. `RenderInput.publicView: PlayerView | null` is non-null only in a multi-human game while a game runs and `viewer` is null. The controller builds it from the view of the first human Seat with `myHand` empty, `myGuesses` null, and every board cell identity cleared unless that identity is visible in the views of all four Seats (Neutral and revealed cards in Normal, all cards in legacy `FACE_UP`, no cards in Blind). It contains no private data by construction; a test serializes it and searches for the Hands, Guesses and owner-only identities of the test game. The host passes it only to the scoreboard, banner, Seed line, status line, reveal and end components, and to a read-only Board (no draft, no legal-cell marks) while an AI Seat acts. It never passes it to the Hand or the Guess form.
 - New handler `acknowledgeGate(ack: { forSeat: PlayerId; purpose: GatePurpose; actionCount: number }): OpResult`, with the new reason `'STALE_GATE'`. It is single use and guarded: it does nothing and returns `STALE_GATE` unless `model.gate` still equals `(forSeat, purpose)` and `model.actionCount` equals `ack.actionCount`; it returns `DISPOSED` or `BUSY` as the other handlers do and does nothing for a wrong Seat or an older game epoch. On success it sets `viewer` to the gate's Seat, sets `lastPrivateSeat`, `acknowledgedSeat` and `gate = null`, and clears the draft and the forms through the invalidation rules. `acknowledgedSeat` is cleared when another Seat's private view is rendered. The `PrivacyGate` component passes the same binding it already uses.
 - Guess forms and AI submissions: the existing `GuessFormToken` rule is kept (a changed `actionCount` makes a form stale). The host therefore mounts a Guess form only when every AI Seat of the batch already has `guessSubmitted` true (public flags), and shows the AI status text until then. No AI submission can then be accepted while a form is open, so AI submissions never invalidate an active human Guess form. This also applies with one human Seat, where the controller itself is unchanged.
 
@@ -1042,12 +1046,12 @@ Evidence class: real Chromium with an emulated viewport (class 2/3), recorded wi
 
 ```json
 {
-  "format": "qroker-save", "saveVersion": 1, "rulesVersion": 1,
+  "format": "qroker-save", "saveVersion": 1, "rulesVersion": 4,
   "savedAtIso": "2026-01-01T00:00:00.000Z",
   "seed": 123456789,
-  "config": { "rulesVersion": 1, "identityVisibility": "OWNER_ONLY",
+  "config": { "rulesVersion": 4, "identityVisibility": "OWNER_ONLY",
               "scoreConfig": { "id": "DEV_PLACEHOLDER", "provisional": true,
-                               "config": { "rewardByError": [6, 4, 3, 2, 1], "handEmptyBonus": 3 } },
+                               "config": { "rewardByError": [10, 5, 4, 3, 2, 1], "handEmptyBonus": 5 } },
               "seats": [ { "id": "P0", "kind": "HUMAN", "name": "You" }, { "id": "P1", "kind": "AI", "difficulty": "BEGINNER", "name": "AI 1" } ] },
   "actions": [ { "type": "PLACE", "player": "P0", "card": "H-7", "pos": { "row": 2, "col": 3 }, "orientation": 0 } ]
 }
@@ -1061,7 +1065,8 @@ Evidence class: real Chromium with an emulated viewport (class 2/3), recorded wi
 - `cardCount(board) = placements + 4`.
 - `scoredGroups` has no duplicates and `scoredGroups.length` equals the number of codes ever revealed or pending.
 - `phase = GUESS_COLLECT ⇔ pending ≠ null`.
-- `phase = ENDED ⇒ bonusAwarded ≠ null` and the Seat `bonusAwarded` has an empty Hand.
+- `phase = ENDED` and some Seat has an empty Hand ⇒ `bonusAwarded` is that Seat. `phase = ENDED` with no empty Hand (a code-limit-only ending, `scoredGroups.length ≥ 5`) or with an empty draw pile (Deck_Exhaustion_End) ⇒ `bonusAwarded = null`. `bonusAwarded ≠ null` ⇒ `phase = ENDED` and that Seat has an empty Hand. (The earlier invariant "every ended game has a bonus recipient" no longer holds.)
+- `scoredGroups.length ≥ 5` and `phase ≠ ENDED` is possible only in `GUESS_COLLECT` (the batch that reached the limit is still pending). `REVEAL` never has `scoredGroups.length ≥ 5`, and an `ENDED` state reached by the code limit has every code of the last batch in `history`.
 
 ### Deviations from the qroker-game Design
 
@@ -1103,7 +1108,7 @@ Testing by properties applies to the engine, the AI strategies, the persistence 
 
 ### Property 4: Deterministic deal partition
 
-*For any* Seed and valid configuration, `newGame` returns deeply equal states on two calls; the 4 Neutral_Cards are on D4, E4, D5 and E5; each of the 4 Hands has 4 cards; the deck has 32 cards; the 20 dealt cards (neutral plus Hands) are pairwise distinct; and neutral, Hands and deck together equal the 52-card catalog exactly.
+*For any* Seed and valid configuration, `newGame` returns deeply equal states on two calls; the 4 Neutral_Cards are on D4, E4, D5 and E5; each of the 4 Hands has 3 cards; the deck has 36 cards; the 16 dealt cards (neutral plus Hands) are pairwise distinct; and neutral, Hands and deck together equal the 52-card catalog exactly.
 
 **Validates: Requirements 2.2, 2.3, 2.4, 5.7** (qroker-game Property 7)
 
@@ -1151,15 +1156,15 @@ Testing by properties applies to the engine, the AI strategies, the persistence 
 
 ### Property 12: Draw rule
 
-*For any* reachable state and any accepted `PLACE`: if it is the Seat's first placement, the Hand size afterwards is the Hand size before minus 1; otherwise if the placement forms at least one new code, the Hand size afterwards is the size before minus 1; otherwise the Hand size afterwards equals the size before when the deck was non-empty (one card drawn from the top of the deck) and equals the size before minus 1 when the deck was empty; and the phase is `GUESS_COLLECT` if and only if at least one new code was formed.
+*For any* reachable state and any accepted `PLACE`, including a Seat's first placement: if the placement forms at least one new code, the Hand size afterwards is the size before minus 1 (no draw); otherwise the Hand size afterwards equals the size before when the deck was non-empty (one card drawn from the top of the deck, including on the first placement) and, when the draw takes the last card of the draw pile, the phase is `ENDED` at once at the current scores; and the phase is `GUESS_COLLECT` if and only if at least one new code was formed. In particular, a Seat that places its last card without a code, with a non-empty deck, holds one card and the game does not end.
 
 **Validates: Requirements 6.3, 6.4, 6.5, 6.6, 7.9** (qroker-game Property 10)
 
 ### Property 13: Conservation invariants under random legal play
 
-*For any* Seed and any sequence of legal Actions chosen by a random legal player, after every accepted Action the deck, Board and Hands together hold exactly the 52 catalog cards without duplicates, `cardCount(board) = placements + 4`, `scoredGroups` has no duplicates, and `phase = GUESS_COLLECT` if and only if `pending` is non-null.
+*For any* Seed and any sequence of legal Actions chosen by a random legal player, after every accepted Action the deck, Board and Hands together hold exactly the 52 catalog cards without duplicates, `cardCount(board) = placements + 4`, `scoredGroups` has no duplicates, `phase = GUESS_COLLECT` if and only if `pending` is non-null, and `bonusAwarded` is non-null only in an `ENDED` state whose awarded Seat has an empty Hand (a code-limit-only `ENDED` state has `bonusAwarded = null`).
 
-**Validates: Requirements 6.7, 3.7**
+**Validates: Requirements 6.7, 3.7, 9.10**
 
 ### Property 14: Action authorization
 
@@ -1181,7 +1186,7 @@ Testing by properties applies to the engine, the AI strategies, the persistence 
 
 ### Property 17: Simultaneous reveal
 
-*For any* Prediction_Batch and any submission order of the 4 Seats, the resulting state (scores, `lastReveal`, `history`) is identical; the `RevealRecord` contains for each code the Hidden_Sum, the 4 card identities and its Quad_Key; each Seat's `earned` equals the sum over codes of `score(guess, hiddenSum, config)` and nothing else (no completion bonus); and the record contains no Guess value.
+*For any* Prediction_Batch and any submission order of the 4 Seats, the resulting state (scores, `lastReveal`, `history`) is identical; the sealed `RevealRecord` contains for each code the Hidden_Sum, the 4 card identities and its Quad_Key; each Seat's `earned` equals the sum over codes of `score(guess, hiddenSum, config)` and nothing else (no completion bonus); and the record contains no Guess value.
 
 **Validates: Requirements 7.6, 7.7, 8.6, 8.7** (qroker-game Property 6)
 
@@ -1193,9 +1198,24 @@ Testing by properties applies to the engine, the AI strategies, the persistence 
 
 ### Property 19: Hand-empty bonus and game end ordering
 
-*For any* complete game reached by legal play, the phase is `ENDED`, `handEmptyBonus` has been added exactly once, to the Seat whose Hand is empty (`bonusAwarded`), after every Guess of the last batch has been scored; and every Seat's final Score equals the sum of its prediction scores plus the bonus when awarded.
+*For any* complete game reached by legal play, the phase is `ENDED` and every Guess of the last batch has been scored (the whole batch, never truncated at five codes). If a Seat's Hand is empty, `handEmptyBonus` has been added exactly once, to that Seat (`bonusAwarded`), after the last batch; if no Hand is empty (a code-limit-only ending, `scoredGroups.length ≥ 5`, or a Deck_Exhaustion_End), no bonus was added and `bonusAwarded = null`; if both hold, the bonus was added once. Every Seat's final Score equals the sum of its prediction scores plus the bonus when awarded. A game with four previous codes and a placement that creates two more finishes with six codes in `history`.
 
-**Validates: Requirements 8.8, 9.1, 9.3**
+**Validates: Requirements 8.8, 9.1, 9.3, 9.8, 9.9, 9.10**
+
+### Property 19a: Code limit, shared counter and end-condition table
+
+*For any* reachable state, the game ends if and only if, after the draw step of an accepted `PLACE` (and after its batch is fully scored when it forms codes), the placer's Hand is empty or `scoredGroups.length ≥ 5`; guesses, reveals and acknowledgements never change `scoredGroups`; the starting neutral group is never in `scoredGroups`. The reference table (each row is a fixture):
+
+| Situation | Expected result |
+|---|---|
+| First placement creates no code, deck has cards | Draw one; the Seat still holds 3 cards |
+| Last Hand card creates no code, deck has cards | Draw one before the end check; the Seat holds 1 card; the game continues |
+| Non-code placement whose draw takes the last pile card | Drawn card kept; `ENDED` at once at the current scores, no bonus (Deck_Exhaustion_End) |
+| Code-completing placement with one card still in the pile | Batch scored normally; no draw; `GUESS_COLLECT`, then the game continues |
+| Fifth code reached, placer still has cards | All four Seats guess every code of the batch; batch scored; `ENDED`; `bonusAwarded = null` |
+| Four codes before, two new codes, placer empties the Hand | Both new codes scored, six codes, `ENDED`, bonus awarded once |
+
+**Validates: Requirements 6.3, 6.4, 6.6, 9.1, 9.8, 9.9, 9.10, 9.11**
 
 ### Property 20: Ranking
 
@@ -1309,9 +1329,9 @@ The Korean strings for the last 12 rows are new texts proposed by this design; t
 | Offline | Non-blocking notice "offline". |
 | AI strategy throws (a bug) | The controller logs to the console, the game screen shows a generic error notice, and the game is kept at the last valid state so that the user can save or abandon. The headless E2E test fails on any such throw. |
 
-### Deck Exhaustion
+### Deck Exhaustion (Deck_Exhaustion_End)
 
-`drawTop` returns `card: null`; the reducer keeps the Hand unchanged (qroker-game Requirement 3.8). The game continues until some Seat's Hand reaches 0.
+A draw that takes the last card of the draw pile gives that card to the drawing Seat, and the phase becomes `ENDED` at once at the current scores (qroker-game Requirement 3.8; playable Requirement 9 Criterion 3). No bonus is awarded. The game otherwise ends when a code-completing placement empties a Hand (Requirement 9 Criterion 1) or the shared Completed_Code_Count reaches five (Requirement 9 Criterion 8).
 
 ### Game State Recovery
 
@@ -1332,7 +1352,7 @@ Saves are replay logs (Requirement 18). A replay rejection or a version mismatch
 
 - `arbSeed`: `fc.integer({ min: 0, max: 0xffffffff })`.
 - `arbCard`: `fc.constantFrom(...ALL_CARDS)`; `arbFourDistinctCards`: `fc.uniqueArray(arbCard, { minLength: 4, maxLength: 4 })`.
-- `arbConfig`: valid configurations with random AI difficulties and both Identity_Visibility values.
+- `arbConfig`: valid configurations with random AI difficulties and the supported Identity_Visibility values.
 - `arbReachableState`: derives a state by applying a generated number of steps of a random legal player (`randomLegalAction(state, rng)`) to `newGame`. This avoids hand-constructing states and keeps every generated state reachable.
 - `arbBoard`: boards produced by repeated legal placements from the starting 2×2.
 - `arbHiddenPerturbation(state, viewer)`: returns a state that agrees with `state` on everything visible to `viewer` and differs in other Hands, deck order, other Seats' pending Guesses and hidden identities (by permuting the unseen cards consistently across those zones).
@@ -1343,7 +1363,7 @@ Saves are replay logs (Requirement 18). A replay rejection or a version mismatch
 - Golden deal: seed `1` (and one more fixed seed) with the exact initial neutral cards, Hands and deck top, recorded when the implementation is first written.
 - Fragment table: 4 suits × 2 orientations against the table in this design; Inward_Corner table; parity test with `src/optical/fragments.ts` (test-only).
 - Detection fixtures: the valid and invalid examples of qroker-game Requirement 14.4 (♥ at TL valid, ♣ at TL valid, ♠ at BL at 0° invalid, ♦ at TL invalid).
-- Reducer scenarios: a first placement that completes a code (no draw, guess phase), a non-first placement without a code (draw), a placement with two codes (one batch with two Quad_Keys), a placement that empties the Hand with a code (reveal then `ENDED` with bonus), deck exhaustion.
+- Reducer scenarios: a first placement that completes a code (no draw, guess phase), a first placement without a code (draw from the first placement, Hand still 3), a later placement without a code (draw), a placement with two codes (one batch with two Quad_Keys), a placement that empties the Hand with a code (reveal then `ENDED` with bonus), a placement without a code whose draw takes the last pile card (`ENDED` at once, no bonus; Deck_Exhaustion_End), a code-completing placement with one card still in the pile (scored normally, game continues), a fifth code with a non-empty Hand (`ENDED`, no bonus), four codes plus a two-code placement that empties the Hand (six codes, bonus once), deck exhaustion. The table of Property 19a lists the expected results. Evidence status: these scenarios are specified here; the implementation and its tests were changed by Codex and have not been re-run by Kiro.
 - Score fixtures: table boundaries e = length − 1, length, length + 1.
 - AI: registry has 3 ids, each with Korean and English labels; Work_Budget constants exist; recorded decision times per tier (fail above 3000 ms).
 - Boundary and scan tests (task 1.3): imports and banned globals, score-constant scan, network API scan. Extended by task 17.4: `ui/controller.ts` may import `core/fragment-layout`, every other `ui/` file may not; a fixture shows that a screen-class file importing `core/fragment-layout` fails.

@@ -345,27 +345,28 @@ describe('content', () => {
       ['no diagonal-only', /only at a corner \(diagonally\) is not allowed/],
       ['no gap', /no gap between them/],
       ['drag', /Drag a card from your hand onto a legal cell/],
-      ['position first', /select a cell first and then select a card/],
-      ['explicit confirm', /only when you press the confirm button/],
+      ['position first', /click the card and the cell in either order/],
+      ['explicit confirm', /stays in preview until you press ✓ beside it/],
       ['cancel and Escape discard', /cancel button and the Escape key discard/],
-      ['180 only clubs and spades', /Rotation matters only for clubs and spades/],
+      ['180 only clubs and spades', /↻ beside a previewed club or spade to turn it 180°/],
       ['hearts and diamonds no control', /Hearts and diamonds look the same when rotated, so they have no rotation control/],
-      ['2x2 code with inward fragment', /four cards around a 2×2 region .* corner that points to the center/],
+      ['2x2 code with inward fragment', /four cards in a 2×2 block so the four code fragments meet at the center/],
       ['hidden sum is the sum of four values', /sum of the values of its four cards/],
       ['guess range', /whole number from 4 to 52/],
       ['private guesses', /Nobody sees another player's guess/],
       ['no hidden sum before reveal', /no hidden sum is shown before the reveal/],
       ['draw one when no new code', /does not complete a new code, you draw one card/],
-      ['first placement exception', /your first placement never draws/],
-      ['completing placement draws nothing', /a placement that completes a code draws nothing/],
-      ['simultaneous reveal', /revealed to everyone at the same time/],
+      ['first placement draws', /applies from your first placement/],
+      ['three cards and five-code ending', /three cards[\s\S]+five codes in total/],
+      ['completing placement draws nothing', /A placement that completes a code draws nothing/],
+      ['simultaneous reveal', /all players see the points together/],
       ['points by distance', /depend on the distance between each guess and the hidden sum/],
       ['hand-empty end', /ends when a player has no cards left in hand/],
-      ['end bonus without value', /that player receives an end bonus/],
-      ['empty deck does not end', /An empty deck does not end the game/],
+      ['end bonus without value', /empties their hand receives an end bonus/],
+      ['last draw ends the game', /Drawing the last card ends the game immediately/],
       ['shared ranks', /equal scores share the same rank/],
-      ['owner only', /Only the owner sees a card: the player who placed a card sees it until the code that contains it is revealed/],
-      ['face up', /Cards are face up: every placed card is visible to everyone/],
+      ['owner only', /You can see your own placements/],
+      ['blind', /all board cards stay face down through the final history/],
     ],
     ko: [
       ['8x8 board', /8×8/],
@@ -373,28 +374,29 @@ describe('content', () => {
       ['edge adjacency', /한 변이 완전히 맞닿아야/],
       ['no diagonal-only', /꼭짓점으로만 닿는 칸\(대각선\)에는 놓을 수 없습니다/],
       ['no gap', /틈 없이/],
-      ['drag', /손패의 카드를 끌어서 보드의 놓을 수 있는 칸에 놓거나/],
-      ['position first', /먼저 칸을 선택한 다음 손패의 카드를 선택/],
-      ['explicit confirm', /배치 확정 버튼을 눌러야 카드가 놓입니다/],
+      ['drag', /손패에서 카드를 끌어 놓거나/],
+      ['position first', /칸을 먼저 골라도 됩니다/],
+      ['explicit confirm', /카드 옆의 ✓를 누르면 배치가 확정됩니다/],
       ['cancel and Escape discard', /취소 버튼이나 Escape 키/],
-      ['180 only clubs and spades', /회전은 클럽과 스페이드에서만 의미가 있으며/],
+      ['180 only clubs and spades', /클럽과 스페이드는 배치를 확정하기 전에 카드 옆의 ↻로 180°/],
       ['hearts and diamonds no control', /하트와 다이아몬드는 회전해도 모양이 같으므로 회전 버튼이 없습니다/],
-      ['2x2 code with inward fragment', /2×2 영역을 이루는 네 장의 카드가 모두 영역의 중심을 향한 모서리에 조각/],
+      ['2x2 code with inward fragment', /카드 네 장을 2×2로 놓아 가운데에 네 모서리의 코드 조각이 모이면/],
       ['hidden sum is the sum of four values', /네 카드 값의 합/],
       ['guess range', /4에서 52 사이의 정수/],
       ['private guesses', /다른 플레이어의 예측값은 볼 수 없고/],
       ['no hidden sum before reveal', /공개 전에는 어떤 숨겨진 합도 표시되지 않습니다/],
       ['draw one when no new code', /새 조합을 완성하지 않는 카드를 놓으면 덱에서 카드 한 장을 뽑습니다/],
-      ['first placement exception', /각 플레이어의 첫 번째 배치에서는 뽑지 않고/],
-      ['completing placement draws nothing', /조합을 완성하는 배치에서도 뽑지 않습니다/],
-      ['simultaneous reveal', /모두에게 동시에 공개됩니다/],
+      ['first placement draws', /첫 배치부터 이 규칙/],
+      ['three cards and five-code ending', /손패 세 장[\s\S]+누적 다섯 개/],
+      ['completing placement draws nothing', /조합을 완성하면 뽑지 않습니다/],
+      ['simultaneous reveal', /모두 예측을 마치면 함께 점수를 확인합니다/],
       ['points by distance', /각 예측값과 숨겨진 합의 차이에 따라/],
-      ['hand-empty end', /손패가 비면 게임이 끝납니다/],
+      ['hand-empty end', /손패가 비거나/],
       ['end bonus without value', /종료 보너스를 받습니다/],
-      ['empty deck does not end', /덱이 비는 것만으로는 게임이 끝나지 않습니다/],
+      ['last draw ends the game', /덱의 마지막 카드를 뽑으면 즉시 게임이 끝납니다/],
       ['shared ranks', /같은 순위를 공유합니다/],
-      ['owner only', /카드 주인만 볼 수 있음: 카드를 놓은 플레이어만 그 카드를 볼 수 있고/],
-      ['face up', /카드를 앞면으로 공개: 놓인 모든 카드를 모든 플레이어가 볼 수 있습니다/],
+      ['owner only', /자기가 놓은 카드는 볼 수 있고/],
+      ['blind', /중앙 카드를 포함한 보드 전체가 끝까지 뒷면입니다/],
     ],
   };
 
@@ -408,42 +410,47 @@ describe('content', () => {
     });
   }
 
-  it('says nothing of the one-versus-four revealed cards, OQ-1 default or any recommendation', () => {
+  it('does not recommend an option or describe a single-card reveal', () => {
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       const { handle } = setup(input(lang));
       handle.open();
       const text = textOf(handle);
-      expect(text).not.toMatch(/default|recommend|기본값|권장|추천/i);
+      expect(text).not.toMatch(/recommend|권장|추천/i);
       expect(text).not.toMatch(/one card of each code|only one card is revealed/i);
     }
   });
 
-  it('contains no digit except the rule numbers 8×8, 2×2, 180°, 4 to 52 and "4 neutral cards"', () => {
+  it('shows only public rule numbers, including the face-card values', () => {
     // Allowed numbers are rule constants of the spec: the 8×8 board (3.1), the 2×2 region (5.2), the 180° orientation
     // (4.1), the Guess range 4 to 52 (7.2) and the 4 neutral cards (2.2). Everything else, such as the placeholder
-    // reward table (6, 4, 3, 2, 1) and the end bonus (3), would show up as a stray digit.
+    // reward table and the end bonus would show up as a stray digit.
+    const rankValues = {
+      en: 'A counts as 1, J as 11, Q as 12 and K as 13',
+      ko: 'A는 1, J는 11, Q는 12, K는 13으로 셉니다',
+    };
     const ALLOWED: Record<Lang, readonly RegExp[]> = {
       en: [/8×8/g, /2×2/g, /180°/g, /4 to 52/g, /4 neutral cards/g],
-      ko: [/8×8/g, /2×2/g, /180°/g, /4에서 52/g, /중립 카드 4장/g],
+      ko: [/8×8/g, /2×2/g, /180°/g, /4에서 52/g, /(?:중립 카드|중앙) 4장/g],
     };
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       const { handle } = setup(input(lang, true));
       handle.open();
-      let text = textOf(handle);
+      expect(textOf(handle)).toContain(rankValues[lang]);
+      let text = textOf(handle).replace(rankValues[lang], '');
       for (const phrase of ALLOWED[lang]) text = text.replace(phrase, '');
       expect(text, lang).not.toMatch(/\d/);
     }
-    // The placeholder numbers are 6, 4, 3, 2, 1 and the bonus 3: the digits that are not rule numbers never occur as tokens.
+    // Derive prohibited score tokens from the configured defaults; the rule numbers 2 and 4 are permitted.
     const { config } = DEV_PLACEHOLDER_SCORE_CONFIG;
     const stray = new Set([...config.rewardByError, config.handEmptyBonus].filter((n) => ![2, 4].includes(n)));
-    expect([...stray].sort()).toEqual([1, 3, 6]);
+    expect(stray.size).toBeGreaterThan(0); // the no-score-text scan below must not be vacuous
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       const { handle } = setup(input(lang, true));
       handle.open();
-      const tokens = textOf(handle).split(/\D+/);
+      const tokens = textOf(handle).replace(rankValues[lang], '').split(/\D+/);
       for (const n of stray) expect(tokens, `${lang} ${n}`).not.toContain(String(n));
     }
   });

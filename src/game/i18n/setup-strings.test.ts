@@ -23,10 +23,11 @@ describe('strings/setup.ts', () => {
     for (const key of KEYS) expect(key.startsWith('setup.'), key).toBe(true);
   });
 
-  it('uses the same placeholder names in both languages and only the documented one', () => {
+  it('uses the same placeholder names in both languages and only documented names', () => {
     for (const key of KEYS) {
       expect(placeholders(ko[key]), key).toEqual(placeholders(en[key]));
-      for (const name of placeholders(en[key])) expect(name, key).toBe('n');
+      const allowed = key === 'setup.rules.invalid' ? ['codes', 'hands'] : ['n'];
+      for (const name of placeholders(en[key])) expect(allowed, key).toContain(name);
     }
   });
 
@@ -56,7 +57,7 @@ describe('strings/setup.ts', () => {
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       for (const key of KEYS) {
-        const text = t(key as StringKey, { n: 2 });
+        const text = t(key as StringKey, { n: 2, hands: '1-12', codes: '1-48' });
         expect(text, `${lang} ${key}`).not.toBe(key);
         expect(text, `${lang} ${key}`).not.toMatch(/\{[A-Za-z_]+\}/);
       }

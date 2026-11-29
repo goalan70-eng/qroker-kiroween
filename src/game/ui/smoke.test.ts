@@ -24,7 +24,7 @@ useMountCleanup(afterEach);
 const SEEDS = [7, 16, 20240601] as const;
 const REPLAY_SEED = SEEDS[0]; // the cheapest game of the three
 const REMATCH_SEED = 987654321;
-const VISIBILITIES: readonly IdentityVisibility[] = ['OWNER_ONLY', 'FACE_UP'];
+const VISIBILITIES: readonly IdentityVisibility[] = ['OWNER_ONLY', 'BLIND', 'BLIND_SCORE_ONLY'];
 
 const HUMAN: PlayerId = 'P0';
 const MAX_ITERATIONS = 200;
@@ -95,9 +95,10 @@ function startFromSetup(app: MountedApp, ctx: Ctx): void {
   ensure(ctx, before === null || before.hasAttribute('hidden') || textOf(before) === '', 'a Seed line is shown before the game starts');
   ensure(ctx, (app.root.querySelector('#setup-humans-1') as HTMLInputElement | null)?.checked === true, 'one human is not the default');
   typeInto(app, label(app, 'setup.seed.label'), String(ctx.seed));
-  const key: StringKey = `setup.visibility.${ctx.visibility}`;
+  const key: StringKey = ctx.visibility === 'OWNER_ONLY' ? 'setup.visibility.OWNER_ONLY' : 'setup.visibility.BLIND';
   const text = label(app, key);
   clickByLabel(app, ctx.visibility === 'OWNER_ONLY' ? `${text} ${label(app, 'setup.visibility.default')}` : text);
+  if (ctx.visibility === 'BLIND_SCORE_ONLY') typeInto(app, label(app, 'setup.blind.feedback'), 'BLIND_SCORE_ONLY');
   clickByLabel(app, label(app, 'setup.start'));
   const model = app.controller.getModel();
   ensure(ctx, model.screen === 'GAME' && model.lastError === null, 'the game did not start');
@@ -111,8 +112,8 @@ function probeInvalidGuesses(app: MountedApp, ctx: Ctx, keys: readonly string[])
   const range = { min: GUESS_MIN, max: GUESS_MAX };
   const field = label(app, 'guess.input.label', { key: first, ...range });
   const cases: readonly (readonly [string, string])[] = [
-    ['3', label(app, 'error.GUESS_OUT_OF_RANGE')],
-    [String(GUESS_MAX + 1), label(app, 'error.GUESS_OUT_OF_RANGE')],
+    ['3', label(app, 'guess.error.range', range)],
+    [String(GUESS_MAX + 1), label(app, 'guess.error.range', range)],
     ['4.5', label(app, 'error.GUESS_NOT_INTEGER')],
     ['', label(app, 'guess.error.missing', range)],
   ];
@@ -154,8 +155,11 @@ function checkRevealScreen(app: MountedApp, ctx: Ctx, view: PlayerView): void {
   record.codes.forEach((code, i) => {
     const el = codes[i] as Element;
     ensure(ctx, el.getAttribute('data-quad-key') === code.quadKey, 'a reveal code is out of order');
-    ensure(ctx, el.querySelectorAll('.card-face').length === 4 && code.cards.length === 4, 'a revealed code does not list 4 cards');
-    ensure(ctx, textOf(el.querySelector('.reveal-sum')) === label(app, 'reveal.code.sum', { sum: code.hiddenSum }), 'the hidden sum of a code is wrong');
+    ensure(ctx, (code.hiddenSum === null) === (ctx.visibility === 'BLIND_SCORE_ONLY'), 'feedback setting must control sum visibility');
+    const rootFaces = app.root.querySelectorAll(`.reveal-card-detail[data-quad-key="${code.quadKey}"] .card-face`);
+    const faceCount = ctx.visibility === 'OWNER_ONLY' ? 4 : 0;
+    ensure(ctx, rootFaces.length === faceCount && code.cards.length === faceCount, 'revealed card visibility is wrong');
+    ensure(ctx, code.hiddenSum === null ? el.querySelector('.reveal-sum') === null : textOf(el.querySelector('.reveal-sum')) === label(app, 'reveal.code.sum', { sum: code.hiddenSum }), 'the hidden sum of a code is wrong');
   });
 }
 
@@ -188,10 +192,10 @@ function checkEnd(app: MountedApp, ctx: Ctx, view: PlayerView): void {
     record.codes.forEach((code, j) => {
       const el = codes[j] as Element;
       ensure(ctx, el.getAttribute('data-quad-key') === code.quadKey, 'a history code is out of order');
-      ensure(ctx, textOf(el.querySelector('.end-sum')) === tr('reveal.code.sum', { sum: code.hiddenSum }), 'a history hidden sum differs from the record');
+      ensure(ctx, code.hiddenSum === null ? el.querySelector('.end-sum') === null : textOf(el.querySelector('.end-sum')) === tr('reveal.code.sum', { sum: code.hiddenSum }), 'a history hidden sum differs from the record');
       const faces = Array.from(el.querySelectorAll('.end-cards [role="img"]')).map(nameOf);
       const expected = code.cards.map((card) => nameOf(revealCardFace(h, card, tr)));
-      ensure(ctx, faces.length === 4 && faces.join('|') === expected.join('|'), 'the card faces of a history code differ from the record');
+      ensure(ctx, faces.length === (ctx.visibility === 'OWNER_ONLY' ? 4 : 0) && faces.join('|') === expected.join('|'), 'the card faces of a history code differ from the record');
     });
   });
   // No Guess data on the end screen: no form, no field, no typed value, no Guess wording in its text or markup.
@@ -277,7 +281,7 @@ describe('replay and rematch from the end screen', () => {
   it(`replay same seed ${REPLAY_SEED}: same seed, same initial hand and board`, () => {
     const app = mountTestApp({ seed: REPLAY_SEED });
     const { ctx, stats } = playGame(app, REPLAY_SEED, 'OWNER_ONLY', false);
-    ensure(ctx, stats.initial !== null && stats.initial.hand.length === 4, 'the first initial hand was not captured');
+    ensure(ctx, stats.initial !== null && stats.initial.hand.length === 3, 'the first initial hand was not captured');
     clickByLabel(app, label(app, 'end.replay'));
     const model = app.controller.getModel();
     ensure(ctx, model.screen === 'GAME' && model.lastError === null, 'the replay did not start a game');
@@ -292,7 +296,7 @@ describe('replay and rematch from the end screen', () => {
   it(`rematch: a different injected seed and a different initial hand`, () => {
     const app = mountTestApp({ seeds: [REPLAY_SEED, REMATCH_SEED] });
     const { ctx, stats } = playGame(app, REPLAY_SEED, 'OWNER_ONLY', false);
-    ensure(ctx, stats.initial !== null && stats.initial.hand.length === 4, 'the first initial hand was not captured');
+    ensure(ctx, stats.initial !== null && stats.initial.hand.length === 3, 'the first initial hand was not captured');
     clickByLabel(app, label(app, 'end.rematch'));
     const model = app.controller.getModel();
     ensure(ctx, model.screen === 'GAME' && model.lastError === null, 'the rematch did not start a game');
