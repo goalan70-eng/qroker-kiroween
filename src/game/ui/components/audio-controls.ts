@@ -1,9 +1,9 @@
 /**
- * Compact, accessible BGM track selector & BGM/SFX volume controls popover for the game toolbar.
+ * Compact, accessible BGM track selector, user BGM upload/remove, & BGM/SFX volume controls popover.
  *
  * Rules kept here:
  * - No HTML parsing (`textContent` / `setAttribute` only via `createH`).
- * - The popover and its `<input type="range">` / `<select>` controls exist in the DOM ONLY while open, so closed
+ * - The popover and its `<input>` / `<select>` controls exist in the DOM ONLY while open, so closed
  *   states (including END and GATE screens) contain zero form controls.
  * - Purely depends on `AudioController`, `createH`, `getLanguage`, and `Translate`.
  */
@@ -14,6 +14,7 @@ import { BGM_TRACK_NONE, isAllAudioSilent } from '../audio-settings';
 import type { BgmTrack } from '../bgm-catalog';
 import { createH } from '../dom';
 import type { CreateDoc } from '../dom';
+import { MAX_USER_BGM_MB } from '../user-bgm-store';
 import type { Translate } from './card-face';
 
 export interface AudioControlsDocument extends CreateDoc {
@@ -29,6 +30,8 @@ export interface AudioControlsHandle {
   setHidden(hidden: boolean): void;
   dispose(): void;
 }
+
+type StatusKind = 'NONE' | 'SAVED_DURABLE' | 'SAVED_SESSION' | 'TOO_LARGE' | 'DECODE_FAILED';
 
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
@@ -78,6 +81,10 @@ interface PanelRefs {
   offOption: HTMLElement;
   trackOptions: TrackOptionRef[];
   trackSig: string;
+  readonly addBtn: HTMLElement | null;
+  readonly removeBtn: HTMLElement | null;
+  readonly fileInput: HTMLElement | null;
+  readonly statusEl: HTMLElement;
   readonly bgmLabel: HTMLElement;
   readonly bgmMuteBtn: HTMLElement;
   readonly bgmSlider: HTMLElement;
@@ -99,6 +106,7 @@ export function renderAudioControls(
   const h = createH(doc);
   let disposed = false;
   let open = false;
+  let statusKind: StatusKind = 'NONE';
   let panelRefs: PanelRefs | null = null;
 
   const button = h('button', {
@@ -136,7 +144,7 @@ export function renderAudioControls(
   };
 
   function populateTrackOptions(refs: PanelRefs, tracks: readonly BgmTrack[]): void {
-    const sig = tracks.map((track) => track.id).join('\u0000');
+    const sig = tracks.map((track) => `${track.id}:${track.label.en}:${track.label.ko}`).join('\u0000');
     if (sig === refs.trackSig && refs.trackSelect.firstChild !== null) return;
     refs.trackSig = sig;
     clear(refs.trackSelect);
@@ -147,6 +155,21 @@ export function renderAudioControls(
       refs.trackSelect.appendChild(el);
       return { track, el };
     });
+  }
+
+  function statusText(): string {
+    switch (statusKind) {
+      case 'SAVED_DURABLE':
+        return tr('game.audio.savedDurable');
+      case 'SAVED_SESSION':
+        return tr('game.audio.savedSession');
+      case 'TOO_LARGE':
+        return tr('game.audio.errorTooLarge', { n: MAX_USER_BGM_MB });
+      case 'DECODE_FAILED':
+        return tr('game.audio.errorDecode');
+      default:
+        return '';
+    }
   }
 
   function buildPanel(): PanelRefs {
@@ -166,6 +189,7 @@ export function renderAudioControls(
       on: {
         change: () => {
           if (disposed) return;
+          statusKind = 'NONE';
           const selected = inputValue(trackSelect);
           audio.updateSettings({
             bgmTrackId: selected,
@@ -175,6 +199,76 @@ export function renderAudioControls(
       },
     });
     const trackRow = h('div', { class: 'audio-panel__track-row' }, trackLabel, trackSelect);
+
+    const canUpload = typeof audio.addUserBgmFile === 'function';
+    const fileInput = canUpload
+      ? h('input', {
+          id: 'audio-bgm-file',
+          class: 'audio-panel__file',
+          attrs: { type: 'file', accept: '.wav,.ogg,.mp3,audio/*', hidden: true },
+          on: {
+            change: () => {
+              if (disposed || !audio.addUserBgmFile) return;
+              const files = (fileInput as unknown as { files?: FileList | null }).files;
+              const file = files?.[0];
+              if (!file) return;
+              void audio.addUserBgmFile(file).then((result) => {
+                if (disposed) return;
+                if (result.ok) {
+                  statusKind = result.durable ? 'SAVED_DURABLE' : 'SAVED_SESSION';
+                } else {
+                  statusKind = result.reason === 'TOO_LARGE' ? 'TOO_LARGE' : 'DECODE_FAILED';
+                }
+                if (fileInput !== null) setInputValue(fileInput, '');
+                paint();
+              });
+            },
+          },
+        })
+      : null;
+
+    const addBtn = canUpload
+      ? h('button', {
+          id: 'audio-bgm-add',
+          class: 'audio-panel__action',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              if (disposed || fileInput === null) return;
+              (fileInput as Partial<Pick<HTMLElement, 'click'>>).click?.();
+            },
+          },
+        })
+      : null;
+
+    const removeBtn =
+      typeof audio.removeUserBgmTrack === 'function'
+        ? h('button', {
+            id: 'audio-bgm-remove',
+            class: 'audio-panel__action audio-panel__action--danger',
+            attrs: { type: 'button', hidden: true },
+            on: {
+              click: () => {
+                if (disposed || !audio.removeUserBgmTrack) return;
+                const active = audio.getActiveBgmTrack();
+                if (!active || active.source !== 'user') return;
+                statusKind = 'NONE';
+                void audio.removeUserBgmTrack(active.id);
+              },
+            },
+          })
+        : null;
+
+    const actionsRow =
+      addBtn !== null || removeBtn !== null
+        ? h('div', { class: 'audio-panel__actions' }, addBtn, removeBtn, fileInput)
+        : null;
+
+    const statusEl = h('p', {
+      id: 'audio-panel-status',
+      class: 'audio-panel__status',
+      attrs: { role: 'status', hidden: true },
+    });
 
     const makeChannel = (kind: 'bgm' | 'sfx') => {
       const sliderId = `audio-${kind}-volume`;
@@ -242,8 +336,10 @@ export function renderAudioControls(
       },
       header,
       trackRow,
+      actionsRow,
       bgm.row,
       sfx.row,
+      statusEl,
       bgmNote,
     );
 
@@ -256,6 +352,10 @@ export function renderAudioControls(
       offOption: h('option', { attrs: { value: BGM_TRACK_NONE } }),
       trackOptions: [],
       trackSig: '__init__',
+      addBtn,
+      removeBtn,
+      fileInput,
+      statusEl,
       bgmLabel: bgm.label,
       bgmMuteBtn: bgm.muteBtn,
       bgmSlider: bgm.slider,
@@ -281,6 +381,7 @@ export function renderAudioControls(
   function closePanel(restoreFocus: boolean): void {
     if (!open) return;
     open = false;
+    statusKind = 'NONE';
     doc.removeEventListener?.('keydown', onDocKeyDown);
     doc.removeEventListener?.('pointerdown', onDocPointerDown);
     if (panelRefs !== null && panelRefs.panel.parentNode !== null) {
@@ -319,6 +420,15 @@ export function renderAudioControls(
     setDisabled(panelRefs.trackSelect, tracks.length === 0);
     setInputValue(panelRefs.trackSelect, activeTrack === null ? BGM_TRACK_NONE : activeTrack.id);
 
+    if (panelRefs.addBtn !== null) {
+      setText(panelRefs.addBtn, tr('game.audio.add'));
+    }
+    if (panelRefs.removeBtn !== null) {
+      const canRemove = activeTrack !== null && activeTrack.source === 'user';
+      setHiddenAttr(panelRefs.removeBtn, !canRemove);
+      setText(panelRefs.removeBtn, tr('game.audio.remove'));
+    }
+
     const bgmPct = Math.round(settings.bgmVolume * 100);
     setText(panelRefs.bgmLabel, tr('game.audio.bgm'));
     setText(panelRefs.bgmMuteBtn, tr(settings.bgmMuted ? 'game.audio.unmute' : 'game.audio.mute'));
@@ -334,6 +444,12 @@ export function renderAudioControls(
     panelRefs.sfxMuteBtn.setAttribute('data-muted', String(settings.sfxMuted));
     setInputValue(panelRefs.sfxSlider, String(sfxPct));
     setText(panelRefs.sfxValue, `${settings.sfxMuted ? 0 : sfxPct}%`);
+
+    const msg = statusText();
+    const isError = statusKind === 'TOO_LARGE' || statusKind === 'DECODE_FAILED';
+    setHiddenAttr(panelRefs.statusEl, msg.length === 0);
+    panelRefs.statusEl.setAttribute('data-error', String(isError));
+    setText(panelRefs.statusEl, msg);
 
     const hasTracks = tracks.length > 0;
     setHiddenAttr(panelRefs.bgmNote, hasTracks);

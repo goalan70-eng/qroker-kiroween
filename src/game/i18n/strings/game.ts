@@ -21,6 +21,12 @@ export const en = Object.freeze({
   'game.audio.mute': 'Mute',
   'game.audio.unmute': 'Unmute',
   'game.audio.bgmPending': 'No BGM track loaded yet.',
+  'game.audio.add': 'Add music',
+  'game.audio.remove': 'Remove',
+  'game.audio.savedDurable': 'Saved in this browser for future visits.',
+  'game.audio.savedSession': 'Playing for this session only (browser storage unavailable).',
+  'game.audio.errorTooLarge': 'Audio file must be {n} MB or smaller.',
+  'game.audio.errorDecode': 'Could not read that audio file.',
   'game.seed': 'Seed: {seed}',
   // Live region (aria-live="polite"): public turn and phase changes only.
   'game.live.turn': 'Turn: {name}.',
@@ -60,6 +66,18 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'game.audio.unmute': '음소거 해제',
   // REVIEW: new text, needs native-speaker check
   'game.audio.bgmPending': '배경음악 파일이 아직 추가되지 않았습니다.',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.add': '내 음악 추가',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.remove': '삭제',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.savedDurable': '이 브라우저에 저장되어 다음에도 유지됩니다.',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.savedSession': '이번 세션에서만 재생됩니다(브라우저 영구 저장 불가).',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.errorTooLarge': '오디오 파일은 {n}MB 이하여야 합니다.',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.errorDecode': '오디오 파일을 읽을 수 없습니다.',
   // REVIEW: new text, needs native-speaker check
   'game.seed': '시드: {seed}',
   // REVIEW: new text, needs native-speaker check

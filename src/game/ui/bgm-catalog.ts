@@ -11,10 +11,14 @@ export interface BgmTrackLabel {
 }
 
 export interface BgmTrack {
-  /** Stable identifier derived from the filename without extension (e.g. `lounge-noir`). */
+  /** Stable identifier derived from the filename without extension (e.g. `lounge-noir`) or `user:...`. */
   readonly id: string;
-  /** Embedded base64 data URL from Vite `?inline`. */
+  /** Embedded base64 data URL from Vite `?inline` (empty string for binary user tracks). */
   readonly url: string;
+  /** Optional raw audio bytes for user-uploaded tracks stored in IndexedDB/memory. */
+  readonly data?: ArrayBuffer;
+  /** Origin of the track: bundled into the app or added locally by the user. */
+  readonly source?: 'bundled' | 'user';
   readonly label: BgmTrackLabel;
 }
 
@@ -57,7 +61,7 @@ export function buildBgmCatalog(
     const label: BgmTrackLabel = custom
       ? Object.freeze({ en: custom.en, ko: custom.ko })
       : Object.freeze({ en: fallback, ko: fallback });
-    tracks.push(Object.freeze({ id, url, label }));
+    tracks.push(Object.freeze({ id, url, source: 'bundled' as const, label }));
   }
   return Object.freeze(tracks);
 }

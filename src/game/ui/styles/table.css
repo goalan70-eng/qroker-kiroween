@@ -762,3 +762,54 @@
   background: #275848;
   border-color: #afbd9c;
 }
+
+.audio-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-block-end: .55rem;
+}
+.audio-panel__action {
+  min-height: 2rem;
+  padding: .2rem .6rem;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  background: #eceee5;
+  border: 1px solid #919989;
+  border-radius: .35rem;
+  cursor: pointer;
+}
+.audio-panel__action[hidden],
+.audio-panel__file[hidden],
+.audio-panel__status[hidden] { display: none; }
+.audio-panel__action--danger {
+  color: #fff8e7;
+  background: #8c3b32;
+  border-color: #8c3b32;
+}
+.audio-panel__status {
+  margin: .45rem 0 0;
+  font-size: .78rem;
+  color: #2b5a46;
+}
+.audio-panel__status[data-error="true"] {
+  color: #a23435;
+  font-weight: 600;
+}
+.game-main:has(.board-frame) .audio-panel__action {
+  color: #fff8e7;
+  background: #275848;
+  border-color: #afbd9c;
+}
+.game-main:has(.board-frame) .audio-panel__action--danger {
+  background: #a23435;
+  border-color: #e8a99b;
+}
+.game-main:has(.board-frame) .audio-panel__status {
+  color: #d6dfcb;
+}
+.game-main:has(.board-frame) .audio-panel__status[data-error="true"] {
+  color: #ffb8ac;
+}

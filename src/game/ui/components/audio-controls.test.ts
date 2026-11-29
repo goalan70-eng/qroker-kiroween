@@ -116,4 +116,50 @@ describe('renderAudioControls [fake-DOM]', () => {
     handle.dispose();
     audio.dispose();
   });
+
+  it('supports uploading and removing a user BGM file with status feedback and clean DOM on close', async () => {
+    const store = memoryStore();
+    const audio = createGameAudio({ store, bgmTracks: [], now: () => 12345 });
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+
+    const handle = renderAudioControls(document, slot, audio, t);
+    (slot.querySelector('#game-audio-toggle') as HTMLButtonElement).click();
+
+    const removeBtn = slot.querySelector('#audio-bgm-remove') as HTMLButtonElement;
+    expect(removeBtn.hasAttribute('hidden')).toBe(true);
+
+    // Simulate selecting a user .wav file through the file input.
+    const fileInput = slot.querySelector('#audio-bgm-file') as HTMLInputElement;
+    const fakeFile = {
+      name: 'Custom_Table.wav',
+      type: 'audio/wav',
+      size: 64,
+      arrayBuffer: async () => new Uint8Array(64).fill(1).buffer,
+    };
+    Object.defineProperty(fileInput, 'files', { value: [fakeFile], configurable: true });
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+
+    // Wait for async addUserBgmFile promise to settle.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const select = slot.querySelector('#audio-bgm-track') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Off', 'Custom Table']);
+    expect(removeBtn.hasAttribute('hidden')).toBe(false);
+    expect(slot.querySelector('#audio-panel-status')?.textContent).toContain('this session only');
+
+    // Remove the user track.
+    removeBtn.click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(audio.getBgmTracks()).toHaveLength(0);
+    expect(removeBtn.hasAttribute('hidden')).toBe(true);
+
+    // Closing removes every input (including file and range inputs) and select from DOM.
+    handle.close();
+    expect(slot.querySelectorAll('input, select')).toHaveLength(0);
+
+    handle.dispose();
+    audio.dispose();
+  });
 });

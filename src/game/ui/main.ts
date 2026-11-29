@@ -13,12 +13,13 @@ import { browserStore } from '../persistence/storage';
 import { startApp } from './app';
 import { mountWithSaveLock } from './browser-save-lock';
 import { createGameAudio } from './game-audio';
+import { browserUserBgmStore } from './user-bgm-store';
 
 const root = document.getElementById('app');
 if (root === null) throw new Error('index.html has no #app element');
 
 void mountWithSaveLock(browserStore(), '', store => {
-  const audio = createGameAudio({ store });
+  const audio = createGameAudio({ store, userBgmStore: browserUserBgmStore() });
   root.addEventListener('click', audio.activate, { capture: true });
   root.addEventListener('pointerdown', audio.activate, { capture: true });
   startApp(root, {

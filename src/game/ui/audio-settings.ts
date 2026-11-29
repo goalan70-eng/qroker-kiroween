@@ -38,6 +38,18 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = Object.freeze({
   sfxMuted: false,
 });
 
+/** Minimal file-like input accepted by `addUserBgmFile` (matches browser `File`). */
+export interface UserAudioFileInput {
+  readonly name: string;
+  readonly type?: string;
+  readonly size: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export type AddUserBgmResult =
+  | { readonly ok: true; readonly track: BgmTrack; readonly durable: boolean }
+  | { readonly ok: false; readonly reason: 'EMPTY' | 'TOO_LARGE' | 'DECODE_FAILED' };
+
 /** Controller interface exposed to UI components so screens never depend on Web Audio internals. */
 export interface AudioController {
   getSettings(): AudioSettings;
@@ -47,10 +59,14 @@ export interface AudioController {
   previewSfx(): void;
   /** True when at least one BGM audio track is available. */
   hasBgmTrack(): boolean;
-  /** Available BGM tracks that the player can select from. */
+  /** Available BGM tracks (bundled + user-added) that the player can select from. */
   getBgmTracks(): readonly BgmTrack[];
   /** Currently active BGM track (or `null` when Off or no tracks exist). */
   getActiveBgmTrack(): BgmTrack | null;
+  /** Adds a local user audio file (stored in IndexedDB with session fallback) and selects it. */
+  addUserBgmFile?(file: UserAudioFileInput): Promise<AddUserBgmResult>;
+  /** Removes a user-added BGM track by ID (bundled tracks are never removed). */
+  removeUserBgmTrack?(id: string): Promise<void>;
 }
 
 function clampVolume(value: unknown, fallback: number): number {

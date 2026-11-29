@@ -1,15 +1,24 @@
 import type { KeyValueStore } from '../persistence/storage';
 import type { GameSound } from './controller';
 import {
+  BGM_TRACK_NONE,
   effectiveGain,
   loadAudioSettings,
   resolveBgmTrack,
   sanitizeAudioSettings,
   saveAudioSettings,
 } from './audio-settings';
-import type { AudioController, AudioSettings } from './audio-settings';
+import type { AddUserBgmResult, AudioController, AudioSettings, UserAudioFileInput } from './audio-settings';
 import { BUNDLED_BGM_TRACKS } from './bgm-catalog';
 import type { BgmTrack } from './bgm-catalog';
+import {
+  MAX_USER_BGM_BYTES,
+  USER_BGM_ID_PREFIX,
+  makeUserTrackId,
+  memoryUserBgmStore,
+  userTrackDisplayName,
+} from './user-bgm-store';
+import type { StoredUserBgm, UserBgmStore } from './user-bgm-store';
 import shuffle from './audio/shuffle.wav?inline';
 import place from './audio/contact1.wav?inline';
 import draw from './audio/card-slide-4.ogg?inline';
@@ -22,10 +31,14 @@ type Clip = keyof typeof clips;
 export interface GameAudioOptions {
   /** Optional key-value store for persisting BGM/SFX volume, mute, and selected track preferences. */
   readonly store?: KeyValueStore;
-  /** Optional list of BGM tracks (defaults to all `.wav`/`.ogg`/`.mp3` files under `src/game/ui/audio/bgm/`). */
+  /** Optional persistent/session store for user-uploaded BGM audio files. */
+  readonly userBgmStore?: UserBgmStore;
+  /** Optional list of bundled BGM tracks (defaults to all `.wav`/`.ogg`/`.mp3` files under `src/game/ui/audio/bgm/`). */
   readonly bgmTracks?: readonly BgmTrack[];
   /** Optional single BGM data URL shorthand (used when `bgmTracks` is not provided). */
   readonly bgmUrl?: string | null;
+  /** Optional clock in milliseconds for deterministic user-track IDs in tests. */
+  readonly now?: () => number;
 }
 
 export interface GameAudio extends AudioController {
@@ -33,6 +46,10 @@ export interface GameAudio extends AudioController {
   play(sound: GameSound): void;
   setBgmTracks(tracks: readonly BgmTrack[]): void;
   setBgmUrl(url: string | null): void;
+  addUserBgmFile(file: UserAudioFileInput): Promise<AddUserBgmResult>;
+  removeUserBgmTrack(id: string): Promise<void>;
+  /** Resolves once initial user BGM restoration from `userBgmStore` finishes. */
+  readyUserBgm(): Promise<void>;
   dispose(): void;
 }
 
@@ -42,13 +59,24 @@ function singleTrackList(url: string | null): readonly BgmTrack[] {
     Object.freeze({
       id: 'default',
       url,
+      source: 'bundled' as const,
       label: Object.freeze({ en: 'Default BGM', ko: '기본 배경음악' }),
     }),
   ]);
 }
 
+function storedToBgmTrack(record: StoredUserBgm): BgmTrack {
+  return Object.freeze({
+    id: record.id,
+    url: '',
+    data: record.data,
+    source: 'user' as const,
+    label: Object.freeze({ en: record.name, ko: record.name }),
+  });
+}
+
 /** Decodes an embedded base64 data URL (Vite `?inline`) into an `AudioBuffer` without network requests. */
-async function decodeAudio(context: AudioContext, url: string): Promise<AudioBuffer | null> {
+async function decodeDataUrl(context: AudioContext, url: string): Promise<AudioBuffer | null> {
   try {
     if (!url.startsWith('data:')) return null;
     const comma = url.indexOf(',');
@@ -56,21 +84,39 @@ async function decodeAudio(context: AudioContext, url: string): Promise<AudioBuf
     const binary = atob(url.slice(comma + 1));
     return await context.decodeAudioData(Uint8Array.from(binary, (ch) => ch.charCodeAt(0)).buffer);
   } catch {
-    return null; // A browser may lack a decoder for a particular clip.
+    return null;
   }
+}
+
+/** Decodes raw binary audio bytes (always slicing a fresh copy so the stored `ArrayBuffer` is never detached). */
+async function decodeArrayBuffer(context: AudioContext, data: ArrayBuffer): Promise<AudioBuffer | null> {
+  try {
+    return await context.decodeAudioData(data.slice(0));
+  } catch {
+    return null;
+  }
+}
+
+async function decodeTrack(context: AudioContext, track: BgmTrack): Promise<AudioBuffer | null> {
+  if (track.data !== undefined) return decodeArrayBuffer(context, track.data);
+  return decodeDataUrl(context, track.url);
 }
 
 export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
   const store = options.store;
+  const userStore: UserBgmStore = options.userBgmStore ?? memoryUserBgmStore();
+  const now = options.now ?? (() => Date.now());
   let settings: AudioSettings = loadAudioSettings(store);
   const listeners = new Set<(next: AudioSettings) => void>();
 
-  let tracks: readonly BgmTrack[] =
+  let bundledTracks: readonly BgmTrack[] =
     options.bgmTracks !== undefined
       ? Object.freeze([...options.bgmTracks])
       : options.bgmUrl !== undefined
         ? singleTrackList(options.bgmUrl)
         : BUNDLED_BGM_TRACKS;
+  let userTracks: readonly BgmTrack[] = Object.freeze([]);
+  let mergedTracks: readonly BgmTrack[] = bundledTracks;
 
   let context: AudioContext | undefined;
   let ready: Promise<void> | undefined;
@@ -84,11 +130,15 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
   let bgmToken = 0;
   let disposed = false;
 
+  function rebuildTrackList(): void {
+    mergedTracks = Object.freeze([...bundledTracks, ...userTracks]);
+  }
+
   function applyGains(): void {
     if (!context) return;
-    const now = context.currentTime;
-    if (sfxGain) sfxGain.gain.setValueAtTime(effectiveGain(settings.sfxVolume, settings.sfxMuted), now);
-    if (bgmGain) bgmGain.gain.setValueAtTime(effectiveGain(settings.bgmVolume, settings.bgmMuted), now);
+    const tNow = context.currentTime;
+    if (sfxGain) sfxGain.gain.setValueAtTime(effectiveGain(settings.sfxVolume, settings.sfxMuted), tNow);
+    if (bgmGain) bgmGain.gain.setValueAtTime(effectiveGain(settings.bgmVolume, settings.bgmMuted), tNow);
   }
 
   function stopBgmSource(): void {
@@ -125,7 +175,7 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
 
   function syncBgmPlayback(): void {
     if (disposed) return;
-    const desired = resolveBgmTrack(tracks, settings.bgmTrackId);
+    const desired = resolveBgmTrack(mergedTracks, settings.bgmTrackId);
     const gain = effectiveGain(settings.bgmVolume, settings.bgmMuted);
     if (!desired || gain <= 0) {
       bgmToken++;
@@ -144,11 +194,10 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     stopBgmSource();
     const audio = context;
     const token = ++bgmToken;
-    void decodeAudio(audio, desired.url).then((buffer) => {
+    void decodeTrack(audio, desired).then((buffer) => {
       if (disposed || token !== bgmToken || !buffer) return;
       bgmBuffers.set(desired.id, buffer);
-      // Confirm the desired track has not changed while decoding.
-      const stillDesired = resolveBgmTrack(tracks, settings.bgmTrackId);
+      const stillDesired = resolveBgmTrack(mergedTracks, settings.bgmTrackId);
       if (stillDesired?.id !== desired.id) return;
       startLoopingBuffer(desired.id, buffer);
     });
@@ -166,7 +215,7 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
         bgmGain.connect(audio.destination);
         applyGains();
         ready = Promise.all((Object.keys(clips) as Clip[]).map(async (key) => {
-          const buffer = await decodeAudio(audio, clips[key]);
+          const buffer = await decodeDataUrl(audio, clips[key]);
           if (buffer) buffers.set(key, buffer);
         })).then(() => {});
       }
@@ -214,6 +263,18 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     for (const listener of listeners) listener(settings);
   }
 
+  // Restore any user tracks previously persisted in IndexedDB (or injected store).
+  const userReady: Promise<void> = userStore
+    .list()
+    .then((records) => {
+      if (disposed || records.length === 0) return;
+      userTracks = Object.freeze(records.map(storedToBgmTrack));
+      rebuildTrackList();
+      syncBgmPlayback();
+      notify();
+    })
+    .catch(() => {});
+
   function getSettings(): AudioSettings {
     return settings;
   }
@@ -228,7 +289,7 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
       next.sfxMuted !== settings.sfxMuted;
     settings = next;
     saveAudioSettings(store, settings);
-    if (patch.bgmTrackId !== undefined && patch.bgmTrackId !== '') {
+    if (patch.bgmTrackId !== undefined && patch.bgmTrackId !== BGM_TRACK_NONE) {
       activate();
     }
     applyGains();
@@ -250,26 +311,99 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
   }
 
   function getBgmTracks(): readonly BgmTrack[] {
-    return tracks;
+    return mergedTracks;
   }
 
   function getActiveBgmTrack(): BgmTrack | null {
-    return resolveBgmTrack(tracks, settings.bgmTrackId);
+    return resolveBgmTrack(mergedTracks, settings.bgmTrackId);
   }
 
   function hasBgmTrack(): boolean {
-    return tracks.length > 0;
+    return mergedTracks.length > 0;
   }
 
   function setBgmTracks(nextTracks: readonly BgmTrack[]): void {
-    tracks = Object.freeze([...nextTracks]);
-    bgmBuffers.clear();
+    bundledTracks = Object.freeze([...nextTracks]);
+    for (const key of [...bgmBuffers.keys()]) {
+      if (!key.startsWith(USER_BGM_ID_PREFIX)) bgmBuffers.delete(key);
+    }
+    rebuildTrackList();
     syncBgmPlayback();
     notify();
   }
 
   function setBgmUrl(url: string | null): void {
     setBgmTracks(singleTrackList(url));
+  }
+
+  async function addUserBgmFile(file: UserAudioFileInput): Promise<AddUserBgmResult> {
+    if (disposed) return { ok: false, reason: 'EMPTY' };
+    if (!Number.isFinite(file.size) || file.size <= 0) return { ok: false, reason: 'EMPTY' };
+    if (file.size > MAX_USER_BGM_BYTES) return { ok: false, reason: 'TOO_LARGE' };
+
+    let data: ArrayBuffer;
+    try {
+      data = await file.arrayBuffer();
+    } catch {
+      return { ok: false, reason: 'DECODE_FAILED' };
+    }
+    if (data.byteLength <= 0) return { ok: false, reason: 'EMPTY' };
+    if (data.byteLength > MAX_USER_BGM_BYTES) return { ok: false, reason: 'TOO_LARGE' };
+
+    // Validate decodability whenever Web Audio is available, and cache the decoded buffer immediately.
+    activate();
+    let decoded: AudioBuffer | null = null;
+    if (context) {
+      decoded = await decodeArrayBuffer(context, data);
+      if (decoded === null) return { ok: false, reason: 'DECODE_FAILED' };
+    }
+
+    const existingIds = new Set(mergedTracks.map((track) => track.id));
+    const addedAt = now();
+    const id = makeUserTrackId(file.name, addedAt, existingIds);
+    const name = userTrackDisplayName(file.name);
+    const record: StoredUserBgm = {
+      id,
+      name,
+      mimeType: file.type ?? 'audio/wav',
+      data,
+      addedAt,
+    };
+
+    const { durable } = await userStore.put(record);
+    if (disposed) return { ok: false, reason: 'EMPTY' };
+
+    const track = storedToBgmTrack(record);
+    if (decoded !== null) bgmBuffers.set(id, decoded);
+    userTracks = Object.freeze([...userTracks, track]);
+    rebuildTrackList();
+    updateSettings({ bgmTrackId: id, bgmMuted: false });
+    notify();
+    return { ok: true, track, durable };
+  }
+
+  async function removeUserBgmTrack(id: string): Promise<void> {
+    if (disposed || !id.startsWith(USER_BGM_ID_PREFIX)) return;
+    if (!userTracks.some((track) => track.id === id)) return;
+
+    await userStore.remove(id);
+    if (disposed) return;
+
+    bgmBuffers.delete(id);
+    userTracks = Object.freeze(userTracks.filter((track) => track.id !== id));
+    rebuildTrackList();
+
+    if (settings.bgmTrackId === id) {
+      const nextTrack = mergedTracks[0]?.id ?? BGM_TRACK_NONE;
+      updateSettings({ bgmTrackId: nextTrack });
+    } else {
+      syncBgmPlayback();
+      notify();
+    }
+  }
+
+  function readyUserBgm(): Promise<void> {
+    return userReady;
   }
 
   function dispose(): void {
@@ -296,6 +430,9 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     getActiveBgmTrack,
     setBgmTracks,
     setBgmUrl,
+    addUserBgmFile,
+    removeUserBgmTrack,
+    readyUserBgm,
     dispose,
   };
 }
