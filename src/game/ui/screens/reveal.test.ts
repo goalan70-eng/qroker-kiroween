@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getStrategy } from '../../ai/registry';
+import { decisionRng, enumeratePlacements, pickIndex, toPlaceAction } from '../../ai/strategy';
 import type { AIStrategy } from '../../ai/strategy';
 import { ALL_CARDS } from '../../core/cards';
 import { defaultConfig } from '../../core/state';
@@ -65,7 +66,12 @@ interface Game {
   readonly guesses: SubmittedGuess[];
 }
 
-function startGame(kinds: readonly Kind[], seed: number, visibility: IdentityVisibility = 'OWNER_ONLY'): Game {
+const uniformPlacement = (view: PlayerView, seed: number) => {
+  const all = enumeratePlacements(view);
+  return toPlaceAction(view, all[pickIndex(all.length, decisionRng({ decisionSeed: seed }))]!);
+};
+
+function startGame(kinds: readonly Kind[], seed: number, visibility: IdentityVisibility = 'OWNER_ONLY', uniformAi = false): Game {
   const queue = new Queue();
   const guesses: SubmittedGuess[] = [];
   let latest: RenderInput | null = null;
@@ -73,7 +79,7 @@ function startGame(kinds: readonly Kind[], seed: number, visibility: IdentityVis
     const real = getStrategy(difficulty);
     return {
       id: real.id,
-      choosePlacement: (view, ctx) => real.choosePlacement(view, ctx),
+      choosePlacement: (view, ctx) => (uniformAi ? uniformPlacement(view, ctx.decisionSeed) : real.choosePlacement(view, ctx)),
       chooseGuesses: (view, ctx) => {
         const action = real.chooseGuesses(view, ctx);
         guesses.push({ batch: view.history.length, values: Object.values(action.guesses) });
@@ -106,7 +112,7 @@ const humanGuesses = (seat: PlayerId, keys: readonly string[]): Record<string, n
   Object.fromEntries(keys.map((k, j) => [k, 51 - 2 * SEAT_IDS.indexOf(seat) - j]));
 
 /** Plays until `stop(view)` holds (checked first, so a REVEAL or ENDED phase can be the stop). */
-function drive(g: Game, stop: (view: PlayerView) => boolean): boolean {
+function drive(g: Game, stop: (view: PlayerView) => boolean, uniformHuman = false): boolean {
   const viewer = (g.humans[0] ?? 'P0') as PlayerId;
   for (let i = 0; i < 4000; i++) {
     const view = viewOf(g, viewer);
@@ -130,7 +136,9 @@ function drive(g: Game, stop: (view: PlayerView) => boolean): boolean {
       g.ctl.dispatchHuman({ type: 'ACK_REVEAL' });
     } else if (g.humans.includes(view.turn)) {
       passGate(g.ctl);
-      g.ctl.dispatchHuman(getStrategy('BEGINNER').choosePlacement(viewOf(g, view.turn), { decisionSeed: i }) as Action);
+      const own = viewOf(g, view.turn);
+      const place = uniformHuman ? (() => { const all = enumeratePlacements(own); return toPlaceAction(own, all[pickIndex(all.length, decisionRng({ decisionSeed: i }))]!); })() : getStrategy('BEGINNER').choosePlacement(own, { decisionSeed: i });
+      g.ctl.dispatchHuman(place as Action);
     } else if (!g.queue.step()) {
       throw new Error('AI turn without a scheduled step');
     }
@@ -146,13 +154,13 @@ function revealGame(kinds: readonly Kind[], wanted: number, visibility: Identity
   const memo = `${kinds.join()}|${wanted}|${visibility}|${minHistory}`;
   const known = seedMemo.get(memo);
   if (known !== undefined) {
-    const g = startGame(kinds, known, visibility);
-    if (!drive(g, stop)) throw new Error('memoized seed no longer works');
+    const g = startGame(kinds, known, visibility, wanted >= 2);
+    if (!drive(g, stop, wanted >= 2)) throw new Error('memoized seed no longer works');
     return g;
   }
-  for (let seed = 1; seed <= 300; seed++) {
-    const g = startGame(kinds, seed, visibility);
-    if (drive(g, stop)) {
+  for (let seed = 1; seed <= 1000; seed++) {
+    const g = startGame(kinds, seed, visibility, wanted >= 2);
+    if (drive(g, stop, wanted >= 2)) {
       seedMemo.set(memo, seed);
       return g;
     }

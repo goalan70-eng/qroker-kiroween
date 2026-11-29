@@ -8,16 +8,15 @@
 //     under `PREFS_KEY`. Task 20 reads the stored JSON and passes it to `sanitizeSetupPrefs`, which never throws and
 //     falls back to the defaults field by field, so a corrupt or old record cannot break the setup screen.
 //
-// Tiers offered in P1: `BEGINNER` and `ADVANCED`. `EXPERT` exists in the engine but is not offered (task 23.4) and is
-// rejected here.
+// All three AI tiers are offered: `BEGINNER` (Beginner/초급), `ADVANCED` (Intermediate/중급), `EXPERT` (Advanced/고급).
 
 import type { Difficulty, ErrorCode, IdentityVisibility, PlayerId, SeatConfig } from '../core/types';
 
 export const MIN_HUMANS = 1;
 export const MAX_HUMANS = 4;
 
-/** The tiers the setup screen offers (not `EXPERT`; task 23.4 adds it). */
-export const SETUP_DIFFICULTIES: readonly Difficulty[] = Object.freeze(['BEGINNER', 'ADVANCED'] as const);
+/** The tiers the setup screen offers: Beginner (초급), Intermediate (중급), Advanced (고급). */
+export const SETUP_DIFFICULTIES: readonly Difficulty[] = Object.freeze(['BEGINNER', 'ADVANCED', 'EXPERT'] as const);
 /** The identity visibilities the setup screen offers. The first is the default (OQ-1, provisional). */
 export const SETUP_VISIBILITIES: readonly IdentityVisibility[] = Object.freeze(['OWNER_ONLY', 'BLIND', 'BLIND_SCORE_ONLY'] as const);
 
@@ -74,7 +73,7 @@ const isVisibility = (v: unknown): v is IdentityVisibility =>
 
 /**
  * Prefs from untrusted data (for example stored JSON). Never throws; every field that is missing or not allowed
- * (including `EXPERT` and a human count outside 1..4) falls back to its default on its own.
+ * (such as an unknown tier or a human count outside 1..4) falls back to its default on its own.
  */
 export function sanitizeSetupPrefs(raw: unknown): SetupPrefs {
   const source = isRecord(raw) ? raw : {};

@@ -6,6 +6,7 @@ import { reduce } from "../core/engine";
 import { defaultConfig, newGame } from "../core/state";
 import type { Difficulty } from "../core/types";
 import { viewFor } from "../core/view";
+import { EXPERT_STRATEGY } from "./bayesian";
 import { ADVANCED_STRATEGY } from "./heuristic";
 import { BEGINNER_STRATEGY } from "./random";
 import { getStrategy, registeredDifficulties } from "./registry";
@@ -41,11 +42,13 @@ describe("getStrategy", () => {
     expect(strategy).not.toBe(BEGINNER_STRATEGY);
   });
 
-  it("throws a RangeError that names the tier for EXPERT, which is not registered yet", () => {
-    for (const tier of ["EXPERT"] as const) {
-      expect(() => getStrategy(tier), tier).toThrow(RangeError);
-      expect(() => getStrategy(tier), tier).toThrow(new RegExp(`${tier}.*not registered`));
-    }
+  it("returns the EXPERT strategy (task 23.1) as one shared instance with its own id", () => {
+    const strategy = getStrategy("EXPERT");
+    expect(strategy.id).toBe("EXPERT");
+    expect(strategy).toBe(EXPERT_STRATEGY);
+    expect(getStrategy("EXPERT")).toBe(strategy);
+    expect(strategy).not.toBe(BEGINNER_STRATEGY);
+    expect(strategy).not.toBe(ADVANCED_STRATEGY);
   });
 
   it("rejects unknown and invalid inputs with a RangeError that says it is not a difficulty", () => {
@@ -78,16 +81,17 @@ describe("getStrategy", () => {
   });
 
   it("does not depend on prior calls (a failed look-up changes nothing)", () => {
-    expect(() => getStrategy("EXPERT")).toThrow(RangeError);
+    expect(() => getStrategy("UNKNOWN" as Difficulty)).toThrow(RangeError);
     expect(getStrategy("BEGINNER")).toBe(BEGINNER_STRATEGY);
     expect(getStrategy("ADVANCED")).toBe(ADVANCED_STRATEGY);
+    expect(getStrategy("EXPERT")).toBe(EXPERT_STRATEGY);
     expect(getStrategy("BEGINNER")).toBe(BEGINNER_STRATEGY);
   });
 });
 
 describe("registeredDifficulties", () => {
-  it("lists exactly the registered tiers in the order of Difficulty (BEGINNER and ADVANCED until task 23.1)", () => {
-    expect(registeredDifficulties()).toEqual(["BEGINNER", "ADVANCED"]);
+  it("lists all three registered tiers in the order of Difficulty (BEGINNER, ADVANCED, EXPERT)", () => {
+    expect(registeredDifficulties()).toEqual(["BEGINNER", "ADVANCED", "EXPERT"]);
   });
 
   it("lists only tiers that getStrategy returns, each with its own id and a Korean and English label", () => {
@@ -111,7 +115,7 @@ describe("registeredDifficulties", () => {
     expect(a).not.toBe(b);
     expect(Object.isFrozen(a)).toBe(true);
     expect(() => (a as Difficulty[]).push("EXPERT")).toThrow(TypeError);
-    expect(registeredDifficulties()).toEqual(["BEGINNER", "ADVANCED"]);
+    expect(registeredDifficulties()).toEqual(["BEGINNER", "ADVANCED", "EXPERT"]);
   });
 });
 

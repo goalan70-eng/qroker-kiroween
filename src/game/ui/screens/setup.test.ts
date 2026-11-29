@@ -171,11 +171,11 @@ describe('structure and defaults', () => {
     for (const seat of ['P1', 'P2', 'P3']) expect(valOf(get(m.doc, `setup-difficulty-${seat}`))).toBe('BEGINNER');
   });
 
-  it('offers BEGINNER and ADVANCED in the difficulty selector and not EXPERT', () => {
+  it('offers BEGINNER, ADVANCED and EXPERT in the difficulty selector', () => {
     const m = mount();
     const options = get(m.doc, 'setup-difficulty-P1').children.filter((c) => c.tagName === 'option');
-    expect(options.map((o) => o.getAttribute('value'))).toEqual(['BEGINNER', 'ADVANCED']);
-    expect(options.map((o) => text(o))).toEqual([t('common.difficulty.BEGINNER'), t('common.difficulty.ADVANCED')]);
+    expect(options.map((o) => o.getAttribute('value'))).toEqual(['BEGINNER', 'ADVANCED', 'EXPERT']);
+    expect(options.map((o) => text(o))).toEqual([t('common.difficulty.BEGINNER'), t('common.difficulty.ADVANCED'), t('common.difficulty.EXPERT')]);
   });
 
   it('shows the random-seed button only when a generator is given, and it replaces the text', () => {
@@ -441,7 +441,7 @@ describe('onPrefsChange', () => {
     m.stub.reply = () => ({ ok: false, reason: 'ENGINE', code: 'SEED_EMPTY' });
     clickStart(m);
     expect(m.prefs).toHaveLength(0);
-    chooseTier(m, 'P1', 'EXPERT'); // tampered
+    chooseTier(m, 'P1', 'GRANDMASTER'); // tampered
     expect(m.prefs[0]).toEqual(DEFAULT_SETUP_PREFS);
   });
 });
@@ -615,11 +615,10 @@ describe('start with the real controller', () => {
     }
   });
 
-  it('tampered controls reach the controller and are rejected with INVALID_CONFIG: EXPERT, unknown tier, bad counts, bad visibility', () => {
+  it('tampered controls reach the controller and are rejected with INVALID_CONFIG: unknown tier, bad counts, bad visibility', () => {
     const cases: readonly [string, (m: Mounted) => void][] = [
-      ['EXPERT', (m) => chooseTier(m, 'P2', 'EXPERT')],
       ['unknown tier', (m) => chooseTier(m, 'P1', 'GRANDMASTER')],
-      ['tier set without a change event', (m) => setVal(get(m.doc, 'setup-difficulty-P3'), 'EXPERT')],
+      ['tier set without a change event', (m) => setVal(get(m.doc, 'setup-difficulty-P3'), 'GRANDMASTER')],
       ['humans 5', (m) => tamperHumans(m, 3, '5')],
       ['humans 0', (m) => tamperHumans(m, 3, '0')],
       ['humans 2.5', (m) => tamperHumans(m, 3, '2.5')],
@@ -641,10 +640,10 @@ describe('start with the real controller', () => {
 
   it('recovers after fixing a tampered value', () => {
     const { m, ctl } = real();
-    chooseTier(m, 'P1', 'EXPERT');
+    chooseTier(m, 'P1', 'GRANDMASTER');
     clickStart(m);
     expect(ctl.getView('P0')).toBeNull();
-    chooseTier(m, 'P1', 'ADVANCED');
+    chooseTier(m, 'P1', 'EXPERT');
     clickStart(m);
     expect(ctl.getModel().screen).toBe('GAME');
     expect(alertText(m, 'setup-general-error')).toBe('');

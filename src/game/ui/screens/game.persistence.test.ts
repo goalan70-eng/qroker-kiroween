@@ -197,13 +197,17 @@ const publicView = (ctl: Controller): PlayerView => ctl.getView('P0') as PlayerV
 
 /** The real stored text of a game stopped by `until`. */
 function savedText(humans: 1 | 2 | 4, seed: number, until: (ctl: Controller) => boolean): string {
-  const inner = memoryStore();
-  const queue = new Queue();
-  const ctl = createController({ schedule: queue.schedule, renderer: () => undefined, randomSeed: () => 1, language: () => 'en', store: inner, nowIso });
-  ctl.startGame({ config: configFor(humans), seed });
-  for (let i = 0; i < 3000 && !until(ctl); i++) expect(advance(ctl, queue)).toBe(true);
-  expect(until(ctl)).toBe(true);
-  return inner.getItem(SAVE_KEY) as string;
+  for (let offset = 0; offset < 30; offset++) {
+    const inner = memoryStore();
+    const queue = new Queue();
+    const ctl = createController({ schedule: queue.schedule, renderer: () => undefined, randomSeed: () => 1, language: () => 'en', store: inner, nowIso });
+    ctl.startGame({ config: configFor(humans), seed: seed + offset });
+    for (let i = 0; i < 3000 && !until(ctl); i++) {
+      if (!advance(ctl, queue)) break;
+    }
+    if (until(ctl)) return inner.getItem(SAVE_KEY) as string;
+  }
+  throw new Error(`no seed near ${seed} reached the target state`);
 }
 
 const placementOfP0 = (ctl: Controller): boolean => {

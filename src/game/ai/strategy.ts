@@ -75,8 +75,8 @@ export interface DifficultyLabel {
 
 const LABELS = {
   BEGINNER: Object.freeze({ en: 'Beginner', ko: '초급' }),
-  ADVANCED: Object.freeze({ en: 'Advanced', ko: '고급' }),
-  EXPERT: Object.freeze({ en: 'Expert', ko: '전문가' }),
+  ADVANCED: Object.freeze({ en: 'Intermediate', ko: '중급' }),
+  EXPERT: Object.freeze({ en: 'Advanced', ko: '고급' }),
 } satisfies Record<Difficulty, DifficultyLabel>;
 
 /** English and Korean label of every tier declared by `Difficulty` (design.md, AI Strategies). */

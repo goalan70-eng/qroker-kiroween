@@ -482,7 +482,7 @@ describe("checkStateInvariants", () => {
   });
 
   it("detects a bonus that is missing, applied twice or inconsistent at ENDED", () => {
-    const final = play(30, ALL_BEGINNER, "OWNER_ONLY").final;
+    const final = play(6, ALL_BEGINNER, "OWNER_ONLY").final;
     expect(final.bonusAwarded).not.toBeNull();
     expect(names(final)).toEqual([]);
     expect(names(corrupt(final, (d) => (d.bonusAwarded = null)))).toContain("BONUS");

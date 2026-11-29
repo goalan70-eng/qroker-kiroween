@@ -9,8 +9,8 @@ import type { MountedApp } from './testing/mount';
 useMountCleanup(afterEach);
 afterEach(() => vi.restoreAllMocks());
 
-function setup(): MountedApp {
-  const app = mountTestApp({ seed: 1, autoFlush: false });
+function setup(seed = 1): MountedApp {
+  const app = mountTestApp({ seed, autoFlush: false });
   clickByLabel(app, label(app, 'setup.start'));
   return app;
 }
@@ -78,9 +78,13 @@ describe('placement DOM contracts (fake-DOM)', () => {
   );
 
   it('only starts on own-Hand cards and exposes no hidden identity in markup or the ghost', () => {
-    const app = setup();
-    playHumanTurnAuto(app);
-    app.flush(); // neutral starting cards are public; later opponents' placements are hidden
+    let app = setup(1);
+    for (let s = 1; s <= 20; s++) {
+      if (s > 1) { app.dispose(); app = setup(s); }
+      playHumanTurnAuto(app);
+      app.flush(); // neutral starting cards are public; later opponents' placements are hidden
+      if (app.controller.getView('P0')?.phase === 'PLACEMENT' && app.controller.getView('P0')?.turn === 'P0') break;
+    }
     vi.spyOn(document, 'elementFromPoint').mockReturnValue(null);
     pointer(app.root.querySelector('.board-cell--occupied')!, 'pointerdown');
     pointer(document, 'pointermove', 100, 100);

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getStrategy } from '../../ai/registry';
+import { decisionRng, enumeratePlacements, pickIndex, toPlaceAction } from '../../ai/strategy';
 import { ALL_CARDS } from '../../core/cards';
 import { defaultConfig } from '../../core/state';
 import type { Action, GameConfig, PlayerId } from '../../core/types';
@@ -60,9 +61,15 @@ interface Game {
   readonly latest: () => RenderInput;
 }
 
-function startGame(kinds: readonly Kind[], seed: number): Game {
+const uniformPlacement = (view: PlayerView, seed: number) => {
+  const all = enumeratePlacements(view);
+  return toPlaceAction(view, all[pickIndex(all.length, decisionRng({ decisionSeed: seed }))]!);
+};
+
+function startGame(kinds: readonly Kind[], seed: number, uniformAi = false): Game {
   const queue = new Queue();
   let latest: RenderInput | null = null;
+  const strategyFor = uniformAi ? (d: Parameters<typeof getStrategy>[0]) => { const real = getStrategy(d); return { id: real.id, choosePlacement: (v: PlayerView, ctx: { readonly decisionSeed: number }) => uniformPlacement(v, ctx.decisionSeed), chooseGuesses: real.chooseGuesses }; } : undefined;
   const ctl = createController({
     schedule: queue.schedule,
     renderer: (i) => {
@@ -70,6 +77,7 @@ function startGame(kinds: readonly Kind[], seed: number): Game {
     },
     randomSeed: () => seed,
     language: () => 'en',
+    ...(strategyFor ? { strategyFor } : {}),
   });
   const seats = kinds.map((kind, i) =>
     kind === 'HUMAN'
@@ -104,7 +112,9 @@ function advanceToBatch(g: Game, wanted: number, minHistory: number): boolean {
       g.ctl.dispatchHuman({ type: 'ACK_REVEAL' });
     } else if (g.humans.includes(view.turn)) {
       passGate(g.ctl);
-      g.ctl.dispatchHuman(getStrategy('BEGINNER').choosePlacement(viewOf(g, view.turn), { decisionSeed: i }) as Action);
+      const own = viewOf(g, view.turn);
+      const place = wanted >= 2 ? (() => { const all = enumeratePlacements(own); return toPlaceAction(own, all[pickIndex(all.length, decisionRng({ decisionSeed: i }))]!); })() : getStrategy('BEGINNER').choosePlacement(own, { decisionSeed: i });
+      g.ctl.dispatchHuman(place as Action);
     } else if (!g.queue.step()) {
       throw new Error('AI turn without a scheduled step');
     }
@@ -117,12 +127,12 @@ function batchGame(kinds: readonly Kind[], wanted: number, minHistory = 0): Game
   const memo = `${kinds.join()}|${wanted}|${minHistory}`;
   const known = seedMemo.get(memo);
   if (known !== undefined) {
-    const g = startGame(kinds, known);
+    const g = startGame(kinds, known, wanted >= 2);
     if (!advanceToBatch(g, wanted, minHistory)) throw new Error('memoized seed no longer works');
     return g;
   }
-  for (let seed = 1; seed <= 300; seed++) {
-    const g = startGame(kinds, seed);
+  for (let seed = 1; seed <= 1000; seed++) {
+    const g = startGame(kinds, seed, wanted >= 2);
     if (advanceToBatch(g, wanted, minHistory)) {
       seedMemo.set(memo, seed);
       return g;

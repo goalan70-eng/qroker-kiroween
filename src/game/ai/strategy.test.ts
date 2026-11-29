@@ -353,11 +353,11 @@ describe("DIFFICULTY_LABELS", () => {
     expect(new Set(Object.values(DIFFICULTY_LABELS).map((l) => l.en)).size).toBe(3);
     expect(new Set(Object.values(DIFFICULTY_LABELS).map((l) => l.ko)).size).toBe(3);
   });
-  it("has the labels of the design", () => {
+  it("has the three-tier labels (Beginner/Intermediate/Advanced, 초급/중급/고급)", () => {
     expect(DIFFICULTY_LABELS).toEqual({
       BEGINNER: { en: "Beginner", ko: "초급" },
-      ADVANCED: { en: "Advanced", ko: "고급" },
-      EXPERT: { en: "Expert", ko: "전문가" },
+      ADVANCED: { en: "Intermediate", ko: "중급" },
+      EXPERT: { en: "Advanced", ko: "고급" },
     });
   });
   it("is frozen", () => {

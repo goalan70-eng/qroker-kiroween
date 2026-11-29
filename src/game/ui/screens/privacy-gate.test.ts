@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getStrategy } from '../../ai/registry';
+import { decisionRng, enumeratePlacements, pickIndex, toPlaceAction } from '../../ai/strategy';
 import { ALL_CARDS } from '../../core/cards';
 import { defaultConfig } from '../../core/state';
 import type { Action, GameConfig, PlayerId } from '../../core/types';
@@ -80,9 +81,15 @@ interface Game {
   readonly humans: readonly PlayerId[];
 }
 
-function startGame(kinds: readonly Kind[], seed: number): Game {
+const uniformPlacement = (view: PlayerView, seed: number) => {
+  const all = enumeratePlacements(view);
+  return toPlaceAction(view, all[pickIndex(all.length, decisionRng({ decisionSeed: seed }))]!);
+};
+
+function startGame(kinds: readonly Kind[], seed: number, uniformAi = false): Game {
   const queue = new Queue();
-  const ctl = createController({ schedule: queue.schedule, renderer: () => undefined, randomSeed: () => seed, language: () => 'en' });
+  const strategyFor = uniformAi ? (d: Parameters<typeof getStrategy>[0]) => { const real = getStrategy(d); return { id: real.id, choosePlacement: (v: PlayerView, ctx: { readonly decisionSeed: number }) => uniformPlacement(v, ctx.decisionSeed), chooseGuesses: real.chooseGuesses }; } : undefined;
+  const ctl = createController({ schedule: queue.schedule, renderer: () => undefined, randomSeed: () => seed, language: () => 'en', ...(strategyFor ? { strategyFor } : {}) });
   const seats = seatsOf(kinds) as GameConfig['seats'];
   ctl.startGame({ config: { ...defaultConfig(), seats }, seed });
   return { ctl, queue, humans: SEAT_IDS.filter((_, i) => kinds[i] === 'HUMAN') };
@@ -113,7 +120,9 @@ function advanceToBatch(g: Game, wanted: number): boolean {
       g.ctl.dispatchHuman({ type: 'ACK_REVEAL' });
     } else if (g.humans.includes(view.turn)) {
       passGate(g.ctl);
-      g.ctl.dispatchHuman(getStrategy('BEGINNER').choosePlacement(viewOf(g, view.turn), { decisionSeed: i }) as Action);
+      const own = viewOf(g, view.turn);
+      const place = wanted >= 2 ? (() => { const all = enumeratePlacements(own); return toPlaceAction(own, all[pickIndex(all.length, decisionRng({ decisionSeed: i }))]!); })() : getStrategy('BEGINNER').choosePlacement(own, { decisionSeed: i });
+      g.ctl.dispatchHuman(place as Action);
     } else if (!g.queue.step()) {
       throw new Error('AI turn without a scheduled step');
     }
@@ -122,8 +131,8 @@ function advanceToBatch(g: Game, wanted: number): boolean {
 }
 
 function findBatch(kinds: readonly Kind[], wanted: number): Game {
-  for (let seed = 1; seed <= 200; seed++) {
-    const g = startGame(kinds, seed);
+  for (let seed = 1; seed <= 1000; seed++) {
+    const g = startGame(kinds, seed, wanted >= 2);
     if (advanceToBatch(g, wanted)) return g;
   }
   throw new Error(`no seed gives a batch with ${wanted} codes`);

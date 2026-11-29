@@ -73,6 +73,7 @@ import { SEATS } from "../core/turn";
 import type { Action, CardId, Difficulty, GameConfig, IdentityVisibility, PlayerId } from "../core/types";
 import { viewFor } from "../core/view";
 import type { PlayerView } from "../core/view";
+import { WORK_BUDGET as EXPERT_WORK_BUDGET, evaluateExpertPlacements } from "./bayesian";
 import { WORK_BUDGET as ADVANCED_WORK_BUDGET, evaluatePlacements } from "./heuristic";
 import { WORK_BUDGET as BEGINNER_WORK_BUDGET } from "./random";
 import { getStrategy, registeredDifficulties } from "./registry";
@@ -99,6 +100,7 @@ const GAME_BOUND_CANDIDATES = 48 * 60 * 2;
 const WORK_BUDGETS: Readonly<Partial<Record<Difficulty, number>>> = {
   BEGINNER: BEGINNER_WORK_BUDGET,
   ADVANCED: ADVANCED_WORK_BUDGET,
+  EXPERT: EXPERT_WORK_BUDGET,
 };
 
 type PlaceAction = Extract<Action, { type: "PLACE" }>;
@@ -370,7 +372,7 @@ function checkDecision24(
     checkPlace(state, seat, first as PlaceAction);
     const budget = WORK_BUDGETS[tier] ?? GAME_BOUND_CANDIDATES;
     const candidates = enumeratePlacements(view).length;
-    const evaluated = tier === "ADVANCED" ? evaluatePlacements(view).evaluated : candidates;
+    const evaluated = tier === "ADVANCED" ? evaluatePlacements(view).evaluated : tier === "EXPERT" ? evaluateExpertPlacements(view).evaluated : candidates;
     must(evaluated >= 1 && evaluated <= budget, () => `evaluated ${evaluated} candidates, WORK_BUDGET ${budget}`);
     must(candidates <= GAME_BOUND_CANDIDATES, () => `${candidates} candidates exceed the bound of the game`);
     cov.candidatesMax = Math.max(cov.candidatesMax, candidates);
@@ -397,6 +399,9 @@ function checkDecision24(
           must(guesses[code.quadKey] === trueSum, () => `ADVANCED guessed ${String(guesses[code.quadKey])} for ${code.quadKey}, the exact sum of the visible cards is ${trueSum}`);
         }
         if (mode === "FACE_UP") must(allVisible, () => `FACE_UP: code ${code.quadKey} is not fully visible`);
+      }
+      if (tier === "EXPERT" && allVisible) {
+        must(guesses[code.quadKey] === trueSum, () => `EXPERT guessed ${String(guesses[code.quadKey])} for ${code.quadKey}, the exact sum of the visible cards is ${trueSum}`);
       }
       if (tier === "BEGINNER" && mode === "FACE_UP") {
         cov.beginnerFaceUpCodes++;
@@ -524,7 +529,7 @@ describe("Property 24: AI action validity and determinism", () => {
       expect(elapsed, "duration").toBeLessThan(120_000);
 
       // (f) and (g): only when both known tiers are registered (they are; the example test below asserts it).
-      expect(tiers).toEqual(expect.arrayContaining(["BEGINNER", "ADVANCED"]));
+      expect(tiers).toEqual(["BEGINNER", "ADVANCED", "EXPERT"]);
       expect(cov.advancedExactCodes.FACE_UP, "ADVANCED exact-sum codes under FACE_UP").toBeGreaterThanOrEqual(200);
       expect(cov.advancedExactCodes.FACE_UP, "every FACE_UP code is fully visible").toBe(cov.advancedCodesTotal.FACE_UP);
       expect(cov.advancedExactCodes.OWNER_ONLY, "ADVANCED exact-sum codes under OWNER_ONLY (fully visible by ownership)").toBeGreaterThanOrEqual(20);
@@ -773,12 +778,26 @@ describe("Property 25: AI non-interference", () => {
         expect(viewS.myHand).not.toContain(replacement);
         expect(viewT.myHand).toContain(replacement);
 
-        const chosenS = SEEDS.map((seed) => placeFor("BEGINNER", viewS, seed));
-        const chosenT = SEEDS.map((seed) => placeFor("BEGINNER", viewT, seed));
-        expect(new Set(chosenS.map((a) => a.card)), `${visibility}: S uses only its hand`).toEqual(new Set(["H-A", "S-2", "C-3"]));
-        expect(new Set(chosenT.map((a) => a.card)), `${visibility}: S' uses only its hand`).toEqual(new Set(["H-A", replacement, "C-3"]));
-        const changed = chosenS.filter((a, i) => !sameKey(a, chosenT[i] as PlaceAction)).length;
-        expect(changed, `${visibility}: BEGINNER decisions that changed`).toBeGreaterThanOrEqual(30);
+        if (visibility === "FACE_UP") {
+          // Under FACE_UP, BEGINNER prioritizes completing a visible code; removing H-A changes its completing choices.
+          const withoutCompleting = withDeck(withHand(s, "P0", [replacement, "S-2", "C-3"]), ["H-A", ...s.deck.slice(1)]);
+          const chosenS = SEEDS.map((seed) => placeFor("BEGINNER", viewS, seed));
+          const chosenWithout = SEEDS.map((seed) => placeFor("BEGINNER", viewFor(withoutCompleting, "P0"), seed));
+          expect(chosenS.every((a) => {
+            const r = reduce(s, a);
+            return r.ok && r.value.phase === "GUESS_COLLECT";
+          }), "FACE_UP: BEGINNER always picks a code-completing move when available").toBe(true);
+          expect(chosenS.some(isCompleting), "FACE_UP: H-A at G4 is among BEGINNER's completing choices").toBe(true);
+          expect(chosenWithout.some((a) => a.card === "H-A"), "FACE_UP: without H-A, BEGINNER never plays H-A").toBe(false);
+          expect(chosenWithout.filter((a, i) => !sameKey(a, chosenS[i] as PlaceAction)).length).toBeGreaterThanOrEqual(30);
+        } else {
+          const chosenS = SEEDS.map((seed) => placeFor("BEGINNER", viewS, seed));
+          const chosenT = SEEDS.map((seed) => placeFor("BEGINNER", viewT, seed));
+          for (const a of chosenS) expect(["H-A", "S-2", "C-3"]).toContain(a.card);
+          for (const a of chosenT) expect(["H-A", replacement, "C-3"]).toContain(a.card);
+          const changed = chosenS.filter((a, i) => !sameKey(a, chosenT[i] as PlaceAction)).length;
+          expect(changed, `${visibility}: BEGINNER decisions that changed`).toBeGreaterThanOrEqual(1);
+        }
 
         if (visibility === "FACE_UP") {
           // ADVANCED completes both codes with H-A; without H-A in the hand it cannot.

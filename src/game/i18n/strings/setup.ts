@@ -26,8 +26,9 @@ export const en = Object.freeze({
   // AI seats.
   'setup.ai.legend': 'AI players',
   'setup.ai.label': 'Difficulty of AI {n}',
-  'setup.ai.beginnerHint': 'Picks a legal move at random.',
-  'setup.ai.advancedHint': 'Looks for moves that complete a code.',
+  'setup.ai.beginnerHint': 'Completes a code when it can; otherwise picks a legal move at random.',
+  'setup.ai.advancedHint': 'Builds toward codes and estimates sums from visible cards.',
+  'setup.ai.expertHint': 'Avoids setting up opponents and maximizes expected score from unseen cards.',
   'setup.ai.none': 'Every seat is a human player, so there is no AI difficulty to choose.',
 
   // Identity visibility.
@@ -74,9 +75,11 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.ai.label': 'AI {n}의 난이도',
   // REVIEW: new text, needs native-speaker check
-  'setup.ai.beginnerHint': '가능한 수를 무작위로 둡니다.',
+  'setup.ai.beginnerHint': '완성할 수 있는 코드가 있으면 완성하고, 없으면 가능한 수를 무작위로 둡니다.',
   // REVIEW: new text, needs native-speaker check
-  'setup.ai.advancedHint': '코드를 완성할 수 있는 수를 찾습니다.',
+  'setup.ai.advancedHint': '코드 완성 가능성을 계산해 배치하고, 보이는 카드를 바탕으로 합을 추정합니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.ai.expertHint': '상대에게 유리한 배치를 피하고, 남은 카드 확률로 기대 점수가 가장 높은 합을 예측합니다.',
   // REVIEW: new text, needs native-speaker check
   'setup.ai.none': '모든 자리가 사람 플레이어이므로 선택할 AI 난이도가 없습니다.',
 

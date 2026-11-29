@@ -31,7 +31,7 @@ import { SEATS } from "../core/turn";
 import type { Action, GameConfig, IdentityVisibility, Orientation, PlayerId } from "../core/types";
 import { viewFor } from "../core/view";
 import type { PlayerView } from "../core/view";
-import { BEGINNER_STRATEGY, WORK_BUDGET } from "./random";
+import { BEGINNER_STRATEGY, WORK_BUDGET, beginnerPlacementPool } from "./random";
 import { DIFFICULTY_LABELS, enumeratePlacements } from "./strategy";
 import type { AIStrategy, AiContext, PlaceAction, SubmitGuessesAction } from "./strategy";
 
@@ -166,12 +166,12 @@ const accepted = (state: GameState, action: Action): boolean => reduce(state, ac
 // Placement: membership and uniformity
 // ---------------------------------------------------------------------------------------------------------
 
-describe("BEGINNER placement: one uniform draw over the full triple list", () => {
+describe("BEGINNER placement: code completion priority, with uniform fallback over legal triples", () => {
   const N = 6000;
-  // Three states of different size: the smallest with >= 24 triples, a middle one, the largest with <= 400.
+  // Three non-completing states (pool kind === ALL) of different size: smallest >= 24, middle, largest <= 400.
   const sized = placementSamples
     .map((s) => ({ s, n: triplesOf(s.state, s.seat).length }))
-    .filter((e) => e.n >= 24 && e.n <= 400 && e.s.state.hands[e.s.seat].length >= 2)
+    .filter((e) => e.n >= 24 && e.n <= 400 && e.s.state.hands[e.s.seat].length >= 2 && beginnerPlacementPool(viewFor(e.s.state, e.s.seat)).kind === "ALL")
     .sort((a, b) => a.n - b.n);
   const picks = [sized[0], sized[Math.floor(sized.length / 2)], sized[sized.length - 1]] as { s: Sample; n: number }[];
 
@@ -229,6 +229,58 @@ describe("BEGINNER placement: one uniform draw over the full triple list", () =>
 
   it("never evaluates more candidates than WORK_BUDGET (largest observed enumeration is recorded in the guards)", () => {
     for (const s of placementSamples) expect(enumeratePlacements(viewFor(s.state, s.seat)).length).toBeLessThanOrEqual(WORK_BUDGET);
+  });
+
+  it("always completes a visible completable code when one exists in hand", () => {
+    const config: GameConfig = { ...defaultConfig(), identityVisibility: "FACE_UP" };
+    const board = boardOf([
+      { at: "F3", card: "H-2", owner: "P1" },
+      { at: "G3", card: "D-3", owner: "P2" },
+      { at: "F4", card: "D-4", owner: "P3" },
+    ]);
+    const state = makeState({ config, board, hands: { P0: ["H-A", "S-2", "C-3"] }, turn: "P0" });
+    const view = viewFor(state, "P0");
+    const pool = beginnerPlacementPool(view);
+    expect(pool.kind).toBe("DEFINITE");
+    expect(pool.candidates.length).toBeGreaterThan(0);
+    for (let k = 0; k < 200; k++) {
+      const action = choosePlacement(view, seedAt(k, 901));
+      const next = reduce(state, action);
+      expect(next.ok).toBe(true);
+      if (next.ok) expect(next.value.phase).toBe("GUESS_COLLECT");
+    }
+  });
+
+  it("prioritizes potential code completions under BLIND when no definite completion is visible", () => {
+    const config: GameConfig = { ...defaultConfig(), identityVisibility: "BLIND" };
+    const board = boardOf([
+      { at: "F3", card: "H-2", owner: "P1" },
+      { at: "G3", card: "D-3", owner: "P2" },
+      { at: "F4", card: "D-4", owner: "P3" },
+    ]);
+    const state = makeState({ config, board, hands: { P0: ["H-A", "S-2", "C-3"] }, turn: "P0" });
+    const view = viewFor(state, "P0");
+    const pool = beginnerPlacementPool(view);
+    expect(pool.kind).toBe("POTENTIAL");
+    const allowedKeys = new Set(pool.candidates.map((c) => tripleKey(c.card, c.pos.row, c.pos.col, c.orientation)));
+    for (let k = 0; k < 100; k++) {
+      const action = choosePlacement(view, seedAt(k, 902));
+      expect(allowedKeys.has(keyOfAction(action))).toBe(true);
+      expect(accepted(state, action)).toBe(true);
+    }
+  });
+
+  it("ignores visibly spoiled (invalid) 3-card quads and falls back to uniform legal placement", () => {
+    const config: GameConfig = { ...defaultConfig(), identityVisibility: "FACE_UP" };
+    // F3 has D-2 at TL orientation 0, which has no BR corner -> invalid TL member!
+    const board = boardOf([
+      { at: "F3", card: "D-2", owner: "P1" },
+      { at: "G3", card: "D-3", owner: "P2" },
+      { at: "F4", card: "D-4", owner: "P3" },
+    ]);
+    const state = makeState({ config, board, hands: { P0: ["H-A", "S-2", "C-3"] }, turn: "P0" });
+    const view = viewFor(state, "P0");
+    expect(beginnerPlacementPool(view).kind).toBe("ALL");
   });
 });
 
@@ -495,23 +547,24 @@ describe("BEGINNER reads no hidden information", () => {
     expect(changedGuess).toBeGreaterThanOrEqual(20);
   });
 
-  it("ignores everything of the view except the hand, the occupancy, phase, turn and pending keys", () => {
-    // Strip card identities, scores, history and counts: the decision must not change.
-    const strip = (view: PlayerView): PlayerView => ({
+  it("ignores scores, handCounts, deckCount, history and lastReveal (and guesses ignore board identities too)", () => {
+    const stripMeta = (view: PlayerView): PlayerView => ({
       ...view,
-      board: view.board.map((cell) => (cell === null ? null : { owner: cell.owner, orientation: cell.orientation, card: null })),
       scores: { P0: 0, P1: 0, P2: 0, P3: 0 },
       handCounts: { P0: 0, P1: 0, P2: 0, P3: 0 },
       deckCount: 0,
       history: [],
       lastReveal: null,
     });
+    const stripAll = (view: PlayerView): PlayerView => ({
+      ...stripMeta(view),
+      board: view.board.map((cell) => (cell === null ? null : { owner: cell.owner, orientation: cell.orientation, card: null })),
+    });
     for (const [i, s] of [...every(placementSamples, 19), ...every(guessSamples, 9)].entries()) {
       const view = viewFor(s.state, s.seat);
-      const bare = strip(view);
       const seed = seedAt(i, 8);
-      if (s.state.phase === "PLACEMENT") expect(choosePlacement(bare, seed)).toEqual(choosePlacement(view, seed));
-      else expect(chooseGuesses(bare, seed)).toEqual(chooseGuesses(view, seed));
+      if (s.state.phase === "PLACEMENT") expect(choosePlacement(stripMeta(view), seed)).toEqual(choosePlacement(view, seed));
+      else expect(chooseGuesses(stripAll(view), seed)).toEqual(chooseGuesses(view, seed));
     }
   });
 });
