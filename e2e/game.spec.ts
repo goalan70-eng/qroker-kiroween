@@ -64,7 +64,7 @@ const hasNumber = (markup: string, n: number): boolean => new RegExp(`(?<![0-9])
 // ---------------------------------------------------------------------------------------------------------------
 
 test('four marked backs complete D3 after rotating the second club', async ({ page }) => {
-  // Observe scheduled, decoded audio in Chromium while leaving real playback in place.
+  // Observe scheduled sound effects in Chromium while leaving real playback in place.
   const played: number[] = [];
   page.on('console', message => {
     if (message.text().startsWith('sfx-cs=')) played.push(Number(message.text().slice(7)));
@@ -73,7 +73,7 @@ test('four marked backs complete D3 after rotating the second club', async ({ pa
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args);
-      console.debug('sfx-cs=' + Math.round(this.buffer!.duration * 100));
+      if (!this.loop) console.debug('sfx-cs=' + Math.round(this.buffer!.duration * 100));
     };
   });
   await page.goto('/');
