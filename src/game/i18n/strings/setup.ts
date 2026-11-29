@@ -26,8 +26,9 @@ export const en = Object.freeze({
   // AI seats.
   'setup.ai.legend': 'AI players',
   'setup.ai.label': 'Difficulty of AI {n}',
-  'setup.ai.beginnerHint': 'Picks a legal move at random.',
-  'setup.ai.advancedHint': 'Looks for moves that complete a code.',
+  'setup.ai.beginnerHint': 'Completes codes or plays randomly.',
+  'setup.ai.advancedHint': 'Builds codes and reads visible cards.',
+  'setup.ai.expertHint': 'Blocks rivals and weighs unseen cards.',
   'setup.ai.none': 'Every seat is a human player, so there is no AI difficulty to choose.',
 
   // Identity visibility.
@@ -74,9 +75,11 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.ai.label': 'AI {n}의 난이도',
   // REVIEW: new text, needs native-speaker check
-  'setup.ai.beginnerHint': '가능한 수를 무작위로 둡니다.',
+  'setup.ai.beginnerHint': '코드를 완성하거나 무작위로 둡니다.',
   // REVIEW: new text, needs native-speaker check
-  'setup.ai.advancedHint': '코드를 완성할 수 있는 수를 찾습니다.',
+  'setup.ai.advancedHint': '코드를 만들고 보이는 카드로 합을 추정합니다.',
+  // REVIEW: new text, needs native-speaker check
+  'setup.ai.expertHint': '상대의 완성을 막고 숨은 카드를 추정합니다.',
   // REVIEW: new text, needs native-speaker check
   'setup.ai.none': '모든 자리가 사람 플레이어이므로 선택할 AI 난이도가 없습니다.',
 

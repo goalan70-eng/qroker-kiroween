@@ -714,7 +714,20 @@ const firstLegalCell = (g: Game): FakeEl => cellButtons(g.f).find((c) => classes
 const posOfCell = (el: FakeEl): GridPosition => ({ row: Number(el.getAttribute('data-row')), col: Number(el.getAttribute('data-col')) });
 
 describe('integration with the real controller [model + fake-DOM]', () => {
-  const SEED = 5;
+  const SEED = (() => {
+    for (let s = 1; s <= 30; s++) {
+      const probe = boot(s);
+      const cell = firstLegalCell(probe);
+      click(cell);
+      click(handButtons(probe.f)[0] as FakeEl);
+      click(control(probe.f, 'confirm') as FakeEl);
+      probe.queue.drain();
+      const v = probe.ctl.getView('P0');
+      probe.ctl.dispose();
+      if (v !== null && v.phase === 'PLACEMENT' && v.turn === 'P0') return s;
+    }
+    return 5;
+  })();
 
   it('position first, then card, then confirm: exactly one PLACE is accepted and the game equals the engine\'s own result', () => {
     const g = boot(SEED);

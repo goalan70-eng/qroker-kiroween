@@ -49,6 +49,9 @@
 import type { PlayerId, QuadKey, SeatConfig } from '../../core/types';
 import type { PlayerView } from '../../core/view';
 import { t } from '../../i18n';
+import type { AudioController } from '../audio-settings';
+import { renderAudioControls } from '../components/audio-controls';
+import type { AudioControlsHandle } from '../components/audio-controls';
 import { renderBanner } from '../components/banner';
 import type { BannerHandle } from '../components/banner';
 import { renderNotices } from '../components/notices';
@@ -91,6 +94,7 @@ export type GameScreenDocument = PlacementPanelDocument & ModalDocument & FocusD
 
 export interface GameScreenOptions {
   readonly timerClock?: TimerClock;
+  readonly audio?: AudioController;
   readonly doc: GameScreenDocument;
   /** The page root. The host appends its element to it on the first render (after the shell). */
   readonly root: HTMLElement;
@@ -235,7 +239,8 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   });
   const bannerSlot = h('div', { class: 'game-banner-slot' });
   const noticesSlot = h('div', { class: 'game-notices-slot' });
-  const tools = h('div', { class: 'table-tools' }, helpButton, fullscreenButton, abandonButton, fullscreenFeedback);
+  const audioSlot = h('div', { class: 'game-audio-slot' });
+  const tools = h('div', { class: 'table-tools' }, audioSlot, helpButton, fullscreenButton, abandonButton, fullscreenFeedback);
   const bar = h('div', { class: 'game-bar', attrs: { role: 'group' } }, boardViewButton, tools, bannerSlot, noticesSlot);
   const seedEl = h('p', { class: 'game-seed' });
   const liveEl = h('div', { class: 'game-live', aria: { live: 'polite', atomic: 'true' } });
@@ -254,6 +259,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   const hostEl = h('div', { class: 'game-host' }, inertEl, overlaySlot);
 
   const banner: BannerHandle = renderBanner(doc, bannerSlot, { view: NO_GAME_RULES }, tr);
+  const audioControls: AudioControlsHandle | null = options.audio ? renderAudioControls(doc, audioSlot, options.audio, tr) : null;
 
   // ---- handles --------------------------------------------------------------------------------------------
 
@@ -403,6 +409,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   }
 
   function openOverlay(event: OverlayEvent): void {
+    audioControls?.close();
     if (disposed || latest === null || latest.model.gate !== null || latest.model.resume !== null) return; // no overlay opens over a gate or the resume prompt
     if (overlay === 'NONE') overlayOpener = doc.activeElement as unknown as Pick<HTMLElement, 'focus'> | null;
     applyOverlay(event);
@@ -555,6 +562,11 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     setText(abandonButton, tr('abandon.open'));
     bar.setAttribute('aria-label', tr('game.bar.label'));
     setHidden(helpButton, mode === 'GATE' || mode === 'RESUME');
+    if (audioControls !== null) {
+      audioControls.setHidden(mode === 'GATE' || mode === 'RESUME');
+      if (mode === 'END') audioControls.close();
+      audioControls.update();
+    }
     setHidden(abandonButton, mode === 'GATE' || !isAbandonable({ screen: input.model.screen, phase: data === null ? null : data.phase }));
     banner.update({ view: data !== null ? data : mode === 'GATE' ? lastRules : NO_GAME_RULES });
     setHidden(seedEl, !inGame || input.seed === null);
@@ -758,6 +770,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     disposeGameplay();
     notices?.dispose();
     notices = null;
+    audioControls?.dispose();
     help.dispose();
     abandon.dispose();
     banner.dispose();

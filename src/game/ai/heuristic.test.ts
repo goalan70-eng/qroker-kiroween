@@ -882,13 +882,13 @@ describe("immutability and statelessness", () => {
     expect(guessBack).toEqual(isolatedGuess);
   });
 
-  it("the strategy object is frozen, has tier id ADVANCED, and is the registry's ADVANCED entry; EXPERT is still absent", () => {
+  it("the strategy object is frozen, has tier id ADVANCED, and is the registry's ADVANCED entry alongside EXPERT", () => {
     expect(Object.isFrozen(ADVANCED_STRATEGY)).toBe(true);
     expect(ADVANCED_STRATEGY.id).toBe("ADVANCED");
     expect(getStrategy("ADVANCED")).toBe(ADVANCED_STRATEGY);
     expect(getStrategy("ADVANCED").id).toBe("ADVANCED");
-    expect(() => getStrategy("EXPERT")).toThrow(RangeError);
-    expect(() => getStrategy("EXPERT")).toThrow(/EXPERT.*not registered/);
+    expect(getStrategy("EXPERT").id).toBe("EXPERT");
+    expect(getStrategy("EXPERT")).not.toBe(ADVANCED_STRATEGY);
   });
 });
 

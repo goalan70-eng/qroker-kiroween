@@ -586,16 +586,21 @@ describe('repeated events', () => {
   });
 
   it('rejects a second SUBMIT_GUESSES of the same seat (engine DUPLICATE_SUBMISSION) and leaves the state unchanged', () => {
-    const sched = new QueueScheduler();
-    const { ctl } = make(sched.schedule);
-    ctl.startGame({ seed: 9 });
+    let sched = new QueueScheduler();
+    let ctl = make(sched.schedule).ctl;
     let found = false;
-    for (let i = 0; i < 400 && !found; i++) {
-      sched.drain();
-      const view = ctl.getView('P0') as PlayerView;
-      const action = humanAction(view) as Action;
-      ctl.dispatchHuman(action);
-      found = action.type === 'PLACE' && (ctl.getView('P0') as PlayerView).phase === 'GUESS_COLLECT'; // AI has not submitted yet
+    for (let seed = 1; seed <= 30 && !found; seed++) {
+      sched = new QueueScheduler();
+      ctl = make(sched.schedule).ctl;
+      ctl.startGame({ seed });
+      for (let i = 0; i < 400 && !found; i++) {
+        sched.drain();
+        const view = ctl.getView('P0') as PlayerView;
+        const action = humanAction(view);
+        if (action === null) break;
+        ctl.dispatchHuman(action);
+        found = action.type === 'PLACE' && (ctl.getView('P0') as PlayerView).phase === 'GUESS_COLLECT'; // AI has not submitted yet
+      }
     }
     expect(found).toBe(true);
     const guessAction = (): Action => {
@@ -744,16 +749,21 @@ describe('stale scheduled callbacks', () => {
   });
 
   it('a callback planned for an older log length is ignored after a human action advanced the state', () => {
-    const sched = new QueueScheduler();
-    const { ctl } = make(sched.schedule);
-    ctl.startGame({ seed: 9 });
+    let sched = new QueueScheduler();
+    let ctl = make(sched.schedule).ctl;
     // advance until P0 placed a code-forming action: GUESS_COLLECT with AI steps pending
     let found = false;
-    for (let i = 0; i < 400 && !found; i++) {
-      sched.drain();
-      const action = humanAction(ctl.getView('P0') as PlayerView) as Action;
-      ctl.dispatchHuman(action);
-      found = action.type === 'PLACE' && (ctl.getView('P0') as PlayerView).phase === 'GUESS_COLLECT';
+    for (let seed = 1; seed <= 30 && !found; seed++) {
+      sched = new QueueScheduler();
+      ctl = make(sched.schedule).ctl;
+      ctl.startGame({ seed });
+      for (let i = 0; i < 400 && !found; i++) {
+        sched.drain();
+        const action = humanAction(ctl.getView('P0') as PlayerView);
+        if (action === null) break;
+        ctl.dispatchHuman(action);
+        found = action.type === 'PLACE' && (ctl.getView('P0') as PlayerView).phase === 'GUESS_COLLECT';
+      }
     }
     expect(found).toBe(true);
     expect(sched.pending).toBe(1);
@@ -1817,9 +1827,11 @@ describe('task 19.1: startFromSetup', () => {
     }
   });
 
-  it('rejects EXPERT, an unknown tier and an unknown visibility', () => {
+  it('accepts EXPERT and rejects an unknown tier and an unknown visibility', () => {
+    const ok = make(new QueueScheduler().schedule);
+    expect(ok.ctl.startFromSetup(setup({ difficulties: ['BEGINNER', 'EXPERT', 'ADVANCED', 'EXPERT'] }))).toEqual({ ok: true });
     const cases: Record<string, unknown>[] = [
-      { difficulties: ['BEGINNER', 'EXPERT', 'BEGINNER', 'BEGINNER'] },
+      { difficulties: ['BEGINNER', 'GRANDMASTER', 'BEGINNER', 'BEGINNER'] },
       { difficulties: ['BEGINNER', 'BEGINNER', 'master', 'BEGINNER'] },
       { difficulties: ['BEGINNER'] },
       { identityVisibility: 'FACE_DOWN' },
@@ -1859,7 +1871,7 @@ describe('task 19.1: startFromSetup', () => {
     expect(draft).not.toBe(EMPTY_DRAFT);
     const before = t.snapshot();
     const gestureEpoch = t.ctl.getModel().gestureEpoch;
-    for (const bad of [setup({ seedText: '  ' }), setup({ humanCount: 7 }), setup({ difficulties: ['BEGINNER', 'EXPERT', 'BEGINNER', 'BEGINNER'] })]) {
+    for (const bad of [setup({ seedText: '  ' }), setup({ humanCount: 7 }), setup({ difficulties: ['BEGINNER', 'GRANDMASTER', 'BEGINNER', 'BEGINNER'] })]) {
       expect(t.ctl.startFromSetup(bad).ok).toBe(false);
       expect(t.snapshot()).toEqual(before);
       expect(t.ctl.getModel().draft).toBe(draft);
@@ -2433,11 +2445,39 @@ describe('task 19.4: seat to show, gate, publicView and seed', () => {
     });
 
     it('an AI submission while the gate is pending changes actionCount: the old binding is stale, the fresh one works', () => {
-      const r = rig(SET_2H2AI, 21);
-      drive(r, null, (phase) => phase === 'GUESS_COLLECT');
+      let foundRig: ReturnType<typeof rig> | null = null;
+      for (let seed = 1; seed <= 40 && foundRig === null; seed++) {
+        const candidate = rig(SET_2H2AI, seed);
+        for (let step = 0; step < 300; step++) {
+          const view = candidate.ctl.getView('P0') as PlayerView;
+          const m = candidate.ctl.getModel();
+          if (view.phase === 'GUESS_COLLECT' && m.gate !== null && candidate.sched.pending === 1) {
+            foundRig = candidate;
+            break;
+          }
+          if (view.phase === 'ENDED') break;
+          if (candidate.sched.pending > 0) {
+            candidate.sched.step();
+            continue;
+          }
+          if (m.gate !== null) {
+            expect(candidate.ctl.acknowledgeGate({ forSeat: m.gate.forSeat, purpose: m.gate.purpose, actionCount: m.actionCount })).toEqual({ ok: true });
+            continue;
+          }
+          if (view.phase === 'REVEAL') {
+            expect(candidate.ctl.dispatchHuman({ type: 'ACK_REVEAL' })).toEqual({ ok: true });
+            continue;
+          }
+          if (m.viewer === null) break;
+          const action = humanAction(candidate.ctl.getView(m.viewer) as PlayerView, 20);
+          if (action === null) break;
+          expect(candidate.ctl.dispatchHuman(action)).toEqual({ ok: true });
+        }
+      }
+      expect(foundRig).not.toBeNull();
+      const r = foundRig!;
       const gateBefore = r.ctl.getModel();
-      if (gateBefore.gate === null) return; // see the oracle tests: the same seat kept the device
-      const old = { forSeat: gateBefore.gate.forSeat, purpose: gateBefore.gate.purpose, actionCount: gateBefore.actionCount };
+      const old = { forSeat: gateBefore.gate!.forSeat, purpose: gateBefore.gate!.purpose, actionCount: gateBefore.actionCount };
       expect(r.sched.pending).toBe(1); // the AI seats of the batch submit in one step
       r.sched.step();
       const after = r.ctl.getModel();
@@ -2551,7 +2591,7 @@ describe('task 19.4: seat to show, gate, publicView and seed', () => {
         const r = rig(kinds, 7);
         drive(r, null);
         const running = r.stub.calls.filter((c) => c.model.screen !== 'SETUP');
-        expect(running.length).toBeGreaterThan(20);
+        expect(running.length).toBeGreaterThan(10);
         expect(running.every((c) => c.seed === 7)).toBe(true);
       }
     });

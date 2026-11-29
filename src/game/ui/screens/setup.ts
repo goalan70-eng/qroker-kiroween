@@ -108,6 +108,7 @@ export const SETUP_STRING_KEYS = [
   'setup.ai.label',
   'setup.ai.beginnerHint',
   'setup.ai.advancedHint',
+  'setup.ai.expertHint',
   'setup.ai.none',
   'setup.visibility.legend',
   'setup.visibility.OWNER_ONLY',
@@ -126,6 +127,7 @@ export const SETUP_STRING_KEYS = [
   'setup.start',
   'common.difficulty.BEGINNER',
   'common.difficulty.ADVANCED',
+  'common.difficulty.EXPERT',
 ] as const satisfies readonly StringKey[];
 
 const SEATS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
@@ -133,6 +135,12 @@ const SEATS: readonly PlayerId[] = ['P0', 'P1', 'P2', 'P3'];
 const DIFFICULTY_KEYS: Readonly<Record<string, StringKey>> = {
   BEGINNER: 'common.difficulty.BEGINNER',
   ADVANCED: 'common.difficulty.ADVANCED',
+  EXPERT: 'common.difficulty.EXPERT',
+};
+const DIFFICULTY_HINT_KEYS: Readonly<Record<string, StringKey>> = {
+  BEGINNER: 'setup.ai.beginnerHint',
+  ADVANCED: 'setup.ai.advancedHint',
+  EXPERT: 'setup.ai.expertHint',
 };
 const VISIBILITY_KEYS: Readonly<Record<string, StringKey>> = {
   OWNER_ONLY: 'setup.visibility.OWNER_ONLY',
@@ -468,7 +476,7 @@ export function renderSetup(
     setText(aiLegend, t('setup.ai.legend'));
     for (const row of aiRows) {
       setText(row.label, t('setup.ai.label', { n: row.index - shownHumans + 1 }));
-      setText(row.hint, t(valueOf(row.select) === 'ADVANCED' ? 'setup.ai.advancedHint' : 'setup.ai.beginnerHint'));
+      setText(row.hint, t(DIFFICULTY_HINT_KEYS[valueOf(row.select)] ?? 'setup.ai.beginnerHint'));
       for (const option of row.options) setText(option.el, t(DIFFICULTY_KEYS[option.tier] as StringKey));
     }
     const none = aiSlot.firstChild;

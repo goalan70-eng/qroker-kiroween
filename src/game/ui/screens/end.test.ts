@@ -294,7 +294,13 @@ const rankingRows = (doc: FakeDocument): { seat: string; name: string; rankText:
     }));
 
 // Real games used by several tests (built once; every ENDED view is immutable data).
-const GAME_1H = endedGame(ONE_PLUS_THREE, 4);
+const GAME_1H = (() => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const g = endedGame(ONE_PLUS_THREE, seed);
+    if (viewOf(g).history.length >= 2) return g;
+  }
+  return endedGame(ONE_PLUS_THREE, 4);
+})();
 const VIEW_1H = viewOf(GAME_1H);
 
 // ---------------------------------------------------------------------------------------------------------
@@ -599,7 +605,7 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
   });
 
   it('a game with a batch of TWO completed codes and several batches renders completely', () => {
-    const { view } = swept(564);
+    const { view } = swept(148);
     expect(view.history.length).toBeGreaterThanOrEqual(3);
     expect(view.history.some((batch) => batch.codes.length === 2)).toBe(true);
     const r = rig();

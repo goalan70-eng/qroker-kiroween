@@ -132,10 +132,18 @@ describe('Task 21.3 privacy, accessibility, language and persistence (fake-DOM)'
   });
 
   it('resumes the same game after re-mount and continues playing', () => {
-    const store = memoryStore();
-    const first = mountTestApp({ seed: 1, store });
-    start(first);
-    playHumanTurnAuto(first);
+    let store = memoryStore();
+    let first = mountTestApp({ seed: 1, store });
+    for (let s = 1; s <= 20; s++) {
+      if (s > 1) {
+        first.dispose();
+        store = memoryStore();
+        first = mountTestApp({ seed: s, store });
+      }
+      start(first);
+      playHumanTurnAuto(first);
+      if (first.controller.getView('P0')?.phase === 'PLACEMENT' && first.controller.getView('P0')?.turn === 'P0') break;
+    }
     const before = first.controller.getView('P0');
     const count = first.controller.getModel().actionCount;
     first.dispose();

@@ -25,11 +25,10 @@ const problemFields = (value: unknown): string[] => {
 };
 
 describe('constants', () => {
-  it('offers BEGINNER and ADVANCED, both visibilities, and 1 to 4 humans', () => {
-    expect([...SETUP_DIFFICULTIES]).toEqual(['BEGINNER', 'ADVANCED']);
+  it('offers BEGINNER, ADVANCED and EXPERT, both visibilities, and 1 to 4 humans', () => {
+    expect([...SETUP_DIFFICULTIES]).toEqual(['BEGINNER', 'ADVANCED', 'EXPERT']);
     expect([...SETUP_VISIBILITIES]).toEqual(['OWNER_ONLY', 'BLIND', 'BLIND_SCORE_ONLY']);
     expect([MIN_HUMANS, MAX_HUMANS]).toEqual([1, 4]);
-    expect(SETUP_DIFFICULTIES).not.toContain('EXPERT');
   });
   it('has frozen defaults: 1 human, BEGINNER everywhere, OWNER_ONLY', () => {
     expect(DEFAULT_SETUP_PREFS).toEqual({ humanCount: 1, difficulties: ['BEGINNER', 'BEGINNER', 'BEGINNER', 'BEGINNER'], identityVisibility: 'OWNER_ONLY' });
@@ -112,11 +111,12 @@ describe('validateSetup', () => {
     }
   });
 
-  it('rejects EXPERT and unknown difficulties of an AI seat, naming the seat', () => {
-    expect(problemFields(options({ difficulties: ['BEGINNER', 'EXPERT', 'BEGINNER', 'BEGINNER'] }))).toEqual(['difficulties:P1']);
+  it('accepts EXPERT and rejects unknown difficulties of an AI seat, naming the seat', () => {
+    expect(problemFields(options({ difficulties: ['BEGINNER', 'EXPERT', 'ADVANCED', 'EXPERT'] }))).toEqual([]);
+    expect(problemFields(options({ difficulties: ['BEGINNER', 'GRANDMASTER', 'BEGINNER', 'BEGINNER'] }))).toEqual(['difficulties:P1']);
     expect(problemFields(options({ difficulties: ['BEGINNER', 'BEGINNER', 'master', 'BEGINNER'] }))).toEqual(['difficulties:P2']);
     expect(problemFields(options({ difficulties: ['BEGINNER', 'BEGINNER', 'BEGINNER', 3] }))).toEqual(['difficulties:P3']);
-    expect(problemFields(options({ humanCount: 4, difficulties: ['EXPERT', 'EXPERT', 'EXPERT', 'EXPERT'] }))).toEqual([]); // no AI seat
+    expect(problemFields(options({ humanCount: 4, difficulties: ['nope', 'nope', 'nope', 'nope'] }))).toEqual([]); // no AI seat
   });
 
   it('rejects a difficulty list that is not an array of four', () => {
@@ -164,7 +164,7 @@ describe('sanitizeSetupPrefs', () => {
     expect(sanitizeSetupPrefs({ humanCount: 5, identityVisibility: 'BLIND' })).toEqual({ ...DEFAULT_SETUP_PREFS, identityVisibility: 'BLIND' });
     expect(sanitizeSetupPrefs({ humanCount: 2.5 }).humanCount).toBe(1);
     expect(sanitizeSetupPrefs({ humanCount: '2' }).humanCount).toBe(1);
-    expect([...sanitizeSetupPrefs({ difficulties: ['ADVANCED', 'EXPERT', 'ADVANCED'] }).difficulties]).toEqual(['ADVANCED', 'BEGINNER', 'ADVANCED', 'BEGINNER']);
+    expect([...sanitizeSetupPrefs({ difficulties: ['ADVANCED', 'EXPERT', 'unknown'] }).difficulties]).toEqual(['ADVANCED', 'EXPERT', 'BEGINNER', 'BEGINNER']);
     expect([...sanitizeSetupPrefs({ difficulties: 'ADVANCED' }).difficulties]).toEqual(['BEGINNER', 'BEGINNER', 'BEGINNER', 'BEGINNER']);
   });
 
