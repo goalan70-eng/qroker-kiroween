@@ -36,8 +36,8 @@ export const en = Object.freeze({
 
   // Difficulty labels (same wording as DIFFICULTY_LABELS in ai/strategy.ts).
   'common.difficulty.BEGINNER': 'Beginner',
-  'common.difficulty.ADVANCED': 'Intermediate',
-  'common.difficulty.EXPERT': 'Advanced',
+  'common.difficulty.ADVANCED': 'Advanced',
+  'common.difficulty.EXPERT': 'Expert',
 } as const);
 
 export const ko: Record<keyof typeof en, string> = Object.freeze({
@@ -72,6 +72,6 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'common.seat.ai': 'AI {n}',
 
   'common.difficulty.BEGINNER': '초급',
-  'common.difficulty.ADVANCED': '중급',
-  'common.difficulty.EXPERT': '고급',
+  'common.difficulty.ADVANCED': '고급',
+  'common.difficulty.EXPERT': '전문가',
 });

@@ -1,5 +1,5 @@
 /**
- * Typed parameter defaults and override helpers for ADVANCED (Intermediate) and EXPERT (Advanced) AI strategies
+ * Typed parameter defaults and override helpers for ADVANCED and EXPERT AI strategies
  * (task 23.2).
  *
  * Pure and deterministic: no DOM, no node:, no randomness, no clock, no score table literals.
@@ -8,7 +8,7 @@
 /** Hard candidate upper bound of the game: 48 non-neutral cards x 60 empty cells x 2 orientations. */
 export const GAME_WORK_BUDGET = 48 * 60 * 2;
 
-/** Tuning parameters of the heuristic (ADVANCED / Intermediate) strategy. */
+/** Tuning parameters of the heuristic (ADVANCED) strategy. */
 export interface AdvancedParams {
   readonly wComplete: number;
   readonly wPartial: readonly number[];
@@ -16,7 +16,7 @@ export interface AdvancedParams {
   readonly scoreEpsilon: number;
 }
 
-/** Tuning parameters of the Bayesian (EXPERT / Advanced) strategy. */
+/** Tuning parameters of the Bayesian (EXPERT) strategy. */
 export interface ExpertParams extends AdvancedParams {
   /** Penalty scaled by completion probability when leaving a 3-filled quad for subsequent seats. */
   readonly wGive: number;

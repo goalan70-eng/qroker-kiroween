@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// UI smoke test for three EXPERT (Advanced / 고급) AI seats (task 23.4).
+// UI smoke test for three EXPERT (Expert / 전문가) AI seats (task 23.4).
 // Plays a full game from the setup screen with 1 human + 3 EXPERT seats to the END screen.
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { clickByLabel, label, mountTestApp, playHumanTurnAuto, typeInto, useMoun
 useMountCleanup(afterEach);
 
 describe('UI smoke: three EXPERT AI seats', () => {
-  it('shows Beginner/Intermediate/Advanced (초급/중급/고급), selects EXPERT for all AI seats, and plays to END', () => {
+  it('shows Beginner/Advanced/Expert (초급/고급/전문가), selects EXPERT for all AI seats, and plays to END', () => {
     const app = mountTestApp({ seed: 11 });
 
     // Default English labels.
@@ -17,14 +17,14 @@ describe('UI smoke: three EXPERT AI seats', () => {
       const select = app.root.querySelector<HTMLSelectElement>(`#setup-difficulty-${seat}`);
       expect(select, `setup-difficulty-${seat}`).not.toBeNull();
       expect([...select!.options].map((o) => o.value)).toEqual(['BEGINNER', 'ADVANCED', 'EXPERT']);
-      expect([...select!.options].map((o) => o.textContent)).toEqual(['Beginner', 'Intermediate', 'Advanced']);
+      expect([...select!.options].map((o) => o.textContent)).toEqual(['Beginner', 'Advanced', 'Expert']);
     }
 
-    // Switch to Korean and verify 초급 / 중급 / 고급.
+    // Switch to Korean and verify 초급 / 고급 / 전문가.
     app.controller.setLanguage('ko');
     for (const seat of ['P1', 'P2', 'P3'] as const) {
       const select = app.root.querySelector<HTMLSelectElement>(`#setup-difficulty-${seat}`);
-      expect([...select!.options].map((o) => o.textContent)).toEqual(['초급', '중급', '고급']);
+      expect([...select!.options].map((o) => o.textContent)).toEqual(['초급', '고급', '전문가']);
       select!.value = 'EXPERT';
       select!.dispatchEvent(new Event('change', { bubbles: true }));
     }

@@ -8,14 +8,14 @@
 //     under `PREFS_KEY`. Task 20 reads the stored JSON and passes it to `sanitizeSetupPrefs`, which never throws and
 //     falls back to the defaults field by field, so a corrupt or old record cannot break the setup screen.
 //
-// All three AI tiers are offered: `BEGINNER` (Beginner/초급), `ADVANCED` (Intermediate/중급), `EXPERT` (Advanced/고급).
+// All three AI tiers are offered: `BEGINNER` (Beginner/초급), `ADVANCED` (Advanced/고급), `EXPERT` (Expert/전문가).
 
 import type { Difficulty, ErrorCode, IdentityVisibility, PlayerId, SeatConfig } from '../core/types';
 
 export const MIN_HUMANS = 1;
 export const MAX_HUMANS = 4;
 
-/** The tiers the setup screen offers: Beginner (초급), Intermediate (중급), Advanced (고급). */
+/** The tiers the setup screen offers: Beginner (초급), Advanced (고급), Expert (전문가). */
 export const SETUP_DIFFICULTIES: readonly Difficulty[] = Object.freeze(['BEGINNER', 'ADVANCED', 'EXPERT'] as const);
 /** The identity visibilities the setup screen offers. The first is the default (OQ-1, provisional). */
 export const SETUP_VISIBILITIES: readonly IdentityVisibility[] = Object.freeze(['OWNER_ONLY', 'BLIND', 'BLIND_SCORE_ONLY'] as const);

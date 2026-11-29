@@ -1,5 +1,5 @@
 /**
- * The EXPERT strategy (`BayesianStrategy`, labeled Advanced / 고급 in the UI) of the QRoker game (task 23.1).
+ * The EXPERT strategy (`BayesianStrategy`, labeled Expert / 전문가 in the UI) of the QRoker game (task 23.1).
  *
  * Placement:
  * - Evaluates candidates up to `params.workBudget` (`WORK_BUDGET = 48 * 60 * 2`, so real states are never truncated).
