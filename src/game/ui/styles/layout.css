@@ -710,14 +710,14 @@
 @container desktop (min-width: 42rem) and (max-width: 72rem) {
   .game-main { --edge: .55rem; grid-template-rows: minmax(0, 1fr) 2.35rem; }
   .setup-fields {
-    padding: .3rem .9rem;
+    padding: .2rem .9rem;
     gap: .2rem 1rem;
-    grid-template-rows: minmax(7.5rem, max-content) minmax(9.85rem, max-content) max-content;
+    grid-template-rows: minmax(8.5rem, max-content) minmax(8.9rem, max-content) max-content;
   }
   .setup { grid-template-columns: minmax(0, 29fr) minmax(0, 71fr); }
-  .setup-footer { padding: .5rem .9rem; }
+  .setup-footer { padding: .48rem .9rem; }
   .setup-footer .setup-options-summary { padding-block: .4rem; }
-  .setup-ai-row { padding: .4rem .5rem; gap: .18rem .35rem; }
+  .setup-ai-row { padding: .35rem .5rem; gap: .15rem .35rem; }
   .setup-hint { font-size: .8125rem; }
-  .setup-ai-hint { font-size: .75rem; line-height: 1.25; min-block-size: 0; }
+  .setup-ai-hint { font-size: .72rem; line-height: 1.2; min-block-size: 0; }
 }
