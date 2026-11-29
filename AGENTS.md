@@ -4,4 +4,4 @@ QRoker uses Kiro specs, steering rules and command-only hooks for design and ver
 
 - Protect `.kiro/**` as read-only during Codex and other non-Kiro follow-up sessions so Kiro's specs, steering files, hooks, and task execution history stay intact.
 - Work from this repository root (`D:\Project\QRoker\qroker-kiroween` on the owner's PC). Keep follow-up code, tests, builds, documents, and local artifacts outside `.kiro/`.
-- Follow the [workspace instructions](../AGENTS.md) for Kiro file protection, evidence reporting, and keeping Kiro and Codex contribution records distinct. Treat sibling worktrees and historical folders as read-only references unless explicitly directed.
+- Report synthetic and emulator tests separately from real-device and printed-card verification, and keep Kiro and Codex contribution records distinct. Treat sibling worktrees and historical folders as read-only references unless explicitly directed.
