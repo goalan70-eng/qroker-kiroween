@@ -564,6 +564,16 @@
   .reveal-content > .reveal-card-detail { grid-column: auto; }
 }
 
+@container desktop (min-width: 42rem) and (max-width: 72rem) {
+  .game-layout:has(.board-frame) .game-main-slot:has(> .reveal) { padding-block: .45rem; }
+  .reveal { gap: .2rem .5rem; }
+  .reveal-content { gap: .25rem; }
+  .reveal-code:not(:has(.reveal-cards)) { padding: .1rem .35rem; gap: .05rem .3rem; }
+  .reveal-code-title { font-size: .92rem; line-height: 1.15; }
+  .game-layout .reveal-sum strong { font-size: 1.35rem; line-height: 1.05; }
+  .reveal-points :is(th, td) { padding: .08rem .12rem; }
+}
+
 @media (max-width: 63.999rem), (hover: none) {
   .game-layout:has(.board-frame) :is(.placement-status, .game-status) { color: #fff8e5; }
 
