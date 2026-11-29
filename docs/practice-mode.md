@@ -46,3 +46,84 @@ npm run test:e2e
 Vitest covers the engine, AI simulations and synthetic optics. Playwright exercises the browser UI. For a production-page run, first run `npm run build`. In PowerShell, set `$env:PLAYWRIGHT_PREVIEW = '1'`, run `npx playwright test game.spec.ts persistence.spec.ts keyboard.spec.ts`, then clear it with `Remove-Item Env:PLAYWRIGHT_PREVIEW`. In a POSIX shell, run `PLAYWRIGHT_PREVIEW=1 npx playwright test game.spec.ts persistence.spec.ts keyboard.spec.ts`. The [browser testing guide](https://github.com/goalan70-eng/qroker-kiroween/blob/kiroween-2026-final/docs/browser-testing.md) describes the preview setup and scope.
 
 The [detailed Kiro test record (English)](validation/kiro-private-guess-reveal-en.md) documents how the team tested private predictions and reveal timing. The [physical-card checklist](validation/offline-reader-real-device.md) covers capture, duplicate detection and persistence with the Android app and printed cards.
+
+## Quick reference: start, build and test
+
+Use Node.js 24 and npm. Run all commands from the repository root. Each script name below exists in `package.json`.
+
+| Goal | Command |
+|------|---------|
+| Install dependencies | `npm ci` (or `npm install`) |
+| Start the dev server | `npm run dev` (Vite, default URL `http://localhost:5173/`) |
+| Build the hosted game | `npm run build` (type-checks `tsconfig.game.json`, then writes `dist/web/`) |
+| Preview the build | `npm run preview` (Vite, default URL `http://localhost:4173/`) |
+| Serve `dist/web/` yourself | Serve the whole `dist/web/` directory with any static server, for example `npx serve dist/web`. Assets use relative paths (`base: './'`), so a sub-path works. |
+| Build the offline HTML file | `npm run build:standalone` (writes `dist/QRoker.html`) |
+| Full unit and property suite | `npm run test:ci` (use this, not bare `npm test`) |
+| Game tests only | `npm run test:game` |
+| One test file | `npx vitest run src/game/core/<file>.test.ts` |
+| Browser tests | `npx playwright install chromium`, then `npx playwright test` (`npm run test:e2e` is the same) |
+| Type-check, optical and tooling | `npm run typecheck` |
+| Type-check, game (includes `src/game/ui` and `src/game/pwa`) | `npm run typecheck:game` |
+
+Notes:
+
+- Two optical tests can time out when the CPU is busy. Rerun them alone before treating the failure as real. Do not raise timeouts.
+- Browser tests against the production build: run `npm run build`, then set `PLAYWRIGHT_PREVIEW=1` as described under "Run the checks".
+- Game simulations read the number of seeds from `E2E_SEEDS` (default 200).
+
+## Enter a seed
+
+On the setup screen the **Seed** field (labelled **시드** in Korean) accepts a number or a word. Expand **Advanced settings** if the field is hidden. The same seed with the same seats and options gives the same deal and the same AI choices. **Random seed** fills in a new value. The seed of a running game is shown on the game screens, so a game can be replayed. An empty seed is rejected with a message.
+
+## Game rules in this build (`RULES_VERSION = 4`)
+
+- 52 cards, an 8×8 board, four seats. D4, E4, D5 and E5 start as neutral cards. The starting 2×2 group never scores.
+- Each seat holds 3 cards. The draw pile has 36 cards. A seat that places a card without forming a code draws one card, starting from the first placement.
+- A placement that forms a new 2×2 code starts private predictions from all four seats, then a simultaneous reveal. Several codes from one placement are predicted and scored as one batch.
+- The game ends when a code-completing placement empties the placer's hand, when a draw takes the last pile card (at once, at the current scores, no bonus), or when five distinct codes exist in total (the whole last batch is scored first). Only a player who emptied their hand by a code placement receives the hand-empty bonus.
+- Ties share a rank (1, 1, 3, 4).
+
+## Provisional scoring notice
+
+Score values are a development placeholder. The game shows the label **provisional scoring** (**임시 점수 규칙** in Korean) and the help screen says the point values may change. The current configuration uses the reward table `[10, 5, 4, 3, 2, 1]` by prediction error and a hand-empty bonus of 5. Both are configurable in the engine's `ScoreConfig`. No balance claim is made. Final values are decided after simulation.
+
+## Privacy: hot-seat is an honor system
+
+Sharing one screen between several human players is protected only by an honor system. The game shows a pass-device screen before each private hand or prediction screen. That screen does not stop a determined person who holds the device.
+
+Saves are **not encrypted and not secret**. A save holds the seed and every accepted action, including predictions that have not been revealed. It is stored in `localStorage`, and anyone with access to the browser profile or its developer tools can read it. Do not treat a save as protected from a local user.
+
+## Identity visibility options
+
+| Option | Where | Effect |
+|--------|-------|--------|
+| `OWNER_ONLY` (**Normal**, default) | Setup | Only the player who placed a card sees it until the code containing it is revealed. After the reveal, the four cards of the code stay face up for everyone. |
+| `BLIND` (**Blind**, correct sum and points) | Setup, Blind feedback list | Every board card stays face down for everyone, through the final history. After a reveal, players learn the hidden sum and the points. |
+| `BLIND_SCORE_ONLY` (**Blind**, points only) | Setup, Blind feedback list | Like `BLIND`, but players learn only the points, not the sum. |
+| `FACE_UP` | Engine only | All placed cards are public. It is kept for compatibility and is **not** offered on the setup screen. The development playground (`src/game/ui/dev/placement-playground.ts`) accepts `?vis=OWNER_ONLY` or `?vis=FACE_UP`, with `?seed=<n>` and `?lang=ko|en`. |
+
+## Open Questions and provisional defaults
+
+These come from `.kiro/specs/qroker-playable-game/requirements.md`. A provisional default is a working choice, not a final decision.
+
+| ID | Question | Current default |
+|----|----------|-----------------|
+| OQ-1 | Hidden-identity handling | Setup offers Normal (`OWNER_ONLY`) and Blind. `FACE_UP` stays in the engine only. |
+| OQ-2 | Orientation of the 4 neutral cards | All at 0°. |
+| OQ-3 | Valid starting four cards | Closed. The starting group never scores, opens no predictions and counts zero toward the code limit. No redeal. |
+| OQ-4 | First-round draw exemption | Resolved by the owner. No exemption: the draw rule applies from the first placement. |
+| OQ-5 | First seat, direction, and whether the placer predicts | `P0` first, increasing order. All 4 seats predict, including the placer. |
+| OQ-6 | Numbering of tied ranks | Competition ranking (1, 1, 3, 4). |
+| OQ-7 | UI framework and bundler | Vite, no UI framework. |
+| OQ-8 | Number of AI players | 3 AI plus 1 human by default. Setup allows 1 to 4 human seats. |
+| OQ-9 | Localization | Korean and English. |
+| OQ-10 | Score table and hand-empty bonus | Placeholder `[10, 5, 4, 3, 2, 1]` and bonus 5, configurable, decided later. |
+| OQ-11 | Headless DOM test environment and browser tests | `happy-dom` per test file, plus Playwright for real-browser checks. `happy-dom` is not a real browser. |
+| OQ-12 | Depth of the code visualization | Schematic only. No pixel rendering through the optical module. |
+| OQ-13 | Third AI tier | `BEGINNER` and `ADVANCED` ship now. `EXPERT` is planned later. |
+| OQ-14 | Disclosure of prediction values after the game | Never disclosed. |
+| OQ-15 | Board row direction | Row 1 at the top. |
+| OQ-16 | Hand size and shared code limit | Closed. `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` are fixed rules for `RULES_VERSION` 3 and 4. |
+
+The design also leaves one open question for the owner: whether to hide the seed while a game is in progress. The default is to display it.
