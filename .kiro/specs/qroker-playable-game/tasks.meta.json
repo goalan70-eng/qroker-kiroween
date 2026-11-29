@@ -636,6 +636,66 @@
         "chatSessionId": "sess_d73323fe-dd82-4421-9bf3-e3ba4325c485",
         "timestamp": 1794725393001
       }
+    ],
+    "21.3 Privacy, accessibility, language and persistence smoke tests (`ui/privacy-a11y.test.ts`)": [
+      {
+        "executionId": "0f027df7-62e2-4472-b02e-ba63cb73f82b",
+        "chatSessionId": "sess_3713c0da-abba-4937-9251-21b31eadab60",
+        "timestamp": 1795879075893
+      },
+      {
+        "executionId": "0f027df7-62e2-4472-b02e-ba63cb73f82b",
+        "chatSessionId": "sess_3713c0da-abba-4937-9251-21b31eadab60",
+        "timestamp": 1795879123929
+      }
+    ],
+    "21. UI smoke tests": [
+      {
+        "executionId": "0f027df7-62e2-4472-b02e-ba63cb73f82b",
+        "chatSessionId": "sess_3713c0da-abba-4937-9251-21b31eadab60",
+        "timestamp": 1795879124074
+      }
+    ],
+    "22.1 Practice Mode documentation (`docs/practice-mode.md`)": [
+      {
+        "executionId": "3fb503e4-9ef6-4c23-90cf-2c469a44b27d",
+        "chatSessionId": "sess_e65417fc-02d8-45fa-90d9-dceadf08de76",
+        "timestamp": 1795881450490
+      },
+      {
+        "executionId": "3fb503e4-9ef6-4c23-90cf-2c469a44b27d",
+        "chatSessionId": "sess_e65417fc-02d8-45fa-90d9-dceadf08de76",
+        "timestamp": 1795881519243
+      }
+    ],
+    "22.2 Run the P1 verification and record the result": [
+      {
+        "executionId": "bb6eb35e-2a18-4dd5-8aec-d714f2d6a7c0",
+        "chatSessionId": "sess_6e29a739-fbab-4f83-98df-28517a85c62c",
+        "timestamp": 1795882514732
+      },
+      {
+        "executionId": "bb6eb35e-2a18-4dd5-8aec-d714f2d6a7c0",
+        "chatSessionId": "sess_6e29a739-fbab-4f83-98df-28517a85c62c",
+        "timestamp": 1795884340841
+      },
+      {
+        "executionId": "6fd1a1db-5f19-4d56-9056-302df4791f38",
+        "chatSessionId": "sess_bb4311e4-645a-4502-b199-8b5ee33c35d5",
+        "timestamp": 1795885339529
+      },
+      {
+        "executionId": "6fd1a1db-5f19-4d56-9056-302df4791f38",
+        "chatSessionId": "sess_bb4311e4-645a-4502-b199-8b5ee33c35d5",
+        "timestamp": 1795886348631
+      }
+    ],
+    "22. Milestone P1 acceptance": [
+      {
+        "executionId": "bb6eb35e-2a18-4dd5-8aec-d714f2d6a7c0",
+        "chatSessionId": "sess_6e29a739-fbab-4f83-98df-28517a85c62c",
+        "timestamp": 1795884341142
+      }
     ]
   }
 }

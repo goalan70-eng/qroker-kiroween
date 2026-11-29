@@ -506,7 +506,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Depends on: 20.2, 19.4.
     - _Requirements: 18.1, 18.3, 18.5, 18.6, 18.8, 16.4_
 
-- [ ] 21. UI smoke tests
+- [x] 21. UI smoke tests
   - [x] 21.1 Add the headless DOM test environment
     - Add `happy-dom` as a devDependency. Create `src/game/ui/testing/mount.ts` that builds a DOM root, a `memoryStore`, an immediate scheduler and a fixed `randomSeed`, and helpers `clickByLabel`, `typeInto`, `playHumanTurnAuto` (select first Hand card, first legal cell, confirm). Tests select the environment with `// @vitest-environment happy-dom`; do not change `vitest.config.ts`.
     - Acceptance: a trivial test mounts the setup screen and finds the start button; `npm test` still runs optical tests in the `node` environment.
@@ -519,21 +519,21 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Tests: this file.
     - Depends on: 21.1, 20.4, 13.2.
     - _Requirements: 8.2, 13.1, 14.6, 14.8, 15.2, 15.3, 15.4, 15.6, 21.4_
-  - [ ] 21.3 Privacy, accessibility, language and persistence smoke tests (`ui/privacy-a11y.test.ts`)
+  - [x] 21.3 Privacy, accessibility, language and persistence smoke tests (`ui/privacy-a11y.test.ts`)
     - With 2 human Seats: the gate appears before each Guess entry and Hand, and the DOM holds no private content while it is shown. Check the board's 64 buttons and their accessible names, arrow-key focus, the live region, language switch to Korean without losing the game, an illegal-cell error message in both languages, an invalid Guess message, resume after re-mount, the corrupt-save notice, and that no AI Guess text appears anywhere in the DOM.
     - Acceptance: all assertions pass in `happy-dom`.
     - Tests: this file.
     - Depends on: 21.1, 20.4.
     - _Requirements: 14.2, 14.3, 14.4, 14.5, 16.4, 16.6, 16.7, 18.3, 18.5, 21.4_
 
-- [ ] 22. Milestone P1 acceptance
-  - [ ] 22.1 Practice Mode documentation (`docs/practice-mode.md`)
+- [x] 22. Milestone P1 acceptance
+  - [x] 22.1 Practice Mode documentation (`docs/practice-mode.md`)
     - Document install, `npm run dev`, `npm run build`, `npm run preview` (and serving `dist/` with any static server), tests, type-check, how to enter a seed, the provisional scoring notice, the hot-seat honor-system statement, the `OWNER_ONLY` and `FACE_UP` options and the list of Open Questions with their provisional defaults.
     - Acceptance: a reader can start the app and run the tests from the file alone.
     - Tests: none (document); commands are executed in task 22.2.
     - Depends on: 20.4, 16.1.
     - _Requirements: 10.8, 21.6_
-  - [ ] 22.2 Run the P1 verification and record the result
+  - [x] 22.2 Run the P1 verification and record the result
     - Run `npm run typecheck`, `npm run typecheck:game`, `npm test` (with `E2E_SEEDS=200` or higher), and `npm run build`; confirm `git status` shows no change under `src/optical` or the codebook; play one game manually in a browser using `npm run dev`, one using `npm run preview`, and record the results in `docs/practice-mode-p1-report.md` (commands, exit codes, date, browser and version used). State only what was run.
     - Acceptance: the report matches the Definition of Milestone P1 item by item, marking each as verified or not verified.
     - Tests: the commands above.
