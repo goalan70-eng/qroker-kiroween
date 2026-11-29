@@ -207,3 +207,69 @@ rewrite history or relabel Codex work as Kiro work.
   confirmation. A new matching capture scored and restored its record.
   Printed-card performance and Android camera delivery timing remain
   unmeasured in this audit.
+
+## 2026-11-23 to 2026-11-24 — ScreenCheck checklist, three-card rules and private guess/reveal checks
+
+- **Kiro** authored the physical-device ScreenCheck playtest checklist
+  (`8a054c8`) and updated the specification for the three-card rules and save
+  compatibility (`7f27ebe`). End-of-turn hook notifications and automatic
+  review approval were restored in `3e7a626`.
+  [ScreenCheck checklist](validation/screencheck-real-device-checklist.md) ·
+  [Private guess and reveal evidence](validation/kiroween-private-guess-reveal-en.md)
+- The verification report records the player's own guess display, a placement
+  completing two codes, and a replay using a guess of 27 for B2. The automatic
+  Kiro post-task hook was still unverified on that date.
+
+## 2026-11-25 to 2026-11-28 — Rules v4, offline game and judging package
+
+- **Codex** added Blind mode, refined the card table, and implemented
+  immediate game ending on deck exhaustion (`eb6c2e9`, `4839468`). **Kiro**
+  documented the deck-exhaustion rule in `891a971`. The web game also gained
+  turn timers and sound effects (`a15613d`).
+  [Rules v4 verification](validation/deck-exhaustion-rule-verification.md)
+- The standalone offline web build (`dist/QRoker.html`) and Android companion
+  updates (0.2.12 → 0.2.14 → 0.2.27) landed in `d0ab43d`, `7c83606` and
+  `44c56d5`. The fixed judging snapshot is `kiroween-2026-final` at `de5bcc5`,
+  with Android 0.2.27 and SPDX/hook documentation finalized in `b50898f`.
+  [Judging package and Android verification history](../prototypes/android-offline-companion/README.md)
+
+## 2026-11-29 — Kiro Task 22.2 and post-Kiroween game/companion updates
+
+- **Kiro**'s automatic post-task hook recorded a passing Task 22.2 run at
+  02:21:06 KST on `226af239faae` with local changes (`1b02a1e`, `f6df053`).
+  The report preserves the preceding unsuccessful runs and their revisions.
+  [Kiro hook evidence](practice-mode-p1-report.md#task-222-re-verification-run-kiro-spec-task-2026-11-29)
+- **Antigravity** added three-tier AI (`BEGINNER` with code-completion
+  priority, `ADVANCED`, and Bayesian `EXPERT` with spec-aligned labels),
+  independent BGM/SFX volume and mute controls, multi-track BGM selection,
+  IndexedDB persistent user-BGM upload/removal with automatic session-memory
+  fallback, the seven default Google Flow BGM tracks and credits, and the
+  post-Kiroween spec delta document (`71e39b4`–`e3efb4b`, merged via
+  PR #27 `8b67f67`).
+  [Post-Kiroween specification changes](game/spec-delta.md) ·
+  [Artwork and sound credits](submission/credits.md)
+- **Codex** adapted browser and SFX regression tests (`c03cf44`, `7884624`,
+  `8333c9b`), added match/scoring settings, configurable turn order and table
+  seating, the four-player round score display, consolidated settings, and
+  intro-to-loop playback for the seven built-in tracks (`b6166f5`), and
+  released Android 0.2.30 with editable scoring, a defaults reset, and a
+  choice of points or distance from the correct answer (`d1d55de`).
+  A dangling external `AGENTS.md` link was removed in `d0f86ca`.
+
+## 2026-11-29 — Codex verification of the updated builds
+
+- Type checks, the web build and the frozen codebook checks passed. Vitest
+  passed 3,076 tests across 115 files with a 15-second command-line test
+  timeout. The optical tests reused a duplex reference calculation and
+  rendered a smaller sample region. One complete-game privacy test received
+  its own 15-second timeout. Test assertions were retained.
+- Chromium passed 63 production scenarios and five development placement
+  scenarios. Separate offline HTML checks covered language switching with
+  fixed artwork, unlimited placement time, scoring reset, custom starting
+  hands, manual seating, and all seven intro-to-loop tracks.
+- Android 0.2.30 passed 141 JVM checks using synthetic images and scoring
+  cases. Both APK signatures were checked. Earlier Android emulator checks
+  covered synthetic camera input, scoring, and restoring records after
+  restart. Recognition rate and latency with real phones and printed cards
+  remain unmeasured.
+  [Physical-device checklist](validation/offline-reader-real-device.md)
