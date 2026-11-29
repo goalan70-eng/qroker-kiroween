@@ -3,38 +3,48 @@ import type { GameSound } from './controller';
 import {
   effectiveGain,
   loadAudioSettings,
+  resolveBgmTrack,
   sanitizeAudioSettings,
   saveAudioSettings,
 } from './audio-settings';
 import type { AudioController, AudioSettings } from './audio-settings';
+import { BUNDLED_BGM_TRACKS } from './bgm-catalog';
+import type { BgmTrack } from './bgm-catalog';
 import shuffle from './audio/shuffle.wav?inline';
 import place from './audio/contact1.wav?inline';
 import draw from './audio/card-slide-4.ogg?inline';
 import code from './audio/code-complete.wav?inline';
 import reveal from './audio/reveal.wav?inline';
 
-/**
- * Default bundled BGM asset URL.
- * To bundle a BGM track into both the web build and offline `QRoker.html`, place an audio file under
- * `src/game/ui/audio/` (for example `bgm.ogg` or `bgm.mp3`), import it with `?inline`, and assign it here.
- */
-export const DEFAULT_BGM_URL: string | null = null;
-
 const clips = { shuffle, place, draw, code, reveal };
 type Clip = keyof typeof clips;
 
 export interface GameAudioOptions {
-  /** Optional key-value store for persisting BGM/SFX volume and mute preferences. */
+  /** Optional key-value store for persisting BGM/SFX volume, mute, and selected track preferences. */
   readonly store?: KeyValueStore;
-  /** Optional BGM data URL or asset URL to loop seamlessly through the BGM gain bus. */
+  /** Optional list of BGM tracks (defaults to all `.wav`/`.ogg`/`.mp3` files under `src/game/ui/audio/bgm/`). */
+  readonly bgmTracks?: readonly BgmTrack[];
+  /** Optional single BGM data URL shorthand (used when `bgmTracks` is not provided). */
   readonly bgmUrl?: string | null;
 }
 
 export interface GameAudio extends AudioController {
   activate(): void;
   play(sound: GameSound): void;
+  setBgmTracks(tracks: readonly BgmTrack[]): void;
   setBgmUrl(url: string | null): void;
   dispose(): void;
+}
+
+function singleTrackList(url: string | null): readonly BgmTrack[] {
+  if (!url) return Object.freeze([]);
+  return Object.freeze([
+    Object.freeze({
+      id: 'default',
+      url,
+      label: Object.freeze({ en: 'Default BGM', ko: '기본 배경음악' }),
+    }),
+  ]);
 }
 
 /** Decodes an embedded base64 data URL (Vite `?inline`) into an `AudioBuffer` without network requests. */
@@ -55,15 +65,22 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
   let settings: AudioSettings = loadAudioSettings(store);
   const listeners = new Set<(next: AudioSettings) => void>();
 
+  let tracks: readonly BgmTrack[] =
+    options.bgmTracks !== undefined
+      ? Object.freeze([...options.bgmTracks])
+      : options.bgmUrl !== undefined
+        ? singleTrackList(options.bgmUrl)
+        : BUNDLED_BGM_TRACKS;
+
   let context: AudioContext | undefined;
   let ready: Promise<void> | undefined;
   const buffers = new Map<Clip, AudioBuffer>();
+  const bgmBuffers = new Map<string, AudioBuffer>();
   let sfxGain: GainNode | undefined;
   let bgmGain: GainNode | undefined;
 
-  let bgmUrl: string | null = options.bgmUrl === undefined ? DEFAULT_BGM_URL : options.bgmUrl;
-  let bgmBuffer: AudioBuffer | null = null;
   let bgmSource: AudioBufferSourceNode | null = null;
+  let playingTrackId: string | null = null;
   let bgmToken = 0;
   let disposed = false;
 
@@ -83,36 +100,57 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
       // Ignore already-stopped nodes.
     }
     bgmSource = null;
+    playingTrackId = null;
   }
 
-  function startBgmIfReady(): void {
-    if (disposed || !context || !bgmGain || !bgmBuffer) return;
+  function startLoopingBuffer(trackId: string, buffer: AudioBuffer): void {
+    if (disposed || !context || !bgmGain) return;
     if (context.state !== 'running') return;
     if (effectiveGain(settings.bgmVolume, settings.bgmMuted) <= 0) return;
-    if (bgmSource !== null) return;
+    if (playingTrackId === trackId && bgmSource !== null) return;
+    stopBgmSource();
     try {
       const source = context.createBufferSource();
-      source.buffer = bgmBuffer;
+      source.buffer = buffer;
       source.loop = true;
       source.connect(bgmGain);
       source.start();
       bgmSource = source;
+      playingTrackId = trackId;
     } catch {
       bgmSource = null;
+      playingTrackId = null;
     }
   }
 
-  function loadCurrentBgm(): void {
-    const audio = context;
-    const url = bgmUrl;
-    const token = ++bgmToken;
+  function syncBgmPlayback(): void {
+    if (disposed) return;
+    const desired = resolveBgmTrack(tracks, settings.bgmTrackId);
+    const gain = effectiveGain(settings.bgmVolume, settings.bgmMuted);
+    if (!desired || gain <= 0) {
+      bgmToken++;
+      stopBgmSource();
+      return;
+    }
+    if (!context || context.state !== 'running') return;
+    if (playingTrackId === desired.id && bgmSource !== null) return;
+
+    const cached = bgmBuffers.get(desired.id);
+    if (cached) {
+      startLoopingBuffer(desired.id, cached);
+      return;
+    }
+
     stopBgmSource();
-    bgmBuffer = null;
-    if (!audio || !url) return;
-    void decodeAudio(audio, url).then((buffer) => {
+    const audio = context;
+    const token = ++bgmToken;
+    void decodeAudio(audio, desired.url).then((buffer) => {
       if (disposed || token !== bgmToken || !buffer) return;
-      bgmBuffer = buffer;
-      startBgmIfReady();
+      bgmBuffers.set(desired.id, buffer);
+      // Confirm the desired track has not changed while decoding.
+      const stillDesired = resolveBgmTrack(tracks, settings.bgmTrackId);
+      if (stillDesired?.id !== desired.id) return;
+      startLoopingBuffer(desired.id, buffer);
     });
   }
 
@@ -131,15 +169,14 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
           const buffer = await decodeAudio(audio, clips[key]);
           if (buffer) buffers.set(key, buffer);
         })).then(() => {});
-        if (bgmUrl) loadCurrentBgm();
       }
       if (context.state !== 'running') {
         void context.resume().then(() => {
           applyGains();
-          startBgmIfReady();
+          syncBgmPlayback();
         }).catch(() => {});
       } else {
-        startBgmIfReady();
+        syncBgmPlayback();
       }
     } catch {
       // Audio is optional when the browser or output device is unavailable.
@@ -173,6 +210,10 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     }).catch(() => {});
   }
 
+  function notify(): void {
+    for (const listener of listeners) listener(settings);
+  }
+
   function getSettings(): AudioSettings {
     return settings;
   }
@@ -182,17 +223,17 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     const changed =
       next.bgmVolume !== settings.bgmVolume ||
       next.bgmMuted !== settings.bgmMuted ||
+      next.bgmTrackId !== settings.bgmTrackId ||
       next.sfxVolume !== settings.sfxVolume ||
       next.sfxMuted !== settings.sfxMuted;
     settings = next;
     saveAudioSettings(store, settings);
+    if (patch.bgmTrackId !== undefined && patch.bgmTrackId !== '') {
+      activate();
+    }
     applyGains();
-    if (effectiveGain(settings.bgmVolume, settings.bgmMuted) > 0) {
-      startBgmIfReady();
-    }
-    if (changed) {
-      for (const listener of listeners) listener(settings);
-    }
+    syncBgmPlayback();
+    if (changed) notify();
     return settings;
   }
 
@@ -208,13 +249,27 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     play('place');
   }
 
+  function getBgmTracks(): readonly BgmTrack[] {
+    return tracks;
+  }
+
+  function getActiveBgmTrack(): BgmTrack | null {
+    return resolveBgmTrack(tracks, settings.bgmTrackId);
+  }
+
   function hasBgmTrack(): boolean {
-    return bgmUrl !== null;
+    return tracks.length > 0;
+  }
+
+  function setBgmTracks(nextTracks: readonly BgmTrack[]): void {
+    tracks = Object.freeze([...nextTracks]);
+    bgmBuffers.clear();
+    syncBgmPlayback();
+    notify();
   }
 
   function setBgmUrl(url: string | null): void {
-    bgmUrl = url;
-    if (context) loadCurrentBgm();
+    setBgmTracks(singleTrackList(url));
   }
 
   function dispose(): void {
@@ -222,6 +277,7 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     disposed = true;
     bgmToken++;
     stopBgmSource();
+    bgmBuffers.clear();
     listeners.clear();
     if (context && context.state !== 'closed') {
       void context.close().catch(() => {});
@@ -236,6 +292,9 @@ export function createGameAudio(options: GameAudioOptions = {}): GameAudio {
     subscribe,
     previewSfx,
     hasBgmTrack,
+    getBgmTracks,
+    getActiveBgmTrack,
+    setBgmTracks,
     setBgmUrl,
     dispose,
   };

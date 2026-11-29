@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-// Fake-DOM tests for the BGM & SFX audio controls component.
+// Fake-DOM tests for the BGM track selector & BGM/SFX volume controls component.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetLanguage, setLanguage, t } from '../../i18n';
 import { memoryStore } from '../../persistence/storage';
+import { BGM_TRACK_NONE } from '../audio-settings';
+import { buildBgmCatalog } from '../bgm-catalog';
 import { createGameAudio } from '../game-audio';
 import { renderAudioControls } from './audio-controls';
 
@@ -13,9 +15,9 @@ afterEach(() => {
 });
 
 describe('renderAudioControls [fake-DOM]', () => {
-  it('mounts only the toggle button while closed, opens BGM/SFX sliders on click, and removes inputs on close', () => {
+  it('mounts only the toggle button while closed, opens BGM/SFX controls on click, and removes inputs on close', () => {
     const store = memoryStore();
-    const audio = createGameAudio({ store });
+    const audio = createGameAudio({ store, bgmTracks: [] });
     const previewSpy = vi.spyOn(audio, 'previewSfx');
     const slot = document.createElement('div');
     document.body.appendChild(slot);
@@ -23,12 +25,15 @@ describe('renderAudioControls [fake-DOM]', () => {
     const handle = renderAudioControls(document, slot, audio, t);
     expect(slot.querySelector('#game-audio-toggle')).not.toBeNull();
     expect(slot.querySelector('#game-audio-panel')).toBeNull();
-    expect(slot.querySelectorAll('input')).toHaveLength(0);
+    expect(slot.querySelectorAll('input, select')).toHaveLength(0);
 
-    // Open the popover.
+    // Open the popover with no BGM tracks loaded yet.
     (slot.querySelector('#game-audio-toggle') as HTMLButtonElement).click();
     expect(slot.querySelector('#game-audio-panel')).not.toBeNull();
     expect(slot.querySelectorAll('input[type="range"]')).toHaveLength(2);
+    const select = slot.querySelector('#audio-bgm-track') as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    expect(slot.querySelector('.audio-panel__note')?.hasAttribute('hidden')).toBe(false);
     expect(slot.querySelector('.audio-panel__note')?.textContent).toBe('No BGM track loaded yet.');
 
     // Adjust BGM slider and mute button.
@@ -56,23 +61,57 @@ describe('renderAudioControls [fake-DOM]', () => {
     expect(slot.querySelector('#audio-panel-title')?.textContent).toBe('음향 설정');
     expect(slot.querySelector('#game-audio-toggle')?.textContent).toBe('음향');
 
-    // Escape closes the popover and removes all range inputs from the DOM.
+    // Escape closes the popover and removes all range inputs and selects from the DOM.
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(slot.querySelector('#game-audio-panel')).toBeNull();
-    expect(slot.querySelectorAll('input')).toHaveLength(0);
+    expect(slot.querySelectorAll('input, select')).toHaveLength(0);
 
     handle.dispose();
     audio.dispose();
   });
 
-  it('hides the pending BGM notice when a BGM track URL is configured', () => {
-    const audio = createGameAudio({ bgmUrl: 'data:audio/ogg;base64,' });
+  it('lets the player choose among multiple .wav BGM tracks or turn BGM Off, with live localization', () => {
+    const store = memoryStore();
+    const bgmTracks = buildBgmCatalog(
+      {
+        './audio/bgm/01_salon.wav': 'data:audio/wav;base64,AAA',
+        './audio/bgm/02_waltz.wav': 'data:audio/wav;base64,BBB',
+      },
+      {
+        '01_salon': { en: 'Salon Jazz', ko: '살롱 재즈' },
+        '02_waltz': { en: 'Jester Waltz', ko: '광대 왈츠' },
+      },
+    );
+    const audio = createGameAudio({ store, bgmTracks });
     const slot = document.createElement('div');
     document.body.appendChild(slot);
 
     const handle = renderAudioControls(document, slot, audio, t);
     (slot.querySelector('#game-audio-toggle') as HTMLButtonElement).click();
-    expect(slot.querySelector('.audio-panel__note')).toBeNull();
+
+    expect(slot.querySelector('.audio-panel__note')?.hasAttribute('hidden')).toBe(true);
+    const select = slot.querySelector('#audio-bgm-track') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect([...select.options].map((o) => o.value)).toEqual([BGM_TRACK_NONE, '01_salon', '02_waltz']);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Off', 'Salon Jazz', 'Jester Waltz']);
+    expect(select.value).toBe('01_salon');
+
+    // Mute BGM, then pick the second track: picking a track selects it and unmutes BGM.
+    audio.updateSettings({ bgmMuted: true });
+    select.value = '02_waltz';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(audio.getActiveBgmTrack()?.id).toBe('02_waltz');
+    expect(audio.getSettings().bgmMuted).toBe(false);
+
+    // Switch to Korean and check localized track names.
+    setLanguage('ko');
+    handle.update();
+    expect([...select.options].map((o) => o.textContent)).toEqual(['사용 안 함', '살롱 재즈', '광대 왈츠']);
+
+    // Select Off.
+    select.value = BGM_TRACK_NONE;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(audio.getActiveBgmTrack()).toBeNull();
 
     handle.dispose();
     audio.dispose();

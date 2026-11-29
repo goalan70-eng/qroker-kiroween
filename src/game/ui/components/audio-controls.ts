@@ -1,15 +1,17 @@
 /**
- * Compact, accessible BGM & SFX audio controls popover for the game toolbar.
+ * Compact, accessible BGM track selector & BGM/SFX volume controls popover for the game toolbar.
  *
  * Rules kept here:
  * - No HTML parsing (`textContent` / `setAttribute` only via `createH`).
- * - The popover and its `<input type="range">` sliders exist in the DOM ONLY while open, so closed states
- *   (including END and GATE screens) contain zero range inputs.
- * - Purely depends on `AudioController`, `createH`, and `Translate`.
+ * - The popover and its `<input type="range">` / `<select>` controls exist in the DOM ONLY while open, so closed
+ *   states (including END and GATE screens) contain zero form controls.
+ * - Purely depends on `AudioController`, `createH`, `getLanguage`, and `Translate`.
  */
 
+import { getLanguage } from '../../i18n';
 import type { AudioController, AudioSettings } from '../audio-settings';
-import { isAllAudioSilent } from '../audio-settings';
+import { BGM_TRACK_NONE, isAllAudioSilent } from '../audio-settings';
+import type { BgmTrack } from '../bgm-catalog';
 import { createH } from '../dom';
 import type { CreateDoc } from '../dom';
 import type { Translate } from './card-face';
@@ -37,10 +39,13 @@ function setHiddenAttr(el: HTMLElement, hidden: boolean): void {
   else el.removeAttribute('hidden');
 }
 
-function inputNumber(el: HTMLElement): number {
+function inputValue(el: HTMLElement): string {
   const value: unknown = (el as unknown as { value?: unknown }).value;
-  const text = typeof value === 'string' ? value : (el.getAttribute('value') ?? '0');
-  const parsed = Number(text);
+  return typeof value === 'string' ? value : (el.getAttribute('value') ?? '');
+}
+
+function inputNumber(el: HTMLElement): number {
+  const parsed = Number(inputValue(el));
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
@@ -49,10 +54,30 @@ function setInputValue(el: HTMLElement, value: string): void {
   el.setAttribute('value', value);
 }
 
+function setDisabled(el: HTMLElement, disabled: boolean): void {
+  (el as unknown as { disabled: boolean }).disabled = disabled;
+  if (disabled) el.setAttribute('disabled', '');
+  else el.removeAttribute('disabled');
+}
+
+function clear(el: HTMLElement): void {
+  while (el.firstChild !== null) el.removeChild(el.firstChild);
+}
+
+interface TrackOptionRef {
+  readonly track: BgmTrack;
+  readonly el: HTMLElement;
+}
+
 interface PanelRefs {
   readonly panel: HTMLElement;
   readonly title: HTMLElement;
   readonly closeBtn: HTMLElement;
+  readonly trackLabel: HTMLElement;
+  readonly trackSelect: HTMLElement;
+  offOption: HTMLElement;
+  trackOptions: TrackOptionRef[];
+  trackSig: string;
   readonly bgmLabel: HTMLElement;
   readonly bgmMuteBtn: HTMLElement;
   readonly bgmSlider: HTMLElement;
@@ -61,10 +86,10 @@ interface PanelRefs {
   readonly sfxMuteBtn: HTMLElement;
   readonly sfxSlider: HTMLElement;
   readonly sfxValue: HTMLElement;
-  readonly bgmNote: HTMLElement | null;
+  readonly bgmNote: HTMLElement;
 }
 
-/** Renders the Sound toggle button and its on-demand BGM/SFX popover into `slot`. */
+/** Renders the Sound toggle button and its on-demand BGM track & volume popover into `slot`. */
 export function renderAudioControls(
   doc: AudioControlsDocument,
   slot: HTMLElement,
@@ -110,6 +135,20 @@ export function renderAudioControls(
     closePanel(false);
   };
 
+  function populateTrackOptions(refs: PanelRefs, tracks: readonly BgmTrack[]): void {
+    const sig = tracks.map((track) => track.id).join('\u0000');
+    if (sig === refs.trackSig && refs.trackSelect.firstChild !== null) return;
+    refs.trackSig = sig;
+    clear(refs.trackSelect);
+    refs.offOption = h('option', { attrs: { value: BGM_TRACK_NONE } });
+    refs.trackSelect.appendChild(refs.offOption);
+    refs.trackOptions = tracks.map((track) => {
+      const el = h('option', { attrs: { value: track.id } });
+      refs.trackSelect.appendChild(el);
+      return { track, el };
+    });
+  }
+
   function buildPanel(): PanelRefs {
     const title = h('h2', { id: 'audio-panel-title', class: 'audio-panel__title' });
     const closeBtn = h('button', {
@@ -119,6 +158,23 @@ export function renderAudioControls(
       on: { click: () => closePanel(true) },
     });
     const header = h('div', { class: 'audio-panel__header' }, title, closeBtn);
+
+    const trackLabel = h('label', { class: 'audio-panel__label', attrs: { for: 'audio-bgm-track' } });
+    const trackSelect = h('select', {
+      id: 'audio-bgm-track',
+      class: 'audio-panel__select',
+      on: {
+        change: () => {
+          if (disposed) return;
+          const selected = inputValue(trackSelect);
+          audio.updateSettings({
+            bgmTrackId: selected,
+            ...(selected !== BGM_TRACK_NONE ? { bgmMuted: false } : {}),
+          });
+        },
+      },
+    });
+    const trackRow = h('div', { class: 'audio-panel__track-row' }, trackLabel, trackSelect);
 
     const makeChannel = (kind: 'bgm' | 'sfx') => {
       const sliderId = `audio-${kind}-volume`;
@@ -175,7 +231,7 @@ export function renderAudioControls(
 
     const bgm = makeChannel('bgm');
     const sfx = makeChannel('sfx');
-    const bgmNote = audio.hasBgmTrack() ? null : h('p', { class: 'audio-panel__note' });
+    const bgmNote = h('p', { class: 'audio-panel__note' });
     const panel = h(
       'div',
       {
@@ -185,6 +241,7 @@ export function renderAudioControls(
         aria: { labelledby: 'audio-panel-title' },
       },
       header,
+      trackRow,
       bgm.row,
       sfx.row,
       bgmNote,
@@ -194,6 +251,11 @@ export function renderAudioControls(
       panel,
       title,
       closeBtn,
+      trackLabel,
+      trackSelect,
+      offOption: h('option', { attrs: { value: BGM_TRACK_NONE } }),
+      trackOptions: [],
+      trackSig: '__init__',
       bgmLabel: bgm.label,
       bgmMuteBtn: bgm.muteBtn,
       bgmSlider: bgm.slider,
@@ -240,9 +302,22 @@ export function renderAudioControls(
     button.setAttribute('data-muted', String(silent));
 
     if (panelRefs === null) return;
+    const lang = getLanguage();
+    const tracks = audio.getBgmTracks();
+    const activeTrack = audio.getActiveBgmTrack();
+
     setText(panelRefs.title, tr('game.audio.title'));
     setText(panelRefs.closeBtn, tr('common.button.close'));
     panelRefs.closeBtn.setAttribute('aria-label', tr('common.button.close'));
+
+    populateTrackOptions(panelRefs, tracks);
+    setText(panelRefs.trackLabel, tr('game.audio.track'));
+    setText(panelRefs.offOption, tr('game.audio.trackOff'));
+    for (const option of panelRefs.trackOptions) {
+      setText(option.el, option.track.label[lang]);
+    }
+    setDisabled(panelRefs.trackSelect, tracks.length === 0);
+    setInputValue(panelRefs.trackSelect, activeTrack === null ? BGM_TRACK_NONE : activeTrack.id);
 
     const bgmPct = Math.round(settings.bgmVolume * 100);
     setText(panelRefs.bgmLabel, tr('game.audio.bgm'));
@@ -250,7 +325,7 @@ export function renderAudioControls(
     panelRefs.bgmMuteBtn.setAttribute('aria-pressed', String(settings.bgmMuted));
     panelRefs.bgmMuteBtn.setAttribute('data-muted', String(settings.bgmMuted));
     setInputValue(panelRefs.bgmSlider, String(bgmPct));
-    setText(panelRefs.bgmValue, `${settings.bgmMuted ? 0 : bgmPct}%`);
+    setText(panelRefs.bgmValue, `${settings.bgmMuted || activeTrack === null ? 0 : bgmPct}%`);
 
     const sfxPct = Math.round(settings.sfxVolume * 100);
     setText(panelRefs.sfxLabel, tr('game.audio.sfx'));
@@ -260,9 +335,9 @@ export function renderAudioControls(
     setInputValue(panelRefs.sfxSlider, String(sfxPct));
     setText(panelRefs.sfxValue, `${settings.sfxMuted ? 0 : sfxPct}%`);
 
-    if (panelRefs.bgmNote !== null) {
-      setText(panelRefs.bgmNote, tr('game.audio.bgmPending'));
-    }
+    const hasTracks = tracks.length > 0;
+    setHiddenAttr(panelRefs.bgmNote, hasTracks);
+    setText(panelRefs.bgmNote, hasTracks ? '' : tr('game.audio.bgmPending'));
   }
 
   const unsubscribe = audio.subscribe((next) => {

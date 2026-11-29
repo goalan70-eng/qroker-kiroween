@@ -15,6 +15,8 @@ export const en = Object.freeze({
   'game.audio.open': 'Sound',
   'game.audio.title': 'Sound settings',
   'game.audio.bgm': 'BGM',
+  'game.audio.track': 'BGM track',
+  'game.audio.trackOff': 'Off',
   'game.audio.sfx': 'Sound effects',
   'game.audio.mute': 'Mute',
   'game.audio.unmute': 'Unmute',
@@ -46,6 +48,10 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'game.audio.title': '음향 설정',
   // REVIEW: new text, needs native-speaker check
   'game.audio.bgm': '배경음악',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.track': '배경음악 곡',
+  // REVIEW: new text, needs native-speaker check
+  'game.audio.trackOff': '사용 안 함',
   // REVIEW: new text, needs native-speaker check
   'game.audio.sfx': '효과음',
   // REVIEW: new text, needs native-speaker check

@@ -733,3 +733,32 @@
 .game-main:has(.board-frame) .audio-panel__note {
   color: #d6dfcb;
 }
+
+.audio-panel__track-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: .45rem;
+  margin-block: .4rem .55rem;
+}
+.audio-panel__select {
+  min-height: 2.1rem;
+  inline-size: 100%;
+  padding: .2rem .45rem;
+  font: inherit;
+  font-size: .84rem;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid #919989;
+  border-radius: .35rem;
+}
+.audio-panel__select:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+.audio-panel__note[hidden] { display: none; }
+.game-main:has(.board-frame) .audio-panel__select {
+  color: #fff8e7;
+  background: #275848;
+  border-color: #afbd9c;
+}
