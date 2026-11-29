@@ -147,6 +147,14 @@ After this second run, Kiro's automatic post-task hook recorded `spec-verificati
 `passed: true` at 02:21:06 KST on November 29 (HEAD `226af239faae` with local changes).
 Both checks passed: `typecheck:game` in 2.208 s and `test:game` in 114.817 s.
 
+Earlier on November 29 (KST), the game typecheck passed and the game test step failed in three automatic runs.
+
+| Time | Task | HEAD |
+| --- | --- | --- |
+| 00:19:27 | 21.3 | `de5bcc570b32` |
+| 00:59:47 | 22.1 | `226af239faae` |
+| 01:49:29 | 22.2, first run | `226af239faae` |
+
 Date: 2026-11-29 01:26 to about 01:50 (+09:00), Windows, Node.js **24.20.0**,
 npm **11.19.0**, Playwright **1.65.1**, real headless **Chromium 159.0.8154.6**
 (one worker). This run repeats the commands above on the current working tree.
