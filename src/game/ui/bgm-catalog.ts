@@ -29,31 +29,31 @@ export interface BgmTrack {
 export const BGM_TRACK_LABELS: Readonly<Record<string, BgmTrackLabel>> = Object.freeze({
   '01_the-grand-parlor-gambit': Object.freeze({
     en: 'The Grand Parlor Gambit',
-    ko: '그랜드 팔러 갬빗',
+    ko: 'The Grand Parlor Gambit',
   }),
   '02_velvet-mind-games': Object.freeze({
     en: 'Velvet Mind Games',
-    ko: '벨벳 마인드 게임',
+    ko: 'Velvet Mind Games',
   }),
   '03_bossa-de-strategia': Object.freeze({
     en: 'Bossa de Strategia',
-    ko: '보사 데 스트라테지아',
+    ko: 'Bossa de Strategia',
   }),
   '04_reflections-in-the-parlor': Object.freeze({
     en: 'Reflections in the Parlor',
-    ko: '팔러의 잔상',
+    ko: 'Reflections in the Parlor',
   }),
   '05_the-counter-gambit-tango': Object.freeze({
     en: 'The Counter-Gambit Tango',
-    ko: '카운터 갬빗 탱고',
+    ko: 'The Counter-Gambit Tango',
   }),
   '06_the-mechanical-gambit': Object.freeze({
     en: 'The Mechanical Gambit',
-    ko: '메커니컬 갬빗',
+    ko: 'The Mechanical Gambit',
   }),
   '07_controlled-madness': Object.freeze({
     en: 'Controlled Madness',
-    ko: '통제된 광기',
+    ko: 'Controlled Madness',
   }),
 });
 

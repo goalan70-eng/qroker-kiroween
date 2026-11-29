@@ -50,7 +50,7 @@ describe('bgm-catalog', () => {
       expect(track.source).toBe('bundled');
       expect(track.url.startsWith('data:audio/')).toBe(true);
       expect(track.label.en.length).toBeGreaterThan(0);
-      expect(track.label.ko.length).toBeGreaterThan(0);
+      expect(track.label.ko).toBe(track.label.en);
     }
   });
 });
