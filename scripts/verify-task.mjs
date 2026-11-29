@@ -3,6 +3,7 @@
  * Minimal non-sensitive verification evidence stays outside the Git worktree.
  */
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import {
   PROJECT_ROOT, currentRevision, notifyMobile, recordEvidence
 } from './hook-support.mjs';
@@ -11,6 +12,9 @@ const steps = [
   { label: 'typecheck:game', args: ['run', 'typecheck:game'] },
   { label: 'test:game', args: ['run', 'test:game', '--', '--maxWorkers=2'] },
 ];
+
+// Vitest can load two copies of its runner when Windows drive-letter casing differs.
+const checkDirectory = process.platform === 'win32' ? realpathSync.native(PROJECT_ROOT) : PROJECT_ROOT;
 
 function runStep(step) {
   return new Promise((resolve) => {
@@ -22,7 +26,7 @@ function runStep(step) {
       resolve({ name: step.label, passed: ok, reason, durationMs: Date.now() - started });
     };
     const child = spawn('npm', step.args, {
-      cwd: PROJECT_ROOT,
+      cwd: checkDirectory,
       shell: process.platform === 'win32',
       windowsHide: true,
       stdio: 'ignore'
