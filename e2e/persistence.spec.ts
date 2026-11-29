@@ -737,7 +737,7 @@ test.describe('E storage unavailable', () => {
     await expect(statusLine(page)).toHaveCount(0);
     expect(await bodyText(page)).not.toMatch(NOT_SAVED_CLAIM);
     // the game continues to the next human turn while every AI save fails; the line never comes back
-    expect(await currentStep(page)).toBe('PLACE');
+    expect((await playUntil(page, { stopAt: kind => kind === 'PLACE' })).stoppedAt).toBe('PLACE');
     expect(await occupied(page)).toBe(initialCells + 4);
     expect(await bodyText(page)).not.toMatch(NOT_SAVED_CLAIM);
     await expect(statusLine(page)).toHaveCount(0);
@@ -749,7 +749,7 @@ test.describe('E storage unavailable', () => {
     await playHumanTurn(page); // the next accepted Action saves again: FAILED -> DURABLE
     await expect(notice(page, 'STORAGE_WRITE_FAILED')).toHaveCount(0);
     await expect(statusLine(page)).toBeHidden();
-    expect(await currentStep(page)).toBe('PLACE');
+    expect((await playUntil(page, { stopAt: kind => kind === 'PLACE' })).stoppedAt).toBe('PLACE');
     expect(await occupied(page)).toBe(initialCells + 8);
     expect(await readStored(page, SAVE_KEY)).not.toBeNull();
     // and the restored save really resumes

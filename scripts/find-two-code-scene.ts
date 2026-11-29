@@ -9,7 +9,7 @@
 //
 // Expected points use a reward table written in this file, not the engine's score().
 //
-// Usage: npx tsx scripts/find-two-code-scene.ts [--from N] [--to M]     (one JSON object on stdout)
+// Usage: npx tsx scripts/find-two-code-scene.ts [--from N] [--to M] [--any-placer]
 
 import { getStrategy } from '../src/game/ai/registry';
 import { actingSeats, reduce } from '../src/game/core/engine';
@@ -157,6 +157,7 @@ function expectedPoints(c: Candidate): Record<string, { earned: number; cumulati
 
 const from = argNumber('--from', 1);
 const to = argNumber('--to', 5000);
+const anyPlacer = process.argv.includes('--any-placer');
 let found: Candidate | null = null;
 let searched = 0;
 let skipped = 0;
@@ -165,7 +166,7 @@ for (let seed = from; seed <= to && found === null; seed++) {
   searched++;
   try {
     const candidate = search(seed);
-    if (candidate === null || candidate.placer !== HUMAN || candidate.guessesBySeat === undefined) continue;
+    if (candidate === null || (!anyPlacer && candidate.placer !== HUMAN) || candidate.guessesBySeat === undefined) continue;
     tripped++;
     found = candidate;
   } catch (error) {
