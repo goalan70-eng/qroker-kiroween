@@ -565,6 +565,10 @@
 }
 
 @container desktop (min-width: 42rem) and (max-width: 72rem) {
+  .game-layout:has(.board-frame) {
+    --tool-width: min(17.2cqw, 24rem, max(2rem, calc(56.25cqw - 2 * var(--seat-zone) - 4rem)));
+    --tool-center-offset: 1.75cqw;
+  }
   .game-layout:has(.board-frame) .game-main-slot:has(> .reveal) { padding-block: .45rem; }
   .reveal { gap: .2rem .5rem; }
   .reveal-content { gap: .25rem; }
