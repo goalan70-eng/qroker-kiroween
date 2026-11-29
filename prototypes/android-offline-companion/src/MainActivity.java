@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -56,7 +57,8 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
     private TextureView preview;
     private FrameLayout viewfinder;
     private TextView total, scanStatus, result;
-    private LinearLayout scanner, frames;
+    private LinearLayout scanner, frames, scoreboard;
+    private boolean showDifference;
     private HorizontalScrollView scoreStrip;
     private Button scan, lockButton, permission;
     private AlertDialog prediction;
@@ -68,6 +70,8 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
     private AimGuide guide;
     private static final String PREFS = "interface";
     private static final String LANGUAGE = "language";
+    private static final String REWARD_PREFIX = "scoreReward";
+    private static final String SHOW_DIFFERENCE = "showDifference";
 
     @Override protected void attachBaseContext(Context base) {
         String language = base.getSharedPreferences(PREFS, MODE_PRIVATE).getString(LANGUAGE, "en");
@@ -263,6 +267,16 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
             PopupMenu options = new PopupMenu(this, menu);
             options.getMenu().add(getString(R.string.new_game)).setEnabled(game != null && !game.history().isEmpty())
                     .setOnMenuItemClickListener(item -> { confirmReset(); return true; });
+            options.getMenu().add(R.string.score_settings).setOnMenuItemClickListener(item -> {
+                showScoringSettings();
+                return true;
+            });
+            options.getMenu().add(getString(R.string.result_display_current,
+                    getString(showDifference ? R.string.result_difference : R.string.result_points)))
+                    .setOnMenuItemClickListener(item -> {
+                        chooseResultDisplay();
+                        return true;
+                    });
             boolean korean = "ko".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
             String[] languages = {"English", "한국어"};
             int selected = korean ? 1 : 0;
@@ -297,18 +311,18 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
         summary.addView(jester, card);
         add(cover, summary, -2, 2);
 
-        LinearLayout board = new LinearLayout(this);
+        scoreboard = new LinearLayout(this);
         GradientDrawable sheet = background(PAPER, 10);
         sheet.setStroke(dp(1), RULE);
-        board.setBackground(sheet);
-        board.setPadding(dp(5), dp(12), dp(5), dp(12));
-        board.setElevation(dp(2));
-        board.addView(scoreColumn(getString(R.string.round), getString(R.string.earned), getString(R.string.total), false));
+        scoreboard.setBackground(sheet);
+        scoreboard.setPadding(dp(5), dp(12), dp(5), dp(12));
+        scoreboard.setElevation(dp(2));
+        scoreboard.addView(scoreHeader());
         scoreStrip = new HorizontalScrollView(this);
         frames = new LinearLayout(this);
         scoreStrip.addView(frames);
-        board.addView(scoreStrip, new LinearLayout.LayoutParams(0, -2, 1));
-        add(body, board, -2, 14);
+        scoreboard.addView(scoreStrip, new LinearLayout.LayoutParams(0, -2, 1));
+        add(body, scoreboard, -2, 14);
         scan = new Button(this);
         scan.setText(getString(R.string.scan));
         scan.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
@@ -414,6 +428,7 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
         super.onResume();
         resumed = true;
         if (game == null) openScoreboard();
+        refreshScoringSettings();
         if (prediction != null && !game.lockIsCurrent()) {
             finishScan();
             Toast.makeText(this, R.string.lock_expired, Toast.LENGTH_LONG).show();
@@ -632,6 +647,104 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
         }
     }
 
+    private int[] readRewards() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int[] values = GameScore.defaultRewards();
+        for (int i = 0; i < values.length; i++) {
+            int stored = prefs.getInt(REWARD_PREFIX + i, values[i]);
+            if (GameScore.validReward(stored)) values[i] = stored;
+        }
+        return values;
+    }
+
+    private void refreshScoringSettings() {
+        showDifference = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(SHOW_DIFFERENCE, false);
+        if (game != null) game.setRewards(readRewards());
+    }
+
+    private String verdict(int error) {
+        return error == 0 ? getString(R.string.verdict_exact) : getString(R.string.verdict_difference, error);
+    }
+
+    private void showScoringSettings() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = column();
+        content.setPadding(dp(22), dp(4), dp(22), dp(8));
+        content.setFocusableInTouchMode(true);
+        scroll.addView(content);
+        add(content, text(getString(R.string.score_settings_hint, GameScore.MAX_REWARD), 14, MUTED), -2, 0);
+        int[] values = readRewards();
+        EditText[] fields = new EditText[values.length];
+        for (int i = 0; i < values.length; i++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            String category = i == values.length - 1 ? getString(R.string.verdict_large_difference) : verdict(i);
+            TextView label = text(category, 16, INK);
+            row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+            EditText input = new EditText(this);
+            input.setId(View.generateViewId());
+            label.setLabelFor(input.getId());
+            input.setSingleLine(true);
+            // Keep the numeric keyboard without silently stripping pasted signs or decimal points.
+            input.setRawInputType(InputType.TYPE_CLASS_NUMBER);
+            input.setText(Integer.toString(values[i]));
+            fields[i] = input;
+            row.addView(input, new LinearLayout.LayoutParams(dp(80), -2));
+            add(content, row, -2, 2);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.score_settings).setView(scroll)
+                .setNeutralButton(R.string.score_defaults, null)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.save_settings, null)
+                .setOnDismissListener(ignored -> showAimArea())
+                .create();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            int[] defaults = GameScore.defaultRewards();
+            for (int i = 0; i < fields.length; i++) {
+                fields[i].setError(null);
+                fields[i].setText(Integer.toString(defaults[i]));
+            }
+        });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+            for (int i = 0; i < fields.length; i++) {
+                int points;
+                try { points = Integer.parseInt(fields[i].getText().toString().trim()); }
+                catch (NumberFormatException invalid) { points = -1; }
+                if (!GameScore.validReward(points)) {
+                    fields[i].requestFocus();
+                    fields[i].setError(getString(R.string.score_settings_invalid, GameScore.MAX_REWARD));
+                    return;
+                }
+                editor.putInt(REWARD_PREFIX + i, points);
+            }
+            editor.apply();
+            refreshScoringSettings();
+            dialog.dismiss();
+        });
+    }
+
+    private void chooseResultDisplay() {
+        String[] choices = {getString(R.string.result_points), getString(R.string.result_difference)};
+        new AlertDialog.Builder(this).setTitle(R.string.result_display)
+                .setSingleChoiceItems(choices, showDifference ? 1 : 0, (dialog, choice) -> {
+                    showDifference = choice == 1;
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(SHOW_DIFFERENCE, showDifference).apply();
+                    if (game != null) showHistory();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .setOnDismissListener(dialog -> showAimArea()).show();
+    }
+
+    private LinearLayout scoreHeader() {
+        return scoreColumn(getString(R.string.round),
+                getString(showDifference ? R.string.round_verdict : R.string.earned),
+                showDifference ? null : getString(R.string.total), false);
+    }
+
     private LinearLayout scoreColumn(String number, String earned, String cumulative, boolean latest) {
         LinearLayout col = column();
         col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -639,7 +752,7 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
         int columnWidth = Math.max(dp(44), Math.min(dp(64),
                 (getResources().getDisplayMetrics().widthPixels - dp(44)) / 6));
         if (latest) col.setBackground(background(0xffe5eee2, 6));
-        String[] values = {number, earned, cumulative};
+        String[] values = cumulative == null ? new String[]{number, earned} : new String[]{number, earned, cumulative};
         for (int i = 0; i < values.length; i++) {
             if (i == 2) {
                 View rule = new View(this);
@@ -658,34 +771,56 @@ public final class MainActivity extends Activity implements LiveCamera.Observer 
         return col;
     }
 
+    private String roundStatus(GameScore.Round round) {
+        if (showDifference) return verdict(round.error());
+        return round.hasPoints() ? "+" + round.points : getString(R.string.score_unavailable);
+    }
+
     private void showHistory() {
         List<GameScore.Round> rounds = game.history();
         displayedRounds = rounds;
+        scoreboard.removeViewAt(0);
+        scoreboard.addView(scoreHeader(), 0);
         frames.removeAllViews();
         int cumulative = 0;
+        boolean partialTotal = false;
         for (int i = 0; i < Math.max(5, rounds.size()); i++) {
             GameScore.Round round = i < rounds.size() ? rounds.get(i) : null;
-            if (round != null) cumulative += round.points;
-            LinearLayout col = scoreColumn((i + 1) + "", round == null ? "–" : "+" + round.points,
-                    round == null ? "–" : String.valueOf(cumulative), i == rounds.size() - 1);
+            if (round != null) {
+                if (round.hasPoints()) cumulative += round.points;
+                else partialTotal = true;
+            }
+            String knownTotal = partialTotal ? getString(R.string.minimum_total, cumulative) : Integer.toString(cumulative);
+            String status = round == null ? "–" : roundStatus(round);
+            String earned = round == null || !showDifference && !round.hasPoints() ? "–" : status;
+            String runningTotal = showDifference ? null : round == null ? "–" : knownTotal;
+            LinearLayout col = scoreColumn(Integer.toString(i + 1), earned, runningTotal, i == rounds.size() - 1);
             if (round != null) {
                 String roundTitle = getString(R.string.round_title, i + 1);
-                col.setContentDescription(getString(R.string.round_description, roundTitle, round.points, cumulative));
+                col.setContentDescription(showDifference || !round.hasPoints()
+                        ? getString(R.string.round_status_description, roundTitle, status)
+                        : getString(R.string.round_description, roundTitle, round.points, knownTotal));
+                String detail = showDifference || !round.hasPoints()
+                        ? getString(R.string.round_status_detail, round.guess, status)
+                        : getString(R.string.round_detail, round.guess, round.points);
                 col.setFocusable(true);
                 col.setOnClickListener(v -> {
                     cancelPendingCapture();
                     new AlertDialog.Builder(this).setTitle(roundTitle)
-                        .setMessage(getString(R.string.round_detail, round.guess, round.points))
+                        .setMessage(detail)
                         .setPositiveButton(getString(R.string.close), null)
                         .setOnDismissListener(dialog -> showAimArea()).show();
                 });
             }
             frames.addView(col);
         }
-        total.setText(getString(R.string.total_score, cumulative));
+        total.setText(showDifference ? getString(R.string.rounds_recorded, rounds.size())
+                : getString(partialTotal ? R.string.known_total_score : R.string.total_score, cumulative));
         if (!rounds.isEmpty()) {
             GameScore.Round last = rounds.get(rounds.size() - 1);
-            result.setText(getString(R.string.last_round, rounds.size(), last.guess, last.points));
+            result.setText(showDifference || !last.hasPoints()
+                    ? getString(R.string.last_round_status, rounds.size(), last.guess, roundStatus(last))
+                    : getString(R.string.last_round, rounds.size(), last.guess, last.points));
             View latest = frames.getChildAt(rounds.size() - 1);
             scoreStrip.post(() -> scoreStrip.scrollTo(Math.max(0, latest.getRight() - scoreStrip.getWidth()), 0));
         } else {

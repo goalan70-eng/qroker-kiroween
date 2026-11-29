@@ -6,10 +6,12 @@ import java.util.Arrays;
 import java.util.List;
 
 final class GameScore {
-    private static final int[] REWARDS = {10, 5, 4, 3, 2, 1};
+    private static final int[] DEFAULT_REWARDS = {10, 5, 4, 3, 2, 1, 0};
+    static final int MAX_REWARD = 999;
     static final long FRESH_MS = 1000;
     static final long CONFIRM_MS = 2000;
     private final ScoreJournal journal;
+    private int[] rewards = defaultRewards();
     private int[] cards;
     private long observedAt;
     private long observedGeneration;
@@ -30,13 +32,17 @@ final class GameScore {
     }
 
     static final class Round {
+        static final int UNKNOWN_POINTS = -1;
         final int key, guess, actual, points;
-        Round(int key, int guess, int actual) {
+        Round(int key, int guess, int actual, int points) {
             this.key = key;
             this.guess = guess;
             this.actual = actual;
-            this.points = points(Math.abs(guess - actual));
+            this.points = points;
         }
+
+        int error() { return Math.abs(guess - actual); }
+        boolean hasPoints() { return points != UNKNOWN_POINTS; }
     }
 
     GameScore(File file) throws IOException {
@@ -56,8 +62,24 @@ final class GameScore {
         return key == 0 ? sum : -1;
     }
 
-    static int points(int error) {
-        return error < REWARDS.length ? REWARDS[error] : 0;
+    static int[] defaultRewards() { return DEFAULT_REWARDS.clone(); }
+
+    static boolean validReward(int value) { return value >= 0 && value <= MAX_REWARD; }
+
+    void setRewards(int[] values) {
+        if (values.length != DEFAULT_REWARDS.length || !Arrays.stream(values).allMatch(GameScore::validReward)) {
+            throw new IllegalArgumentException("Invalid rewards");
+        }
+        rewards = values.clone();
+    }
+
+    static int points(int error) { return DEFAULT_REWARDS[rewardIndex(error)]; }
+
+    private static int rewardIndex(int error) { return Math.min(error, DEFAULT_REWARDS.length - 1); }
+
+    private Round score(int key, int guess) {
+        int actual = sumFromKey(key);
+        return new Round(key, guess, actual, rewards[rewardIndex(Math.abs(guess - actual))]);
     }
 
     static boolean validGuess(int value) {
@@ -130,7 +152,7 @@ final class GameScore {
 
     Round scoreLocked(int guess) throws IOException {
         if (!validGuess(guess) || !lockIsCurrent()) return null;
-        Round round = new Round(lockedKey, guess, sumFromKey(lockedKey));
+        Round round = score(lockedKey, guess);
         boolean saved = journal.append(round, lockedGeneration);
         // An IOException leaves the lock intact for a retry.
         discardLock();
@@ -171,7 +193,7 @@ final class GameScore {
         pending = null;
         if (!ready(now) || observedAt < submission.requestedAt || now - submission.requestedAt >= CONFIRM_MS)
             return null;
-        Round round = new Round(submission.key, submission.guess, sumFromKey(submission.key));
+        Round round = score(submission.key, submission.guess);
         return journal.append(round, submission.generation) ? round : null;
     }
 

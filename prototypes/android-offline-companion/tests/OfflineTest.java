@@ -231,6 +231,33 @@ public class OfflineTest {
         Files.delete(backup);
     }
 
+    private static void unknownAwardRecovery(Path folder) throws Exception {
+        Path source = folder.resolve("unknown-award");
+        String original = "1136936,27,27,damaged\n1136937,28,28,24\n";
+        Files.writeString(source, original);
+        GameScore recovered = new GameScore(source.toFile());
+        check(recovered.total() == 24 && recovered.history().size() == 2
+                && !recovered.history().get(0).hasPoints() && recovered.history().get(0).error() == 0,
+                "a damaged award stays unknown while the round and its verdict are preserved");
+        check(recovered.takeRecoveryCount() == 1
+                && recovered.lockCaptured(new int[]{4, 21, 36, 40}, recovered.generation()) == GameScore.LockResult.DUPLICATE,
+                "a round with an unknown award still prevents double scoring");
+        Path backup = folder.resolve("unknown-award.recovery-1.bak");
+        check(Files.readString(backup).equals(original), "the corrupted custom award is preserved in the original backup");
+        Path reopen = Files.copy(source, folder.resolve("unknown-reopen"));
+        GameScore loaded = new GameScore(reopen.toFile());
+        check(loaded.takeRecoveryCount() == 0 && loaded.total() == 24 && !loaded.history().get(0).hasPoints(),
+                "reopening keeps an unknown award and does not repeat the repair");
+        Path duplicate = folder.resolve("known-duplicate");
+        Files.writeString(duplicate, Files.readString(reopen) + "1136936,27,27,17\n");
+        GameScore recoveredDuplicate = new GameScore(duplicate.toFile());
+        check(recoveredDuplicate.total() == 41 && recoveredDuplicate.history().get(0).points == 17,
+                "a readable duplicate can restore the saved award");
+        for (Path item : new Path[]{duplicate, folder.resolve("known-duplicate.recovery-1.bak"), reopen, backup, source}) {
+            Files.delete(item);
+        }
+    }
+
     private static void journalRecovery(Path folder) throws Exception {
         Path legacyFile = folder.resolve("legacy");
         Path matchingBackup = folder.resolve("legacy.recovery-77889900112233.bak");
@@ -444,6 +471,52 @@ public class OfflineTest {
         return score.confirmSubmission(request, time + 40);
     }
 
+    private static void scoringSettings(Path folder) throws Exception {
+        int[] group = {4, 21, 36, 40};
+        int[] rewards = {24, 17, 12, 8, 4, 2, 7};
+        for (int error = 0; error <= 7; error++) {
+            Path awardPath = folder.resolve("custom-" + error + ".csv");
+            GameScore game = new GameScore(awardPath.toFile());
+            int[] configured = rewards.clone();
+            game.setRewards(configured);
+            configured[0] = 0;
+            int guess = 27 + (error % 2 == 0 ? error : -error);
+            GameScore.Round round;
+            if (error % 2 == 0) {
+                check(game.lockCaptured(group, game.generation()) == GameScore.LockResult.LOCKED,
+                        "custom scoring locks error " + error);
+                round = game.scoreLocked(guess);
+            } else {
+                game.observe(group, 100);
+                round = submitConfirmed(game, group, guess, 100);
+            }
+            check(round != null && round.error() == error && round.points == rewards[Math.min(error, 6)],
+                    "custom award for error " + error);
+            Files.delete(awardPath);
+        }
+
+        Path source = folder.resolve("custom-legacy.csv");
+        Files.writeString(source, "1136936,27,27\n");
+        GameScore game = new GameScore(source.toFile());
+        game.setRewards(rewards);
+        int[] secondGroup = {40, 36, 17, 8};
+        check(game.total() == 10 && game.lockCaptured(secondGroup, game.generation()) == GameScore.LockResult.LOCKED,
+                "editing the scale preserves the legacy score");
+        check(game.scoreLocked(27).points == 24 && game.total() == 34,
+                "new rounds use the edited scale");
+        Path copied = Files.copy(source, folder.resolve("custom-reopened.csv"));
+        GameScore reopened = new GameScore(copied.toFile());
+        reopened.setRewards(GameScore.defaultRewards());
+        check(reopened.total() == 34 && reopened.history().get(0).points == 10 && reopened.history().get(1).points == 24,
+                "reload and restoring defaults preserve recorded awards");
+        reopened.reset();
+        check(reopened.lockCaptured(secondGroup, reopened.generation()) == GameScore.LockResult.LOCKED
+                && reopened.scoreLocked(27).points == 10,
+                "restored defaults apply to newly scored codes");
+        Files.delete(copied);
+        Files.delete(source);
+    }
+
     public static void main(String[] args) throws Exception {
         Path fixtures = Path.of(args[0]);
         OpticalReader reader = new OpticalReader();
@@ -474,7 +547,9 @@ public class OfflineTest {
         captureBoundary();
         Path path = Files.createTempDirectory(Path.of("build"), "qroker-score-test").resolve("scores");
         confirmationOrder(path.getParent(), found);
+        scoringSettings(path.getParent());
         journalRecovery(path.getParent());
+        unknownAwardRecovery(path.getParent());
         frameGaps(path.getParent(), found);
         sharedScoreboards(path.resolveSibling("shared"), found);
         manualLock(path.resolveSibling("manual-lock.csv"));

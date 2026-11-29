@@ -21,6 +21,7 @@ import java.util.WeakHashMap;
 /** All scoreboards in the app process share the committed rounds, but not their camera sessions. */
 final class ScoreJournal {
     private static final WeakHashMap<File, WeakReference<ScoreJournal>> openFiles = new WeakHashMap<>();
+    private static final String UNKNOWN_AWARD = "?";
     private final File file;
     private final Set<Integer> keys = new HashSet<>();
     private List<GameScore.Round> rounds = Collections.emptyList();
@@ -66,7 +67,7 @@ final class ScoreJournal {
             firstLine = false;
             String[] fields = line.split(",", -1);
             try {
-                if (fields.length != 3) throw new NumberFormatException();
+                if (fields.length != 3 && fields.length != 4) throw new NumberFormatException();
                 int key = Integer.parseInt(fields[0]);
                 int guess = Integer.parseInt(fields[1]);
                 int sum = GameScore.sumFromKey(key);
@@ -74,27 +75,39 @@ final class ScoreJournal {
                     recoveredRows++;
                     continue;
                 }
-                GameScore.Round round = new GameScore.Round(key, guess, sum);
-                boolean intact = Integer.toString(sum).equals(fields[2]);
+                int points = fields.length == 4 ? readAward(fields[3]) : GameScore.points(Math.abs(guess - sum));
+                GameScore.Round round = new GameScore.Round(key, guess, sum, points);
+                boolean intact = Integer.toString(sum).equals(fields[2])
+                        && (round.hasPoints() || (fields.length == 4 && UNKNOWN_AWARD.equals(fields[3])));
                 if (!keys.add(key)) {
-                    // Prefer an intact entry to one reconstructed from a damaged sum.
-                    Integer index = intact ? reconstructed.remove(key) : null;
-                    if (index != null) loaded.set(index, round);
-                    else recoveredRows++;
+                    // Prefer an intact entry with an award to a reconstructed or unscored record.
+                    Integer index = intact && round.hasPoints() ? reconstructed.remove(key) : null;
+                    if (index != null) {
+                        if (!loaded.get(index).hasPoints()) recoveredRows++;
+                        loaded.set(index, round);
+                    } else recoveredRows++;
                     continue;
                 }
-                if (!intact) {
-                    recoveredRows++;
-                    reconstructed.put(key, loaded.size());
-                }
+                if (!intact) recoveredRows++;
+                if (!intact || !round.hasPoints()) reconstructed.put(key, loaded.size());
                 loaded.add(round);
             } catch (NumberFormatException incomplete) {
                 recoveredRows++;
             }
         }
         rounds = Collections.unmodifiableList(loaded);
-        for (GameScore.Round round : rounds) total += round.points;
+        for (GameScore.Round round : rounds) if (round.hasPoints()) total += round.points;
         repairPending = recoveredRows != 0;
+    }
+
+    private static int readAward(String text) {
+        try {
+            int points = Integer.parseInt(text);
+            if (GameScore.validReward(points)) return points;
+        } catch (NumberFormatException invalid) {
+            // A malformed reward or a previously recovered unknown award.
+        }
+        return GameScore.Round.UNKNOWN_POINTS;
     }
 
     private synchronized void retryRepair() {
@@ -147,8 +160,13 @@ final class ScoreJournal {
         File temporary = new File(file.getParentFile(), file.getName() + ".pending");
         StringBuilder lines = new StringBuilder();
         if (nextGeneration != 0) lines.append("#game,").append(nextGeneration).append('\n');
-        for (GameScore.Round round : updated)
-            lines.append(round.key).append(',').append(round.guess).append(',').append(round.actual).append('\n');
+        for (GameScore.Round round : updated) {
+            lines.append(round.key).append(',').append(round.guess).append(',').append(round.actual);
+            // Legacy three-field entries use the original scale. Store non-default awards with the round.
+            if (!round.hasPoints()) lines.append(',').append(UNKNOWN_AWARD);
+            else if (round.points != GameScore.points(round.error())) lines.append(',').append(round.points);
+            lines.append('\n');
+        }
         try (FileOutputStream output = new FileOutputStream(temporary)) {
             output.write(lines.toString().getBytes(StandardCharsets.UTF_8));
             output.getFD().sync();
