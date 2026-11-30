@@ -578,7 +578,7 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
       const batch = batches[i] as FakeEl;
       const heading = byId(r.doc, batch.getAttribute('aria-labelledby') as string);
       expect(heading.tagName).toBe('h4');
-      expect(heading.textContent).toBe(`Reveal ${i + 1}: the cards were placed by ${NAMES[SEAT_IDS.indexOf(record.placer)]}.`);
+      expect(heading.textContent).toBe(`Reveal ${i + 1}: completed by ${NAMES[SEAT_IDS.indexOf(record.placer)]}.`);
       const codes = batch.children.filter((c) => (c.getAttribute('class') ?? '').includes('end-code'));
       expect(codes.map((c) => c.getAttribute('data-quad-key'))).toEqual(record.codes.map((c) => c.quadKey));
       codes.forEach((section, j) => {
@@ -595,7 +595,7 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
         faces.forEach((face) => expect(face.getAttribute('aria-label')).toMatch(/ of (Hearts|Diamonds|Clubs|Spades)$/));
       });
       const table = batch.children.find((c) => c.tagName === 'table') as FakeEl;
-      expect(table.children[0]?.textContent).toBe(`Points of reveal ${i + 1}`);
+      expect(table.children[0]?.textContent).toBe(`Points from reveal ${i + 1}`);
       const bodyRows = (table.children[2] as FakeEl).children;
       expect(bodyRows.map((tr) => [tr.children[0]?.textContent, tr.children[1]?.textContent, tr.children[2]?.textContent])).toEqual(
         record.perPlayer.map((p) => [NAMES[SEAT_IDS.indexOf(p.player)], String(p.earned), String(p.cumulative)]),

@@ -13,19 +13,19 @@ export const en = Object.freeze({
   // Pass_Device_Gate.
   'guess.gate.title': 'Pass the device',
   'guess.gate.hand': 'It is {name}\'s turn to place a card. Hand over the device. Press the button only when {name} is the only one looking at the screen.',
-  'guess.gate.guess': '{name} enters Guesses next. Hand over the device. Press the button only when {name} is the only one looking at the screen.',
+  'guess.gate.guess': '{name} enters predictions next. Hand over the device. Press the button only when {name} is the only one looking at the screen.',
   'guess.gate.ready': 'I am ready',
 
   // Guess form.
-  'guess.form.label': 'Your Guesses',
+  'guess.form.label': 'Your guesses',
   'guess.input.label': 'Code {key}',
   'guess.input.region': 'Code {key}: the 2×2 region of the board with the cells {cells}.',
   'guess.error.range': 'Try again with a whole number from {min} to {max}.',
-  'guess.error.missing': 'Enter a whole number from {min} to {max}',
-  'guess.submit': 'Submit Guesses',
+  'guess.error.missing': 'Enter a whole number from {min} to {max}.',
+  'guess.submit': 'Submit guesses',
 
   // Status after submission, for a stale form and per Seat.
-  'guess.status.submitted': 'Your Guesses are submitted. Waiting for the other players.',
+  'guess.status.submitted': 'Your guesses are submitted. Waiting for the other players.',
   'guess.status.stale': 'This form is out of date. Waiting for the game to continue.',
   'guess.seats.label': 'Guesses submitted',
   'guess.seat.submitted': '{name}: submitted',

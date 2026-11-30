@@ -415,7 +415,7 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
         expect(list.getAttribute('aria-label')).toBe(`Revealed cards of code ${code.quadKey}`);
       });
       expect(withClass(r.doc, 'reveal-placer')[0]?.textContent).toBe(
-        `Reveal ${record.batchIndex + 1}: the cards were placed by ${NAMES[SEAT_IDS.indexOf(record.placer)]}.`,
+        `Reveal ${record.batchIndex + 1}: completed by ${NAMES[SEAT_IDS.indexOf(record.placer)]}.`,
       );
     });
   }
@@ -427,7 +427,7 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
     const record = viewOf(g, 'P0').lastReveal as NonNullable<PlayerView['lastReveal']>;
     const table = withClass(r.doc, 'reveal-points')[0] as FakeEl;
     expect(table.children[0]?.tagName).toBe('caption');
-    expect(table.children[0]?.textContent).toBe('Points of this reveal');
+    expect(table.children[0]?.textContent).toBe('Points from this reveal');
     const heads = pointsRows(r.doc, 'thead').flatMap(row => row.children).filter(th => th.getAttribute('scope') === 'col');
     expect(heads.map((th) => th.textContent)).toEqual(['Player', 'Earned', 'Total']);
     const rows = pointsRows(r.doc, 'tbody').filter(tr => tr.getAttribute('data-seat') !== null);

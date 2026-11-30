@@ -14,7 +14,7 @@ export const en = Object.freeze({
   'persistence.resume.savedAt': 'Saved: {time}',
   'persistence.resume.humans': 'Human players: {n}',
   'persistence.resume.hint':
-    'Nothing of the game is shown until you continue. With several human players, a hand-over screen appears first.',
+    'The board and hands stay hidden until you continue. With multiple human players, a pass-device screen appears first.',
   'persistence.resume.continue': 'Continue',
   'persistence.resume.discard': 'Discard saved game',
   'persistence.resume.discardFailed': 'Could not delete the saved game. You can continue it or try again.',

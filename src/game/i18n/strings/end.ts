@@ -29,7 +29,7 @@ export const en = Object.freeze({
   'end.history.title': 'Reveal history',
   'end.history.empty': 'No code was revealed in this game.',
   'end.history.cells': 'Board cells: {cells}',
-  'end.history.points': 'Points of reveal {n}',
+  'end.history.points': 'Points from reveal {n}',
 
   // Controls and their states.
   'end.controls.label': 'What next',

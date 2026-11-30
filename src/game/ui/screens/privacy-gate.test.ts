@@ -411,7 +411,7 @@ describe('renderPrivacyGate [fake-DOM]', () => {
     const guess: GateModel = { forSeat: 'P0', name: 'Alice', purpose: 'GUESS' };
     const en = harness(guess);
     mount(en);
-    expect((en.doc.getElementById('privacy-gate-message') as FakeEl).textContent).toContain('Guesses');
+    expect((en.doc.getElementById('privacy-gate-message') as FakeEl).textContent).toContain('predictions');
     setLanguage('ko');
     const ko = harness(guess);
     mount(ko);

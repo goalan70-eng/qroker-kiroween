@@ -6,7 +6,7 @@
     <string name="recovered">Scores recovered</string>
     <string name="scoreboard">My scores</string>
     <string name="score_settings">Scoring settings</string>
-    <string name="score_settings_hint">Enter whole points from 0 to %1$d. Changes apply to future rounds.</string>
+    <string name="score_settings_hint">Enter whole numbers from 0 to %1$d. Changes apply to future rounds.</string>
     <string name="score_settings_invalid">Enter a whole number from 0 to %1$d.</string>
     <string name="score_defaults">Restore defaults</string>
     <string name="save_settings">Save</string>

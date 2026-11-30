@@ -63,7 +63,7 @@ export const en = Object.freeze({
   'setup.score.error': 'Off by {n}',
   'setup.score.bonus': 'Empty-hand bonus',
   'setup.score.hint': 'Larger errors score no more than smaller ones. Beyond the listed errors, the score is 0.',
-  'setup.score.invalid': 'Enter valid non-negative scores in descending order. An exact prediction must score above 0.',
+  'setup.score.invalid': 'Enter non-negative scores from highest to lowest. An exact prediction must score above 0.',
   'setup.score.reset': 'Restore advanced defaults',
   'setup.timer.placement': 'Placement (s)',
   'setup.timer.prediction': 'Prediction (s)',

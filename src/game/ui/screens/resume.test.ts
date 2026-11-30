@@ -69,7 +69,7 @@ describe('renderResume: content', () => {
     expect(text).toContain('A game in progress was found');
     expect(text).toContain('Saved: 2026-03-04 05:06 UTC');
     expect(text).toContain('Human players: 2');
-    expect(text).toContain('hand-over screen');
+    expect(text).toContain('pass-device screen');
     expect(byId(r, 'resume-continue').textContent).toBe('Continue');
     expect(byId(r, 'resume-discard').textContent).toBe('Discard saved game');
     const buttons = elementsOf(asFake(r.handle.element)).filter((e) => e.tagName === 'button');

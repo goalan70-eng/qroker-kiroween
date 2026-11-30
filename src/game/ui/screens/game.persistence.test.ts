@@ -378,7 +378,7 @@ describe('Continue', () => {
     const gate = byClass(h, 'privacy-gate');
     expect(gate).toHaveLength(1);
     expect(hasClass(gate[0] as FakeEl, 'privacy-gate--guess')).toBe(true);
-    expect(text(gate[0])).toContain('Human 1 enters Guesses next');
+    expect(text(gate[0])).toContain('Human 1 enters predictions next');
     expect(scan(h, stored, { savedTime: 'forbidden' })).toEqual([]);
     expect(byId(h, 'game-help-open')?.hasAttribute('hidden')).toBe(true);
     expect(byId(h, 'game-abandon-open')?.hasAttribute('hidden')).toBe(true);

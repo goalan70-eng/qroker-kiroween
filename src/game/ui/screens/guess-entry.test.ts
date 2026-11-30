@@ -310,7 +310,7 @@ describe('the form for one-code and two-code batches [fake-DOM, real engine]', (
     const r = rig(g);
     const form = r.mount('P0');
     expect(dump(r.doc.body)).not.toMatch(/\{[A-Za-z_]+\}/);
-    expect(byId(r.doc, 'guess-submit').textContent).toBe('Submit Guesses');
+    expect(byId(r.doc, 'guess-submit').textContent).toBe('Submit guesses');
     setLanguage('ko');
     form.update(r.inputFor('P0'));
     const ko = dump(r.doc.body);
@@ -398,13 +398,13 @@ describe('validation before sending [fake-DOM, real engine]', () => {
     typeInto(byId(r.doc, `guess-input-${k1}`), '20');
     form.submit(); // the second key was never typed
     expect(r.calls).toEqual([]);
-    expect(errorOf(r.doc, k2)).toBe('Enter a whole number from 4 to 52');
+    expect(errorOf(r.doc, k2)).toBe('Enter a whole number from 4 to 52.');
     expect(errorOf(r.doc, k1)).toBe('');
     expect(r.doc.activeElement).toBe(byId(r.doc, `guess-input-${k2}`));
     typeInto(byId(r.doc, `guess-input-${k2}`), '   '); // spaces only is blank too
     form.submit();
     expect(r.calls).toEqual([]);
-    expect(errorOf(r.doc, k2)).toBe('Enter a whole number from 4 to 52');
+    expect(errorOf(r.doc, k2)).toBe('Enter a whole number from 4 to 52.');
     typeInto(byId(r.doc, `guess-input-${k2}`), '2');
     expect(errorOf(r.doc, k2)).toBe('');
     expect(byId(r.doc, `guess-input-${k2}`).getAttribute('aria-invalid')).toBe('false');
@@ -465,7 +465,7 @@ describe('submission [fake-DOM, real engine]', () => {
       for (const input of inputsBefore) expect(valueOf(input)).toBe('');
       const text = dump(r.doc.body);
       for (const v of GUESS_VALUES) expect(text.includes(v), v).toBe(false);
-      expect(byId(r.doc, 'guess-status').textContent).toBe('Your Guesses are submitted. Waiting for the other players.');
+      expect(byId(r.doc, 'guess-status').textContent).toBe('Your guesses are submitted. Waiting for the other players.');
       expect(byId(r.doc, 'guess-status').getAttribute('role')).toBe('status');
       expect(r.doc.activeElement).toBe(byId(r.doc, 'guess-status')); // the focus lands on a defined target
       expect(r.doc.all().filter((el) => el.tagName === 'li').map((el) => el.textContent)).toEqual([
@@ -632,7 +632,7 @@ describe('a stale form does nothing and shows a status [fake-DOM, real engine]',
       for (const input of inputs) expect(valueOf(input)).toBe('');
       for (const v of GUESS_VALUES) expect(dump(r.doc.body).includes(v)).toBe(false);
       expect(byId(r.doc, 'guess-status').textContent).toBe(
-        expectMode === 'stale' ? 'This form is out of date. Waiting for the game to continue.' : 'Your Guesses are submitted. Waiting for the other players.',
+        expectMode === 'stale' ? 'This form is out of date. Waiting for the game to continue.' : 'Your guesses are submitted. Waiting for the other players.',
       );
       form.submit();
       press(byId(r.doc, 'guess-status'), 'Enter');

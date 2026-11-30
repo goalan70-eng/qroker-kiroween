@@ -35,7 +35,7 @@ export const en = Object.freeze({
   'game.live.gate': 'Pass the device to {name}.',
   // Status text while an AI Seat acts and nothing private is shown.
   'game.status.aiTurn': '{name} is thinking.',
-  'game.status.aiGuess': 'The AI players are submitting their Guesses.',
+  'game.status.aiGuess': 'The AI players are submitting their guesses.',
 } as const);
 
 export const ko: Record<keyof typeof en, string> = Object.freeze({
