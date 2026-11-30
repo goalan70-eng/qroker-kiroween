@@ -135,7 +135,7 @@ describe('renderScoreboard [fake-DOM]', () => {
       expect(rowHead.tagName).toBe('th');
       expect(rowHead.getAttribute('scope')).toBe('row');
       expect(rowHead.textContent.startsWith(NAMES[i] as string)).toBe(true);
-      expect(rowHead.textContent).toContain(i === 0 ? '(person)' : '(AI)'); // the public seat kind
+      expect(rowHead.textContent).toContain(i === 0 ? '(Human)' : '(AI)'); // the public seat kind
       expect(score.textContent).toBe(String(view.scores[id]));
       expect(hand.textContent).toBe(String(view.handCounts[id]));
     });
@@ -147,7 +147,7 @@ describe('renderScoreboard [fake-DOM]', () => {
     const view = g.ctl.getView('P0') as PlayerView;
     const { doc } = mount(view);
     const heads = tagged(doc, 'tr').filter((tr) => tr.getAttribute('data-seat') !== null).map((tr) => tr.children[0]?.textContent);
-    expect(heads).toEqual(['Alice (person)', 'Bob (AI)', 'Carol (person)', 'Dave (AI)'].map((s, i) => (i === 0 ? `${s} ${ACTIVE_GLYPH} current turn` : s)));
+    expect(heads).toEqual(['Alice (Human)', 'Bob (AI)', 'Carol (Human)', 'Dave (AI)'].map((s, i) => (i === 0 ? `${s} ${ACTIVE_GLYPH} current turn` : s)));
   });
 
   it('marks the active Seat with text, a glyph and the class is-active, and no other Seat', () => {

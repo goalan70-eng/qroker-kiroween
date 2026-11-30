@@ -175,7 +175,7 @@ describe('renderPlacementPanel: structure [fake-DOM]', () => {
     f.render(BASE, { target: LEGAL, card: null, orientation: 0 });
     expect(status(f)).toBe('Position chosen. Now select a card from your hand.');
     f.render(BASE, { target: null, card: hand0, orientation: 0 });
-    expect(status(f)).toBe('Card chosen. Now select a legal position on the board.');
+    expect(status(f)).toBe('Card chosen. Now select a legal space on the board.');
     f.render(BASE, { target: LEGAL, card: hand0, orientation: 0 });
     expect(status(f)).toBe('Press ✓ beside the card to place it.');
     // preview ghost on the target cell, selected card, confirm enabled

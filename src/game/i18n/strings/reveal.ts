@@ -11,12 +11,12 @@
 export const en = Object.freeze({
   'reveal.title': 'Reveal',
   'reveal.empty': 'There is no reveal to show yet.',
-  'reveal.placer': 'Reveal {n}: completed by {name}.',
+  'reveal.placer': 'Reveal {n} · Completed by: {name}',
 
   // One section per completed code.
   'reveal.code.title': 'Code {key}',
   'reveal.code.cards': 'Revealed cards of code {key}',
-  'reveal.code.sum': 'Hidden sum: {sum}',
+  'reveal.code.sum': 'Sum: {sum}',
   'reveal.card.name': '{rank} of {suit}',
 
   // Points table.

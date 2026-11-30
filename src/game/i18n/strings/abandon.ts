@@ -8,11 +8,11 @@
 
 export const en = Object.freeze({
   /** The label of the control that opens the confirmation (the host puts the control on the game screen). */
-  'abandon.open': 'Abandon game',
-  'abandon.title': 'Abandon this game?',
+  'abandon.open': 'Quit game',
+  'abandon.title': 'Quit this game?',
   'abandon.body': 'Progress will be lost.',
   /** The destructive confirm button. */
-  'abandon.confirm': 'Abandon game',
+  'abandon.confirm': 'Quit game',
 } as const);
 
 export const ko: Record<keyof typeof en, string> = Object.freeze({

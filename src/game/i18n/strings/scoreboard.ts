@@ -18,7 +18,7 @@ export const en = Object.freeze({
   'scoreboard.timer.seconds': '{count}s',
   'scoreboard.active': 'current turn',
   'scoreboard.order': 'Turn order: {count}',
-  'scoreboard.kind.HUMAN': 'person',
+  'scoreboard.kind.HUMAN': 'Human',
   'scoreboard.kind.AI': 'AI',
   'scoreboard.deck': 'Cards left in the deck: {count}',
 } as const);

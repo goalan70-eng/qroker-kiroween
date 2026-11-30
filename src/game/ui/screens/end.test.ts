@@ -506,7 +506,7 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
     expect(table.children[0]?.tagName).toBe('caption');
     expect(table.children[0]?.textContent).toBe('Final ranking');
     const heads = (table.children[1] as FakeEl).children[0]?.children ?? [];
-    expect(heads.map((th) => th.textContent)).toEqual(['Player', 'Rank', 'Final score', 'Points from reveals', 'End bonus (difference)', 'Cards in hand']);
+    expect(heads.map((th) => th.textContent)).toEqual(['Player', 'Rank', 'Final score', 'Points from reveals', 'End bonus', 'Cards in hand']);
     for (const th of heads) expect(th.getAttribute('scope')).toBe('col');
     const ranking = VIEW_1H.ranking as NonNullable<PlayerView['ranking']>;
     const found = rankingRows(r.doc);
@@ -568,6 +568,26 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
     }
   });
 
+  it('puts the winner, ranking and round scores before the controls, and folds the history below them', () => {
+    const r = rig();
+    r.mount(VIEW_1H);
+    const order = r.doc.all().map((el) => (el.getAttribute('class') ?? '').split(' ')[0]);
+    const at = ['end-winner', 'end-ranking', 'round-score-sheet', 'end-controls', 'end-history'].map((name) => order.indexOf(name));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    const history = withClass(r.doc, 'end-history')[0] as FakeEl;
+    expect(history.tagName).toBe('details');
+    expect(history.hasAttribute('open')).toBe(false);
+  });
+
+  it('names the sole winner, and every seat that shares first place', () => {
+    for (const [scores, text] of [[scoresOf(9, 4, 4, 1), 'Winner: Alice'], [scoresOf(5, 5, 3, 0), 'Tied for first: Alice, Bob']] as const) {
+      const r = rig();
+      r.mount(withScores(VIEW_1H, scores));
+      expect(withClass(r.doc, 'end-winner')[0]?.textContent).toBe(text);
+    }
+  });
+
   it('history: every record in order with heading, placer, one section per code, cells, sum, four public cards and a points table', () => {
     const r = rig();
     r.mount(VIEW_1H);
@@ -578,7 +598,7 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
       const batch = batches[i] as FakeEl;
       const heading = byId(r.doc, batch.getAttribute('aria-labelledby') as string);
       expect(heading.tagName).toBe('h4');
-      expect(heading.textContent).toBe(`Reveal ${i + 1}: completed by ${NAMES[SEAT_IDS.indexOf(record.placer)]}.`);
+      expect(heading.textContent).toBe(`Reveal ${i + 1} · Completed by: ${NAMES[SEAT_IDS.indexOf(record.placer)]}`);
       const codes = batch.children.filter((c) => (c.getAttribute('class') ?? '').includes('end-code'));
       expect(codes.map((c) => c.getAttribute('data-quad-key'))).toEqual(record.codes.map((c) => c.quadKey));
       codes.forEach((section, j) => {
@@ -587,8 +607,8 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
         expect(title.tagName).toBe('h5');
         expect(title.textContent).toBe(`Code ${code.quadKey}`);
         const [, cells, sum, list] = section.children as FakeEl[];
-        expect(cells?.textContent).toBe(`Board cells: ${regionCells(code.quadKey).join(', ')}`);
-        expect(sum?.textContent).toBe(`Hidden sum: ${code.hiddenSum}`);
+        expect(cells?.textContent).toBe(`Board spaces: ${regionCells(code.quadKey).join(', ')}`);
+        expect(sum?.textContent).toBe(`Sum: ${code.hiddenSum}`);
         expect(list?.getAttribute('aria-label')).toBe(`Revealed cards of code ${code.quadKey}`);
         const faces = (list as FakeEl).children.flatMap((li) => li.children).filter((el) => el.getAttribute('role') === 'img');
         expect(faces).toHaveLength(code.cards.length);
@@ -598,7 +618,7 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
       expect(table.children[0]?.textContent).toBe(`Points from reveal ${i + 1}`);
       const bodyRows = (table.children[2] as FakeEl).children;
       expect(bodyRows.map((tr) => [tr.children[0]?.textContent, tr.children[1]?.textContent, tr.children[2]?.textContent])).toEqual(
-        record.perPlayer.map((p) => [NAMES[SEAT_IDS.indexOf(p.player)], String(p.earned), String(p.cumulative)]),
+        [...record.perPlayer].sort((a, b) => VIEW_1H.scores[b.player] - VIEW_1H.scores[a.player]).map((p) => [NAMES[SEAT_IDS.indexOf(p.player)], String(p.earned), String(p.cumulative)]),
       );
       expect((table.children[1] as FakeEl).children[0]?.children.map((th) => th.textContent)).toEqual(['Player', 'Earned', 'Total']);
     });

@@ -19,7 +19,7 @@ export const en = Object.freeze({
   // Guess form.
   'guess.form.label': 'Your guesses',
   'guess.input.label': 'Code {key}',
-  'guess.input.region': 'Code {key}: the 2×2 region of the board with the cells {cells}.',
+  'guess.input.region': 'Code {key}: the 2×2 region of the board with the spaces {cells}.',
   'guess.error.range': 'Try again with a whole number from {min} to {max}.',
   'guess.error.missing': 'Enter a whole number from {min} to {max}.',
   'guess.submit': 'Submit guesses',

@@ -46,6 +46,128 @@
 .end-row.is-tied .end-rank {
   font-weight: 700;
 }
+/* The result comes first: winner, rank and points. The record of the game stays folded below the controls. */
+.end-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.end-winner {
+  margin: 0 0 var(--space-1);
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+.end-ranking caption {
+  text-align: start;
+  font-weight: 700;
+}
+.end-row[data-rank="1"] {
+  background: var(--color-banner-bg);
+  color: var(--color-banner-fg);
+}
+.end-rank,
+.end-final {
+  font-size: 1.1rem;
+  font-weight: 750;
+}
+.end-tied {
+  font-size: .8rem;
+  font-weight: 400;
+}
+.end-hand,
+.end-note {
+  font-size: .875rem;
+}
+.end-note {
+  margin-block: var(--space-1) var(--space-3);
+}
+/* Points earned per round are part of the result, so this screen shows them at every width. */
+.end .round-score-sheet {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.end .round-scores {
+  display: table;
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.end .round-scores caption {
+  padding-block: var(--space-1);
+  font-weight: 700;
+  text-align: start;
+}
+.end .round-scores tr {
+  border-block-end: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+.end .round-scores :is(th, td) {
+  padding: .1rem var(--space-1);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.end .round-scores th:first-child {
+  inline-size: 28%;
+  text-align: start;
+}
+.end .round-scores .round-scores__total {
+  font-weight: 750;
+}
+.end-record {
+  margin-block-start: var(--space-4);
+  border-block-start: var(--stroke) solid var(--color-ink);
+}
+.end-history-toggle {
+  box-sizing: border-box;
+  min-block-size: var(--touch-min);
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+.end-history-toggle h3 {
+  display: inline;
+  margin: 0;
+  font-size: 1rem;
+}
+.end-history-toggle:focus-visible {
+  outline: var(--stroke-strong) solid var(--color-focus);
+  outline-offset: var(--stroke);
+}
+@media (min-width: 40rem) {
+  .end-ranking {
+    display: table;
+    inline-size: 100%;
+  }
+  .end-ranking th,
+  .end-ranking td {
+    padding-block: .1rem;
+  }
+  .end-ranking tbody th,
+  .end-ranking .end-rank {
+    white-space: nowrap;
+  }
+}
+/* On a phone the rank and the points fit without sideways scrolling; the hand size is in the scoreboard below. */
+@media (max-width: 39.999rem) {
+  .end-ranking th,
+  .end-ranking td {
+    padding: var(--space-1);
+    font-size: .875rem;
+  }
+  .end-ranking .end-rank,
+  .end-ranking .end-final {
+    font-size: 1.05rem;
+  }
+  .end-ranking tr > :last-child {
+    display: none;
+  }
+  .end-ranking .end-kind {
+    display: none;
+  }
+  .end-ranking .end-tied {
+    display: block;
+    white-space: nowrap;
+  }
+}
 .end-batch,
 .end-code {
   margin: var(--space-3) 0;
@@ -62,7 +184,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  margin-block-start: var(--space-4);
+  margin-block-start: var(--space-2);
 }
 .end-control {
   display: flex;

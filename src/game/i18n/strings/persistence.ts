@@ -33,7 +33,7 @@ export const en = Object.freeze({
   'persistence.notice.STORAGE_READ_FAILED': 'Saved data could not be read. A new game can still be played.',
   'persistence.notice.SAVE_DISCARDED.CORRUPT': 'The saved game cannot be continued. It was removed.',
   'persistence.notice.SAVE_DISCARDED.SAVE_VERSION': 'The saved game cannot be continued. It was made by another version of the game.',
-  'persistence.notice.SAVE_DISCARDED.RULES_VERSION': 'The saved game cannot be continued. It follows other game rules.',
+  'persistence.notice.SAVE_DISCARDED.RULES_VERSION': 'The saved game cannot be continued. It uses a different version of the rules.',
   'persistence.notice.SAVE_DISCARDED.REPLAY_REJECTED': 'The saved game cannot be continued. It could not be restored.',
   'persistence.notice.SAVE_DISCARDED.GAME_ENDED': 'The saved game cannot be continued. It was already finished.',
   'persistence.notice.SAVE_DISCARDED.INVALID_VALUE': 'The saved game cannot be continued. Its data is not valid.',

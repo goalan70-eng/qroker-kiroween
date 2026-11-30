@@ -346,7 +346,7 @@ describe('Continue', () => {
     const view = h.ctl.getView('P0') as PlayerView;
     expect(byClass(h, 'hand-card')).toHaveLength(view.myHand.length);
     expect(byClass(h, 'board-cell')).toHaveLength(64);
-    expect(text(byClass(h, 'game-live')[0])).toContain('Turn: Human 0');
+    expect(text(byClass(h, 'game-live')[0])).toContain('Current turn: Human 0');
     expect(text(byClass(h, 'game-seed')[0])).toBe(`Seed: ${SEED.ONE}`);
     expect(byId(h, 'game-abandon-open')?.hasAttribute('hidden')).toBe(false);
     expect(byId(h, 'game-help-open')?.hasAttribute('hidden')).toBe(false);

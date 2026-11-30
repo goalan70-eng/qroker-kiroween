@@ -404,7 +404,7 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
         const heading = byId(r.doc, section.getAttribute('aria-labelledby') as string);
         expect(heading.tagName).toBe('h3');
         expect(heading.textContent).toBe(`Code ${code.quadKey}`);
-        expect(withClass(r.doc, 'reveal-sum')[i]?.textContent).toBe(`Hidden sum: ${code.hiddenSum}`);
+        expect(withClass(r.doc, 'reveal-sum')[i]?.textContent).toBe(`Sum: ${code.hiddenSum}`);
         const detail = withClass(r.doc, 'reveal-card-detail')[i]!;
         expect(detail.getAttribute('data-quad-key')).toBe(code.quadKey);
         const faces = detail.children.flatMap((c) => c.children).flatMap((c) => c.children).filter((el) => el.getAttribute('role') === 'img');
@@ -415,7 +415,7 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
         expect(list.getAttribute('aria-label')).toBe(`Revealed cards of code ${code.quadKey}`);
       });
       expect(withClass(r.doc, 'reveal-placer')[0]?.textContent).toBe(
-        `Reveal ${record.batchIndex + 1}: completed by ${NAMES[SEAT_IDS.indexOf(record.placer)]}.`,
+        `Reveal ${record.batchIndex + 1} · Completed by: ${NAMES[SEAT_IDS.indexOf(record.placer)]}`,
       );
     });
   }
@@ -432,8 +432,9 @@ describe('renderReveal structure [fake-DOM, real engine]', () => {
     expect(heads.map((th) => th.textContent)).toEqual(['Player', 'Earned', 'Total']);
     const rows = pointsRows(r.doc, 'tbody').filter(tr => tr.getAttribute('data-seat') !== null);
     expect(rows).toHaveLength(record.perPlayer.length);
+    const standings = [...record.perPlayer].sort((a, b) => b.cumulative - a.cumulative); // highest total first
     rows.forEach((tr, i) => {
-      const p = record.perPlayer[i] as (typeof record.perPlayer)[number];
+      const p = standings[i] as (typeof record.perPlayer)[number];
       const [rowHead, earned, total] = tr.children as [FakeEl, FakeEl, FakeEl];
       expect(rowHead.tagName).toBe('th');
       expect(rowHead.getAttribute('scope')).toBe('row');

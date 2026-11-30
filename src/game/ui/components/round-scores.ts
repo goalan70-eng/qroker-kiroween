@@ -2,6 +2,7 @@ import { COMPLETED_CODE_RANGE } from '../../core/types';
 import type { PlayerView } from '../../core/view';
 import type { HFunction } from '../dom';
 import type { Translate } from './card-face';
+import { byStanding } from './standings';
 
 const ROUNDS_PER_TABLE = 5;
 
@@ -27,7 +28,7 @@ function renderRoundTable(h: HFunction, view: PlayerView, t: Translate, first: n
       ...rounds.map(i => h('th', { attrs: { scope: 'col' }, aria: { label: t('reveal.roundScores.round', { n: i + 1 }) } }, i + 1)),
       showTotal ? h('th', { attrs: { scope: 'col' }, class: 'round-scores__total' }, t('reveal.roundScores.total')) : null,
     )),
-    h('tbody', null, ...view.rules.seats.map(seat => h('tr', { attrs: { 'data-seat': seat.id } },
+    h('tbody', null, ...byStanding(view.rules.seats, seat => view.scores[seat.id]).map(seat => h('tr', { attrs: { 'data-seat': seat.id } },
       h('th', { attrs: { scope: 'row' } }, seat.name),
       ...rounds.map(i => h('td', null, view.history[i]?.perPlayer.find(entry => entry.player === seat.id)?.earned ?? '–')),
       showTotal ? h('td', { class: 'round-scores__total' }, view.scores[seat.id]) : null,

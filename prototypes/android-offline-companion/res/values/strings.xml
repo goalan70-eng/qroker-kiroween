@@ -1,7 +1,7 @@
 <resources>
     <string name="history_unreadable">Could not read your saved scores.</string>
     <string name="recovery_pending">Your scores are available</string>
-    <string name="recovery_pending_detail">Your recovered scores could not be saved yet. The original is safe. We will try again when you open the scoreboard or save a score.</string>
+    <string name="recovery_pending_detail">Your recovered scores could not be saved yet. The original is safe. We will try again when you open My scores or save a score.</string>
     <string name="ok">OK</string>
     <string name="recovered">Scores recovered</string>
     <string name="scoreboard">My scores</string>
@@ -22,7 +22,7 @@
     <string name="round_status_description">%1$s, %2$s</string>
     <string name="round_status_detail">My guess %1$d · %2$s</string>
     <string name="last_round_status">Round %1$d · My guess %2$d · %3$s</string>
-    <string name="score_menu">Scoreboard menu</string>
+    <string name="score_menu">Scorecard menu</string>
     <string name="game_help_title">How to play QRoker</string>
     <string name="help_goal_title">Goal</string>
     <string name="help_goal_body">Earn points by guessing the sum of four cards. The highest final score wins.</string>
@@ -31,7 +31,7 @@
     <string name="help_score_title">Guess and score</string>
     <string name="help_score_body">Everyone privately guesses the sum for each new code. Aces count as 1, jacks as 11, queens as 12 and kings as 13. By default, an exact guess earns 10 points. Miss by 1, 2, 3, 4 or 5 to earn 5, 4, 3, 2 or 1 point respectively. A larger miss earns 0. Change these values under Scoring settings in the three-dot menu.</string>
     <string name="help_end_title">When the game ends</string>
-    <string name="help_end_body">If a player empties their hand or the group reaches five codes, score every code from that placement. A player who empties their hand earns 5 extra points. Drawing the last card ends the game immediately at the current scores.</string>
+    <string name="help_end_body">If a player empties their hand or the table completes five codes, score every code from that placement. A player who empties their hand earns 5 extra points. Drawing the last card ends the game immediately at the current scores.</string>
     <string name="help_app_title">Using this scorekeeper</string>
     <string name="help_app_body">Tap Scan code and aim at the center where the four cards meet. Tap Lock code. Once locked, put the phone down, enter your guess (4–52) and tap Score. The result shows your guess and either the awarded points or the difference. Each set of four cards scores once per game on your scorecard.</string>
     <string name="help_hand_caption">Choose one of the three cards in your hand.</string>
@@ -53,7 +53,7 @@
     <string name="camera_error">Could not open the camera.</string>
     <string name="retry">Try again</string>
     <string name="duplicate">Already scored. Scan a different code.</string>
-    <string name="aim">Aim the crosshair where all four cards meet. Move closer or use the web game magnifier if the pattern is too small.</string>
+    <string name="aim">Aim the crosshair where all four cards meet. Move closer if the pattern is too small.</string>
     <string name="guess_hint">Predicted sum (4–52)</string>
     <string name="guess_prompt">Code locked. You can put your phone down and enter your guess.</string>
     <string name="cancel">Cancel</string>
@@ -64,7 +64,7 @@
     <string name="reset">Start a new game?</string>
     <string name="reset_detail">This clears the scores and scanned codes for this game.</string>
     <string name="reset_error">Could not clear the scores.</string>
-    <string name="reset_changed">The scores have changed. Review the scoreboard before starting a new game.</string>
+    <string name="reset_changed">The scores have changed. Review your scorecard before starting a new game.</string>
     <string name="recovered_detail">Records checked: %1$d. Information that could be recovered from the cards was restored. Unknown awards are marked separately. The original was backed up.</string>
     <string name="known_total_score">Known points: %1$d</string>
     <string name="score_unavailable">Score unavailable</string>

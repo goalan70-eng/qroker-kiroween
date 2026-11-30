@@ -25,7 +25,7 @@ export const en = Object.freeze({
   // Hints by draft state (position first or card first; dragging is the third way).
   'hand.hint.idle': 'Select a card and a space to play it.',
   'hand.hint.target': 'Position chosen. Now select a card from your hand.',
-  'hand.hint.card': 'Card chosen. Now select a legal position on the board.',
+  'hand.hint.card': 'Card chosen. Now select a legal space on the board.',
   'hand.hint.preview': 'Press ✓ beside the card to place it.',
 
   // Status while the controls are off.
@@ -34,7 +34,7 @@ export const en = Object.freeze({
   'hand.status.phase': 'No card can be placed in this phase.',
 
   // Live-region text while a card is dragged.
-  'hand.live.dragging': 'Dragging a card. Release it over a legal cell to choose the position.',
+  'hand.live.dragging': 'Dragging a card. Release it over a legal space to choose it.',
   'hand.live.dragCancelled': 'Drag cancelled. Nothing was placed.',
   'hand.live.dropOutside': 'Dropped outside the board. Nothing was placed.',
 } as const);

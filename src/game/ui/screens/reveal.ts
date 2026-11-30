@@ -68,6 +68,7 @@ import type { CreateDoc, FocusDoc, HFunction } from '../dom';
 import { cardFaceModel, renderFaceArt, renderFragments } from '../components/card-face';
 import type { Translate } from '../components/card-face';
 import { renderRoundScores } from '../components/round-scores';
+import { byStanding } from '../components/standings';
 import type { TimerClock } from '../components/seat-timers';
 
 // ---------------------------------------------------------------------------------------------------------
@@ -317,7 +318,7 @@ export function renderReveal(
         h(
           'tbody',
           null,
-          ...model.seats.map((seat) =>
+          ...byStanding(model.seats, (seat) => seat.finalScore ?? seat.cumulative).map((seat) =>
             h(
               'tr',
               { attrs: { 'data-seat': seat.id } },

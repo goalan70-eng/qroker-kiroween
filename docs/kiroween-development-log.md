@@ -297,3 +297,55 @@ rewrite history or relabel Codex work as Kiro work.
   `persistence.spec.ts`, `turn-timers.spec.ts`). Manual human playthrough of the
   new web build, real-phone/printed-card testing of Android `0.2.30`, and demo
   video re-recording remain owner-verified items.
+
+## 2026-11-30 — English wording pass
+
+- **Claude Code** revised player-facing English on top of `c5c1c7d`: end,
+  reveal, help, setup and audio strings; one term for board spaces; completed
+  four-card groups called codes; Android scorecard and scan messages; and the
+  README, rules, running guide, submission text, Android guide and credits.
+  Tests that pin this wording were updated. The `provisional scoring` label
+  and the 90°/270° error message are unchanged because the Kiro specification
+  states them. Prediction wording is unchanged where privacy tests exclude the
+  word "guess". No `.kiro` file was changed.
+- Verification: both type checks passed, Vitest passed 3,087 tests in 115
+  files, Playwright passed 68 Chromium scenarios on the development server,
+  and the Android resources and Java sources compiled. No APK was built, and
+  no release, tag or hosted build was changed.
+
+## 2026-11-30 — Standings order and end screen fixes
+
+- **Claude Code** listed the score tables on the reveal and final screens by
+  total, highest first, with seat order inside a tie. Seating around the table
+  during play is unchanged. The final screen now opens at its title and
+  ranking while keyboard focus stays on Rematch. On narrow screens Cancel sits
+  above the docked hand. Korean end, help and setup text was aligned with the
+  English wording and uses one term for a completed code.
+- Verification: type checks passed, Vitest passed 3,089 tests in 116 files,
+  and Playwright passed 68 Chromium scenarios on the development server. A
+  scripted browser pass at 1280, 1024, 390 and 360 px widths checked Cancel,
+  the final screen position and table order. Phone sizes were emulated; no
+  real device was used. No release, tag or hosted build was changed.
+
+## 2026-11-30 — Result screen priority
+
+- **Claude Code** reordered the final screen: winner line, ranking with first
+  place highlighted, scores by round (now at every width), controls, then the
+  reveal history folded under a disclosure. The side scoreboard stays and is
+  narrower. On phones the ranking fits without sideways scrolling and omits the
+  hand size, which the scoreboard below still shows.
+- Verification: both type checks passed, Vitest passed 3,091 tests in 116
+  files, and Playwright passed 68 Chromium scenarios on the development server.
+  Scripted checks at 1280, 1024, 390 and 360 px widths covered the layout and
+  keyboard opening of the history. Phone sizes were emulated. Nothing was
+  released or deployed.
+
+## 2026-11-30 — Release `v0.3.1` preparation
+
+- **Claude Code** updated release links and the in-game source link to
+  `v0.3.1`, and set the Android scorekeeper to 0.2.31 (version code 33). Commit
+  `c5c1c7d`, an earlier English copy pass made on the same day, is included;
+  this log does not record which tool made it.
+- This release contains the wording pass, standings order and result screen
+  work recorded above. No `.kiro` file was changed. Continuous integration, the
+  published files and the hosted build are checked after this entry is committed.

@@ -587,8 +587,8 @@
     --dock-hand-width: calc(4 * var(--dock-card-width) + 3 * var(--seat-gap) + .8rem);
     --dock-height: calc(var(--dock-card-width) * 1.4 + 1rem);
     --dock-bottom: env(safe-area-inset-bottom, 0px);
-    grid-template-areas: "nw ne" "status deck" "board board" "sw se"
-                         "error error" "controls controls" "phase phase";
+    grid-template-areas: "nw ne" "status deck" "controls deck" "board board" "sw se"
+                         "error error" "phase phase";
     padding-bottom: calc(var(--dock-height) + var(--dock-bottom) + .65rem);
   }
   .game-layout:has(.hand-card--draggable) .scoreboard-row:not(.has-open-hand)[data-seat] {

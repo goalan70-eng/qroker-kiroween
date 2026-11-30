@@ -27,8 +27,8 @@ export const en = Object.freeze({
 
   // AI seats.
   'setup.ai.legend': 'AI players',
-  'setup.ai.label': 'Difficulty of AI {n}',
-  'setup.ai.beginnerHint': 'Completes codes or plays randomly.',
+  'setup.ai.label': 'AI {n} difficulty',
+  'setup.ai.beginnerHint': 'Completes a code, or plays randomly.',
   'setup.ai.advancedHint': 'Builds codes and reads visible cards.',
   'setup.ai.expertHint': 'Blocks rivals and weighs unseen cards.',
   'setup.ai.none': 'Every seat is a human player, so there is no AI difficulty to choose.',
@@ -41,7 +41,7 @@ export const en = Object.freeze({
   'setup.blind.sum': 'Show the correct sum and points',
   'setup.blind.score': 'Show points only',
   'setup.visibility.default': '(default)',
-  'setup.visibility.hint': 'Four cards start face up. Each completed group is revealed after everyone predicts.',
+  'setup.visibility.hint': 'Four cards start face up. Each completed code is revealed after everyone predicts.',
   'setup.visibility.blindHint': 'Only your hand is visible. Board cards stay face down.',
 
   'setup.advanced': 'Advanced settings',
@@ -52,7 +52,7 @@ export const en = Object.freeze({
   'setup.order.manual': 'Set manually',
   'setup.order.random': 'Random',
   'setup.order.position': 'Turn {n}',
-  'setup.order.manualHint': 'Selecting a player swaps their position. The same order repeats throughout the game.',
+  'setup.order.manualHint': 'Choose a player for a turn to swap positions. The same order repeats throughout the game.',
   'setup.order.randomHint': 'All four positions are drawn once at the start. The same order repeats throughout the game.',
   'setup.rules.hand': 'Starting hand size',
   'setup.rules.codes': 'Completed codes to end the game',
@@ -62,9 +62,9 @@ export const en = Object.freeze({
   'setup.score.exact': 'Exact',
   'setup.score.error': 'Off by {n}',
   'setup.score.bonus': 'Empty-hand bonus',
-  'setup.score.hint': 'Larger errors score no more than smaller ones. Beyond the listed errors, the score is 0.',
+  'setup.score.hint': 'A bigger miss cannot score more than a smaller one. Misses beyond those listed score 0.',
   'setup.score.invalid': 'Enter non-negative scores from highest to lowest. An exact prediction must score above 0.',
-  'setup.score.reset': 'Restore advanced defaults',
+  'setup.score.reset': 'Restore default rules',
   'setup.timer.placement': 'Placement (s)',
   'setup.timer.prediction': 'Prediction (s)',
   'setup.timer.unlimited': 'Unlimited',
@@ -77,7 +77,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.title': '새 게임',
   // REVIEW: new text, needs native-speaker check
-  'setup.goal': '카드를 놓아 코드를 완성하세요.',
+  'setup.goal': '카드를 놓아 조합을 완성하세요.',
   // REVIEW: new text, needs native-speaker check
   'setup.goalGuess': '네 장의 숨은 합을 맞혀 보세요.',
 
@@ -100,9 +100,9 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.ai.label': 'AI {n}의 난이도',
   // REVIEW: new text, needs native-speaker check
-  'setup.ai.beginnerHint': '코드를 완성하거나 무작위로 둡니다.',
+  'setup.ai.beginnerHint': '조합을 완성하거나 무작위로 둡니다.',
   // REVIEW: new text, needs native-speaker check
-  'setup.ai.advancedHint': '코드를 만들고 보이는 카드로 합을 추정합니다.',
+  'setup.ai.advancedHint': '조합을 만들고 보이는 카드로 합을 추정합니다.',
   // REVIEW: new text, needs native-speaker check
   'setup.ai.expertHint': '상대의 완성을 막고 숨은 카드를 추정합니다.',
   // REVIEW: new text, needs native-speaker check
@@ -150,11 +150,11 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.rules.hand': '첫 손패 수',
   // REVIEW: new text, needs native-speaker check
-  'setup.rules.codes': '게임 종료에 필요한 완성 코드 수',
+  'setup.rules.codes': '게임 종료에 필요한 완성 조합 수',
   // REVIEW: new text, needs native-speaker check
-  'setup.rules.hint': '목표 코드 수에 도달하기 전에 덱이나 손패가 소진되면 게임이 끝날 수 있습니다. 첫 손패를 12장으로 설정하면 덱이 비어 있어 첫 배치 후 게임이 끝납니다.',
+  'setup.rules.hint': '목표 조합 수에 도달하기 전에 덱이나 손패가 소진되면 게임이 끝날 수 있습니다. 첫 손패를 12장으로 설정하면 덱이 비어 있어 첫 배치 후 게임이 끝납니다.',
   // REVIEW: new text, needs native-speaker check
-  'setup.rules.invalid': '첫 손패는 {hands}장, 종료에 필요한 완성 코드는 {codes}개 범위에서 정수로 입력하세요.',
+  'setup.rules.invalid': '첫 손패는 {hands}장, 종료에 필요한 완성 조합은 {codes}개 범위에서 정수로 입력하세요.',
   // REVIEW: new text, needs native-speaker check
   'setup.score.legend': '점수 설정',
   // REVIEW: new text, needs native-speaker check

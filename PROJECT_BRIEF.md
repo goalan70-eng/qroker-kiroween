@@ -6,15 +6,15 @@ These are the rules of the [playable QRoker release](https://goalan70-eng.github
 
 By default, deal three cards to each player and four neutral cards to the central 2×2 square. The remaining 36 form the draw pile. The initial square is dealt once and earns no points. On your turn, place one card in an empty square sharing an edge with a card already on the board. Clubs and spades can rotate 180°.
 
-Check each new 2×2 square containing the card you placed. Four correctly oriented marker fragments must meet at the center to make a code. If you complete no new code, draw one card, including on the first turn. If you complete one or more codes, skip the draw and score each new group.
+Check each new 2×2 square containing the card you placed. Four correctly oriented marker fragments must meet at the center to make a code. If you complete no new code, draw one card, including on the first turn. If you complete one or more codes, skip the draw and score each new code.
 
 ## Predict and reveal
 
-Each of the four players privately predicts the sum of each completed group. Ranks run from ace (1) to king (13), so a prediction ranges from 4 to 52. The player who placed the card participates on the same terms. Individual predictions stay private.
+Each of the four players privately predicts the sum of each completed code. Ranks run from ace (1) to king (13), so a prediction ranges from 4 to 52. The player who placed the card participates on the same terms. Individual predictions stay private.
 
 | Mode | What the board shows | After all four predictions |
 | --- | --- | --- |
-| Normal | Four face-up starting cards. Players can see their own placements and previously revealed groups. | Reveal all four cards in the completed group, its sum and the points. |
+| Normal | Four face-up starting cards. Players can see their own placements and previously revealed codes. | Reveal all four cards in the completed code, its sum and the points. |
 | Blind, correct sum and points | Your hand is visible. Every board card stays face down. | Show the correct sum and points. |
 | Blind, points only | Your hand is visible. Every board card stays face down. | Show the points earned. |
 
@@ -30,7 +30,7 @@ For example, with a correct sum of 27, a guess of 25 and a guess of 29 each earn
 
 - Drawing the last card ends the game immediately with the points already earned.
 - A hand that is empty after the applicable draw earns its player a **5-point bonus** (editable in setup) and ends the game.
-- Reaching the target number of scored groups across the table (**5** by default) also ends the game. Score **every** group created by the final placement. For example, going from four groups to six scores both new groups. If that player also emptied their hand, award the bonus once.
+- Reaching the target number of scored codes across the table (**5** by default) also ends the game. Score **every** code created by the final placement. For example, going from four codes to six scores both new codes. If that player also emptied their hand, award the bonus once.
 - The highest total wins. Tied players share a rank.
 
 ## Optional match settings
@@ -42,8 +42,8 @@ In **Advanced settings**, you can customize a new match without changing saved g
 - **Turn order and seating**: default `P0–P3`, manual order, or randomized order.
 - **Timers**: placement and prediction timers (seconds or unlimited).
 - **Custom scoring**: edit points for prediction errors `0–5` and the empty-hand bonus, or reset to defaults.
-- **Unified table settings**: switch language, board orientation, sound/BGM volumes, seven built-in intro-to-loop tracks, or locally uploaded custom BGM.
+- **Unified table settings**: switch language, board orientation, sound and music volumes, seven built-in looping tracks, or your own uploaded music.
 
 ## At a physical table
 
-The [Android scorekeeper (0.2.30)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.0) locks the identities of four marked cards, takes one player's prediction and records the points locally. You can edit the point table for future rounds and display results as points or as the distance from the correct sum. The app identifies rank and suit. The same four cards can score once per game on that scorecard. Different sets can score even when their sums match. Players manage the shared board, turns and end of the game themselves.
+The [Android scorekeeper (0.2.31)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.1) locks the identities of four marked cards, takes one player's prediction and records the points locally. You can edit the point table for future rounds and display results as points or as the distance from the correct sum. The app identifies rank and suit. The same four cards can score once per game on that scorecard. Different sets can score even when their sums match. Players manage the shared board, turns and end of the game themselves.

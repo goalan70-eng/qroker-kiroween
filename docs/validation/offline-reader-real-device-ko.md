@@ -1,4 +1,4 @@
-# QRoker Offline 0.2.30 실물 카드 시험
+# QRoker Offline 0.2.31 실물 카드 시험
 
 [English](offline-reader-real-device.md)
 
@@ -6,7 +6,7 @@
 
 [설치 파일 선택 안내](../../prototypes/android-offline-companion/README.ko.md)에 따라 APK를 고른다. 기존 기록이 있으면 아래 두 조합을 아직 채점하지 않은 시험 기기나 별도 Android 사용자 프로필을 사용한다.
 
-이 시험의 기준 도안은 둥근 꼭짓점 네 개가 만나 중앙 모자에 작은 흰 틈이 생기는 버전이다. 기준 카드 모음은 `QRoker-52-cards-rounded-center-A4-2pages.pdf`(SHA-256 `BD3BD05D530D395F4672DD7913EFEA106577CB39F11A90865FFE427AD828000E`)이다. 공개 APK는 [릴리스 페이지 (`v0.3.0`)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.0)에서 받을 수 있다.
+이 시험의 기준 도안은 둥근 꼭짓점 네 개가 만나 중앙 모자에 작은 흰 틈이 생기는 버전이다. 기준 카드 모음은 `QRoker-52-cards-rounded-center-A4-2pages.pdf`(SHA-256 `BD3BD05D530D395F4672DD7913EFEA106577CB39F11A90865FFE427AD828000E`)이다. 공개 APK는 [릴리스 페이지 (`v0.3.1`)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.1)에서 받을 수 있다.
 
 - 실물 크기로 시험하려면 로컬 도안 폴더 `prototypes/screen-playtest/deliverables/black-white-registered-15mm/`의 `QRoker-52-rounded-center-by-suit-A4-8pages.pdf`를 A4 단면, 실제 크기(100%)로 출력한다. A와 C만 시험할 때는 1쪽(5♥·9♥), 3쪽(5♦·9♦), 6쪽(J♣), 7쪽(2♠)을 고른다.
 - 출력물 하단의 기준선이 50 mm인지 자로 확인한다. 카드 경계의 둥근 선을 따라 재단하고, 평평한 흰 종이 위에 아래 표 순서로 네 장을 맞붙인다. 접합부의 작은 틈에는 흰 종이가 보이게 둔다.

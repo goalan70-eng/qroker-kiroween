@@ -14,6 +14,8 @@
 
 export const en = Object.freeze({
   'end.title': 'Game over',
+  'end.winner': 'Winner: {names}',
+  'end.winnerTied': 'Tied for first: {names}',
   'end.empty': 'There is no final result to show yet.',
 
   // Final ranking table.
@@ -21,14 +23,14 @@ export const en = Object.freeze({
   'end.col.rank': 'Rank',
   'end.col.final': 'Final score',
   'end.col.reveals': 'Points from reveals',
-  'end.col.bonus': 'End bonus (difference)',
+  'end.col.bonus': 'End bonus',
   'end.tied': 'tied',
-  'end.note': 'The final score is the number reported by the game. The end bonus is only the final score minus the points from reveals.',
+  'end.note': 'The end bonus is the final score minus the points from reveals.',
 
   // History of every reveal.
   'end.history.title': 'Reveal history',
   'end.history.empty': 'No code was revealed in this game.',
-  'end.history.cells': 'Board cells: {cells}',
+  'end.history.cells': 'Board spaces: {cells}',
   'end.history.points': 'Points from reveal {n}',
 
   // Controls and their states.
@@ -48,6 +50,10 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'end.title': '게임 종료',
   // REVIEW: new text, needs native-speaker check
+  'end.winner': '우승: {names}',
+  // REVIEW: new text, needs native-speaker check
+  'end.winnerTied': '공동 우승: {names}',
+  // REVIEW: new text, needs native-speaker check
   'end.empty': '아직 보여 줄 최종 결과가 없습니다.',
 
   // REVIEW: new text, needs native-speaker check
@@ -59,11 +65,11 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'end.col.reveals': '공개로 얻은 점수',
   // REVIEW: new text, needs native-speaker check
-  'end.col.bonus': '종료 보너스 (차이)',
+  'end.col.bonus': '종료 보너스',
   // REVIEW: new text, needs native-speaker check
   'end.tied': '동점',
   // REVIEW: new text, needs native-speaker check
-  'end.note': '최종 점수는 게임이 알려 주는 값입니다. 종료 보너스는 최종 점수에서 공개로 얻은 점수를 뺀 차이일 뿐입니다.',
+  'end.note': '종료 보너스는 최종 점수에서 공개로 얻은 점수를 뺀 값입니다.',
 
   // REVIEW: new text, needs native-speaker check
   'end.history.title': '공개 기록',

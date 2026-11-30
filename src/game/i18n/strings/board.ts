@@ -14,9 +14,9 @@ export const en = Object.freeze({
   'board.view.landscape': 'Landscape board',
   'board.view.rotate': 'Rotate board 90°',
   'board.grid.landscape': 'Game board, columns 1 to 8 from left to right, rows A to H from bottom to top',
-  'board.grid.label': 'Game board, 8 by 8 cells, columns A to H, rows 1 to 8',
+  'board.grid.label': 'Game board, 8 by 8 spaces, columns A to H, rows 1 to 8',
   'board.hint':
-    'Use the arrow keys to move between cells. Cells with a dot and a dashed outline are legal placements. Press Enter or Space on a legal cell to choose it as the target. Press Escape to clear the placement.',
+    'Use the arrow keys to move around the board. Spaces with a dot and a dashed outline are legal. Press Enter or Spacebar on a legal space to choose it. Press Escape to clear the placement.',
 
   // Cell names, by state. `{card}` is the accessible name of a card face (area `cards`).
   'board.cell.name.empty': '{notation}, empty',
@@ -58,10 +58,10 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'board.cell.name.down': '{notation}, 카드 있음, {card}',
 
   // REVIEW: new text, needs native-speaker check
-  'board.cell.name.pending': '{name}, 추측을 기다리는 코드의 일부',
+  'board.cell.name.pending': '{name}, 예측을 기다리는 조합의 일부',
   // REVIEW: new text, needs native-speaker check
   'board.magnifier': '보드 확대',
   'board.magnifierHint': '보드 위에 마우스를 올리세요',
-  'board.code.completed': '{key}에서 완성된 코드',
-  'board.cell.name.revealed': '{name}, 공개된 코드의 일부',
+  'board.code.completed': '{key}에서 완성된 조합',
+  'board.cell.name.revealed': '{name}, 공개된 조합의 일부',
 });

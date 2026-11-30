@@ -1,8 +1,8 @@
 # QRoker
 
-> Designed and iteratively verified with **Kiro** ([specs](.kiro/specs), [steering](.kiro/steering), [hooks](.kiro/hooks), [judge summary](docs/submission/devpost-en.md#how-we-used-kiro)) across the Optical V1 architecture, browser game foundation, and privacy/reveal checks.
-
 Each QRoker card has two marked corners. Place a card so that four marked corners meet in the middle of a 2×2 square. Everyone privately predicts the sum of the four ranks. Each prediction earns points independently, so two exact guesses earn 10 points each.
+
+> Designed and iteratively verified with **Kiro** ([specs](.kiro/specs), [steering](.kiro/steering), [hooks](.kiro/hooks), [judge summary](docs/submission/devpost-en.md#how-we-used-kiro)).
 
 **[Play QRoker in your browser](https://goalan70-eng.github.io/qroker-kiroween/)** · [한국어 안내](README.ko.md) · [Rules and scoring](PROJECT_BRIEF.md) · [Try a code in two moves](docs/practice-mode.md#make-your-first-code-in-two-moves)
 
@@ -11,8 +11,8 @@ Each QRoker card has two marked corners. Place a card so that four marked corner
 | Choose how to play | What you need |
 | --- | --- |
 | [Play online](https://goalan70-eng.github.io/qroker-kiroween/) | A browser. Play solo against three local AI opponents (**Beginner**, **Advanced**, or **Expert**), or up to four people can share one device. |
-| [Download the offline web game](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker.html) | Open `QRoker.html` in Chrome or Edge. The game, artwork, sound effects and seven built-in music tracks are in the file. |
-| [Install the Android scorekeeper (0.2.30)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline.apk) | Android 8 or later and a four-card QRoker marker. Includes editable scoring and points/distance display. If updating an archive-signed installation, use the [archive update APK](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline-ArchiveUpdate.apk) to keep your scores. |
+| [Download the offline web game](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker.html) | Open `QRoker.html` in Chrome or Edge. The game, artwork, sound effects and seven built-in music tracks are in the file. |
+| [Install the Android scorekeeper (0.2.31)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker-Offline.apk) | Android 8 or later and a four-card QRoker marker. Includes editable scoring and points/distance display. If updating an archive-signed installation, use the [archive update APK](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker-Offline-ArchiveUpdate.apk) to keep your scores. |
 
 ## Your first turn
 
@@ -20,14 +20,14 @@ Each QRoker card has two marked corners. Place a card so that four marked corner
 2. Select a card and a marked square next to an existing card. Clubs and spades can turn 180°. Press the check mark to place it. If it makes no new code, you draw a card.
 3. When four corners complete a code, each player predicts a sum from **4 to 52**. In **Normal**, the four cards and their sum appear after the last prediction. In **Blind**, the board stays face down. Choose whether to show the correct sum with the points or just the points.
 
-The web game opens in English on first use and runs without an account or a phone. Open the table **Settings** popover to switch language, board layout, BGM/SFX volumes, built-in tracks, or locally stored custom BGM. At a physical table, the Android app keeps one player's scores. Tap **Scan code**, center the four-card marker, then tap **Lock code**. You can lower the phone before entering your guess. [Android installation and first scan](prototypes/android-offline-companion/README.md)
+The web game opens in English on first use and runs without an account or a phone. Open the table **Settings** panel to switch language, board layout, music and sound volumes, built-in tracks, or your own music. At a physical table, the Android app keeps one player's scores. Tap **Scan code**, center the four-card marker, then tap **Lock code**. You can lower the phone before entering your guess. [Android installation and first scan](prototypes/android-offline-companion/README.md)
 
 ## Build from source
 
-To reproduce the latest release (`v0.3.0`), check out the [`v0.3.0` tag](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.0) (the archived Nov 28 Kiroween judging snapshot remains preserved at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)). The [release downloads](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.0) include the standalone offline HTML and Android scorekeeper `0.2.30`.
+To reproduce the latest release (`v0.3.1`), check out the [`v0.3.1` tag](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.1) (the archived Nov 28 Kiroween judging snapshot remains preserved at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)). The [release downloads](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.1) include the standalone offline HTML and Android scorekeeper `0.2.31`.
 
 ```sh
-git clone --branch v0.3.0 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.1 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
@@ -41,7 +41,7 @@ Kiro drove QRoker's spec-first design and core foundation across three specifica
 
 - **Core specs and implementation (`tasks.meta.json`)**: Kiro's `qroker-game` spec (37 tasks with execution history, 36 marked complete) built the frozen 52-card Optical V1 codebook, marker detection/decoding pipeline, and synthetic optical validation (including a 168,000-trial geometry sweep with zero false accepts and 63,024 bit-flip checks, documented with limits in [`OPTICAL-STATUS.md`](docs/optical/OPTICAL-STATUS.md)). Its `qroker-playable-game` spec (**63 tasks with execution history and 81 marked complete** in `tasks.meta.json` through Task 22.2; 58/76 at the archived `kiroween-2026-final` tag) built the pure TypeScript game engine, AI opponents, headless simulation harness, versioned offline save/resume persistence, localization, UI shell, placement interaction, Playwright E2E baseline, and CI workflow. A third spec (`qroker-optical-v2`) documents the Optical V2 proposal.
 - **Ongoing Kiro specs, handoff, balance experiments, and verification**: Even during later iterations, Kiro authored the [Android companion handoff specification (sections 0–10)](docs/optical-v2/android-prototype-handoff.en.md), finalized the Rules v4 three-card and [deck-exhaustion specifications](docs/validation/deck-exhaustion-rule-verification.md), ran [Blind-mode and AI balance experiments](docs/validation/kiro-ai-completion-opportunities-results.md), and drafted the ScreenCheck playtest checklist. Project steering enforces seat-specific views (`boundaries.test.ts`), keeps private predictions out of shared views, and protects the frozen V1 codebook. On November 29 at 02:21 KST, Kiro's automatic `PostTaskExec` hook recorded `passed: true` after `typecheck:game` and `test:game` passed ([post-task verification report](docs/practice-mode-p1-report.md#task-222-re-verification-run-kiro-spec-task-2026-11-29)). Kiro also verified player handoffs, reveal timing, all 24 prediction submission orders at the engine level, and simultaneous multi-code scoring in Chromium, keeping engine and browser evidence separate.
-- **Follow-up work with Codex and Antigravity**: Codex contributed follow-up acceptance tests, owner-approved rule and UI updates (Rules v4, Blind mode, match/scoring settings, unified settings, BGM intro-to-loop), the offline Android scorekeeper (`0.2.30`), and release packaging. Antigravity contributed the three-tier AI (`BEGINNER`/`ADVANCED`/`EXPERT`), BGM/SFX controls, IndexedDB user-BGM persistence, seven default Google Flow BGM tracks, and post-Kiroween spec delta documentation. Contribution records for each tool are kept distinct in the [development log](docs/kiroween-development-log.md).
+- **Follow-up work with Codex, Antigravity and Claude Code**: Codex contributed follow-up acceptance tests, owner-approved rule and UI updates (Rules v4, Blind mode, match/scoring settings, unified settings, looping music with intros), the offline Android scorekeeper (`0.2.31`), and release packaging. Antigravity contributed the three-tier AI (`BEGINNER`/`ADVANCED`/`EXPERT`), BGM/SFX controls, IndexedDB user-BGM persistence, seven default Google Flow BGM tracks, and post-Kiroween spec delta documentation. Claude Code revised the English wording, ordered score tables by standing, redesigned the result screen and prepared the `v0.3.1` release. Contribution records for each tool are kept distinct in the [development log](docs/kiroween-development-log.md).
 
 [Kiro specs](.kiro/specs) · [Steering](.kiro/steering) · [Hooks](.kiro/hooks) · [Kiro judge summary](docs/submission/devpost-en.md#how-we-used-kiro) · [Post-task hook report](docs/practice-mode-p1-report.md#task-222-re-verification-run-kiro-spec-task-2026-11-29) · [Detailed Kiro test record (English)](docs/validation/kiro-private-guess-reveal-en.md) · [Development log](docs/kiroween-development-log.md) · [Post-Kiroween spec delta](docs/game/spec-delta.md)
 

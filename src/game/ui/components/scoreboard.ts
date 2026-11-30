@@ -29,6 +29,7 @@ import type { TableBacks } from '../back-art';
 import { createH } from '../dom';
 import type { CreateDoc } from '../dom';
 import type { Translate } from './card-face';
+import { byStanding } from './standings';
 import { createSeatTimers, type SeatTiming, type TimerClock } from './seat-timers';
 
 export interface ScoreboardRow {
@@ -132,7 +133,8 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
     const defaultSoloSeat = humans.length === 1 && humans[0]?.id === 'P0' && humans[0].name === 'You' ? 'P0' : null;
     const nameFor = (row: ScoreboardRow) => row.id === defaultSoloSeat ? t('common.seat.human') : row.name;
     const positionFor = (row: ScoreboardRow) => row.order ?? DEFAULT_TURN_ORDER.indexOf(row.id) + 1;
-    const body = model.rows.map((row) =>
+    // Seat order places players around the table; the final scoreboard lists them by standing.
+    const body = (seated ? model.rows : byStanding(model.rows, row => row.score)).map((row) =>
       h(
         'tr',
         { class: ['scoreboard-row', row.active && 'is-active', row.active && row.id === settings.openHandSeat && 'has-open-hand']

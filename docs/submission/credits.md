@@ -10,4 +10,4 @@
 | Code completion and reveal | Synthesized for QRoker. [Audio inventory](../../src/game/ui/audio/CREDITS.txt) |
 | Default background music (7 tracks with intros and loops) | Created with Google Flow. Matching intro and loop WAVs were joined and encoded as MP3 for bundled web and offline playback. [Audio inventory](../../src/game/ui/audio/CREDITS.txt) |
 
-The software uses the license already adopted on the repository’s main branch. [GNU AGPL-3.0](../../LICENSE)
+QRoker is licensed under the [GNU AGPL-3.0](../../LICENSE).

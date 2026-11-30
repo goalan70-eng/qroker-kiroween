@@ -6,22 +6,20 @@ Use the Android app to keep your own score when playing with QRoker-marked cards
 
 ## Install on Android 8 or later
 
-For a first installation, download and open the [standard APK (0.2.30)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline.apk). The app opens in English. Use **⋮ → Language** on the scoreboard to switch between English and Korean, edit the scoring table (with defaults reset), or choose whether rounds display points or distance from the correct sum. Tap **?** for the illustrated rules.
+For a first installation, download and open the [standard APK (0.2.31)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker-Offline.apk). The app opens in English. Use **⋮ → Language** on the scorecard to switch between English and Korean, edit the scoring table (with defaults reset), or choose whether rounds display points or distance from the correct sum. Tap **?** for the illustrated rules.
 
-If you already have scores on your phone, update over the installed app to keep them. If Android reports a signature mismatch, leave the app installed and use the [archive-signed update](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker-Offline-ArchiveUpdate.apk). Uninstalling clears local scores.
+If you already have scores on your phone, update over the installed app to keep them. If Android reports a signature mismatch, leave the app installed and use the [archive-signed update](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker-Offline-ArchiveUpdate.apk). Uninstalling clears local scores.
 
 ## Score your first code
 
-If your demo pack includes `QRoker-completed-codes-A4.pdf`, open page 1 on a second screen or print that page on A4 at 100%. The four cards are already arranged. Start at step 2 and enter **27** to earn **10 points** on a fresh scorecard.
-
 1. Arrange four QRoker cards so their marked corners form a square at the center. An ordinary deck has no QRoker markers.
 2. On **My scores**, tap **Scan code** and allow camera access. Fit the whole marker inside the white frame, center the crosshair on the join, then tap **Lock code**.
-3. Once the code is locked, put the phone down. Enter a whole-number guess from **4 to 52** and tap **Score**. For a different group, tap **Rescan** before scoring.
+3. Once the code is locked, put the phone down. Enter a whole-number guess from **4 to 52** and tap **Score**. To scan a different code, tap **Rescan** before scoring.
 4. Tap the new round to see your guess and points. An exact guess earns **10**. Missing by one to five earns **5, 4, 3, 2 or 1** respectively. The app keeps the answer and card identities private.
 
 Each set of four cards scores once per game on your scorecard. A different set can score even if its sum is the same. **New game** clears your rounds and the list of scored sets after confirmation. For a worked example using six cards and two equal sums, see the [print and scan checklist](../../docs/validation/offline-reader-real-device.md).
 
-The two release APKs provide the same features and differ only in signing key. Locking a code does not create a round. If a save fails, you can retry with the same guess. Reordering the same four cards still counts as the same set. For example, with J♣ and 2♠ in the bottom row, a top row of 5♥ and 9♦ and a top row of 9♥ and 5♦ form distinct groups. Each sums to 27 and can be scored separately. A miss by more than five earns 0 points. The app keeps a personal scorecard. Players at the table determine the winner and when to stop.
+The two release APKs provide the same features and differ only in signing key. Locking a code does not create a round. If a save fails, you can retry with the same guess. Reordering the same four cards still counts as the same set. For example, with J♣ and 2♠ in the bottom row, a top row of 5♥ and 9♦ and a top row of 9♥ and 5♦ count as different codes. Each sums to 27 and can be scored separately. A miss by more than five earns 0 points. The app keeps a personal scorecard. Players at the table determine the winner and when to stop.
 
 ## Build from source
 
@@ -34,11 +32,13 @@ cd prototypes/android-offline-companion
 
 The build uses the included optical coordinates, runs decoder checks and writes `dist/QRoker-Offline.apk`. A new local signing key produces a separate build that cannot update a release-signed installation. See the [verification history by version](#verification-history-by-version) for earlier emulator and synthetic results.
 
-The [`v0.3.0` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.0) (and the archived [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final) judging snapshot) includes the optical coordinates. The optional `OfflineTest` requires separate camera fixtures supplied with `-Source`. The [physical-card checklist](../../docs/validation/offline-reader-real-device.md) gives expected results for scanning, duplicates and restart. All five printed-card observations for `0.2.30` (and `0.2.27`) remain untested on real devices in this record.
+The [`v0.3.1` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.1) (and the archived [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final) judging snapshot) includes the optical coordinates. The optional `OfflineTest` requires separate camera fixtures supplied with `-Source`. The [physical-card checklist](../../docs/validation/offline-reader-real-device.md) gives expected results for scanning, duplicates and restart. The five printed-card checks have not yet been run on real devices with `0.2.31`, `0.2.31` or `0.2.27`.
 
 ## Verification history by version
 
 These observations belong to the versions named below. Starting with 0.2.23, the player locks a code with a button before entering a guess.
+
+**0.2.31.** Revised the English wording of the scorecard menu, guess entry, camera guidance and help. Scoring is unchanged from 0.2.31. The JVM checks with synthetic images and scoring cases passed and both APK signatures were verified. Physical-phone and printed-card verification remains untested.
 
 **0.2.30.** Added editable point values per prediction error (applying to future rounds while preserving recorded awards), a defaults reset, a choice to display each round as points or distance from the correct sum, and unknown-award marking when a damaged record cannot be recovered. Passed 141 JVM checks using synthetic images and scoring cases; both APK signatures were verified. Physical-phone and printed-card verification remains untested.
 

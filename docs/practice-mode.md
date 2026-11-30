@@ -1,12 +1,12 @@
 # Run and test the QRoker browser game
 
-[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.0`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.0/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
+[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.1`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
 
 ## Set up a game
 
-Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. A seed can be a number or a word. Repeat the same seed and seat setup to start with the same deal. Expand **Advanced settings** to configure starting hand size (`1–12`, default `3`), target completed codes (`1–48`, default `5`), manual or random turn order and seating, placement and prediction timers (seconds or unlimited), and an editable scoring table with a reset to defaults. When a timer expires you can still complete your action. Open the table **Settings** popover to switch language, board orientation, BGM/SFX volumes and mute, seven built-in intro-to-loop BGM tracks, or locally stored custom BGM (IndexedDB with automatic session fallback).
+Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. A seed can be a number or a word. Repeat the same seed and seat setup to start with the same deal. Expand **Advanced settings** to configure starting hand size (`1–12`, default `3`), target completed codes (`1–48`, default `5`), manual or random turn order and seating, placement and prediction timers (seconds or unlimited), and an editable scoring table with a reset to defaults. When a timer expires you can still complete your action. Open the table **Settings** panel to switch language, board orientation, music and sound volumes and mute, seven built-in looping tracks, or your own music. Uploaded music is saved in the browser when possible and otherwise lasts for the session.
 
-Select a hand card and a legal square in either order, or drag the card onto the square. The check mark confirms the preview. Clubs and spades can rotate 180°. Arrow keys move between board cells and Enter or Space selects. Each player submits a private prediction from 4 to 52 for every new code. Acknowledge the reveal to continue.
+Select a hand card and a legal square in either order, or drag the card onto the square. The check mark confirms the preview. Clubs and spades can rotate 180°. Arrow keys move between board spaces and Enter or Space selects. Each player submits a private prediction from 4 to 52 for every new code. Acknowledge the reveal to continue.
 
 When sharing a device, pass it to the named player before opening the private hand or prediction screen. The game saves accepted actions when browser storage is available. Reload in the same browser and choose **Continue** to resume. Keep playing if a storage warning appears, but the latest turn might not survive a reload. Private game data can be read by someone who has access to the browser's saved data.
 
@@ -16,22 +16,22 @@ Start a new game in **Normal**, choose **4 human players**, and enter seed `1` (
 
 1. Place the **6♣ on D3** upright and confirm. No code forms, so the first player draws one card.
 2. Acknowledge the handoff. Place the **4♣ on E3**, rotate it **180°** and confirm. Those two cards now form a code with D4 and E4.
-3. Enter **28, 25, 27 and 30** in the order the game requests the four predictions. Acknowledge each handoff. After the fourth submission the reveal shows the answer **28** under **Hidden sum** (6♣ + 4♣ + Q♦ + 6♠). The four predictions earn **10, 3, 5 and 4** points respectively.
+3. Enter **28, 25, 27 and 30** in the order the game requests the four predictions. Acknowledge each handoff. After the fourth submission the reveal shows the answer **28** next to **Sum** (6♣ + 4♣ + Q♦ + 6♠). The four predictions earn **10, 3, 5 and 4** points respectively.
 
 ## Rebuild the published game
 
-Use Node.js 24 and npm. These commands check out the [`v0.3.0` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.0) (the archived Nov 28 Kiroween judging snapshot remains at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)).
+Use Node.js 24 and npm. These commands check out the [`v0.3.1` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.1) (the archived Nov 28 Kiroween judging snapshot remains at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)).
 
 ```sh
-git clone --branch v0.3.0 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.1 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
 ```
 
-- **Offline file:** open `dist/QRoker.html` directly in a browser. All artwork, sound effects and seven built-in BGM tracks are embedded in the file.
-- **Static site (recommended for hosting):** run `npm run build` and serve the entire `dist/web/` directory. The hosted build loads only the core JS/CSS (~0.7 MB) and card artwork up front, fetching BGM tracks on demand. Run `npm run preview` to open the local preview URL printed by Vite.
-- **Development:** run `npm run dev` and open the local URL. The standalone game includes artwork and effects. The separate `QRoker-Web.html` screen-playtest uses additional lab fixtures.
+- **Offline file:** open `dist/QRoker.html` directly in a browser. All artwork, sound effects and seven built-in music tracks are embedded in the file.
+- **Static site (recommended for hosting):** run `npm run build` and serve the entire `dist/web/` directory. The hosted build loads only the core JS/CSS (~0.7 MB) and card artwork up front, fetching music tracks on demand. Run `npm run preview` to open the local preview URL printed by Vite.
+- **Development:** run `npm run dev` and open the local URL. The standalone game includes artwork and effects.
 
 ## Run the checks
 

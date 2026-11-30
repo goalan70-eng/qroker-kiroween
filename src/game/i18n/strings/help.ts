@@ -19,11 +19,11 @@ export const en = Object.freeze({
 
   'help.open': 'Rules and help',
   'help.title': 'Rules and help',
-  'help.intro': 'A short summary of the rules of this game.',
+  'help.intro': 'How to play, in brief.',
 
   'help.s1.title': 'Goal',
   'help.s1.body':
-    'Players take turns placing cards on a shared board. When placed cards form a code, every player privately guesses its hidden sum, and the points depend on how close each guess is. When the game ends, the player with the highest score has the best rank.',
+    'Players take turns placing cards on a shared board. When placed cards form a code, every player privately guesses its hidden sum, and the points depend on how close each guess is. When the game ends, the highest score wins.',
 
   'help.s2.title': 'The board',
   'help.s2.body':
@@ -31,11 +31,11 @@ export const en = Object.freeze({
 
   'help.s3.title': 'Where a card can go',
   'help.s3.body':
-    'A new card must touch a card that is already on the board along a full edge. A cell that touches cards only at a corner (diagonally) is not allowed. Cards sit in their cells with no gap between them.',
+    'A new card must touch a card that is already on the board along a full edge. A space that touches cards only at a corner (diagonally) is not allowed. Cards sit in their spaces with no gap between them.',
 
   'help.s4.title': 'How to place a card',
   'help.s4.body':
-    'Drag a card from your hand onto a legal cell, or click the card and the cell in either order. The card stays in preview until you press ✓ beside it. The cancel button and the Escape key discard your choice.',
+    'Drag a card from your hand onto a legal space, or click the card and the space in either order. The card stays in preview until you press ✓ beside it. The cancel button and the Escape key discard your choice.',
 
   'help.s5.title': 'Rotating a card',
   'help.s5.body':
@@ -65,7 +65,7 @@ export const en = Object.freeze({
   'help.visibility.body':
     'Normal starts with the four center cards face up. You can see your own placements. Once everyone predicts, the four cards of each completed code stay face up for everyone. In Blind you can see your hand, but all board cards stay face down through the final history. Choose points only or the correct sum and points at setup.',
 
-  'help.provisional.body': 'the point values are a development placeholder and may change.',
+  'help.provisional.body': 'these default points may change. You can edit them for a new game in Advanced settings.',
 } as const);
 
 export const ko: Record<keyof typeof en, string> = Object.freeze({
@@ -149,5 +149,5 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
     '일반에서는 중앙 4장을 앞면으로 놓습니다. 자기가 놓은 카드는 볼 수 있고, 모두 예측하면 완성된 조합의 네 장을 모두에게 공개합니다. 블라인드에서는 자기 손패만 보이고 중앙 카드를 포함한 보드 전체가 끝까지 뒷면입니다. 정답 합과 점수를 볼지, 점수만 볼지 시작 전에 고르세요.',
 
   // REVIEW: new text, needs native-speaker check
-  'help.provisional.body': '점수 값은 개발용 임시 값이며 바뀔 수 있습니다.',
+  'help.provisional.body': '기본 점수는 바뀔 수 있으며, 새 게임의 상세 설정에서 직접 바꿀 수 있습니다.',
 });

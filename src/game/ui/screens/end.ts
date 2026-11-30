@@ -42,13 +42,14 @@
 //     div.end-content                  rebuilt on every render
 //       p.end-banner[role=note]        only while `rules.scoreConfig.provisional` (common.provisionalScoring)
 //       table.end-ranking > caption, thead th[scope=col], tbody tr[data-seat][data-rank] > th[scope=row], td...
-//       p.end-note
-//       section.end-history > h3, section.end-batch > h4, section.end-code > h5, p, p, ul > li > span.card-face, table
+//       p.end-winner, then the ranking, p.end-note and the scores by round
 //       or p.end-empty / p.end-inconsistent[role=alert]
 //     div.end-actions
 //       p.end-engine-error[role=alert]
 //       div.end-controls[role=group] > button#end-rematch, #end-replay, #end-new-setup (+ p.end-hint each)
 //       or p#end-status[role=status]
+//     div.end-record                   below the controls; rebuilt on every render
+//       details.end-history > summary > h3, section.end-batch > h4, section.end-code > h5, p, p, ul, table
 //
 // Controls: native buttons (>= 44 px in end.css). `rematch()` calls `handlers.restart()` (same seats and options, a NEW
 // seed drawn by the controller), `replay()` calls `handlers.replaySameSeed()` (same seed and options, identical initial
@@ -255,6 +256,8 @@ export interface EndHandle {
 /** Every string key this module passes to `t`, apart from the engine's `error.<code>` messages. */
 export const END_STRING_KEYS = [
   'end.title',
+  'end.winner',
+  'end.winnerTied',
   'end.empty',
   'end.ranking.caption',
   'end.col.rank',
@@ -329,6 +332,8 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
 
   const titleEl = h('h2', { id: 'end-title', class: 'end-title', attrs: { tabindex: -1 } });
   const contentSlot = h('div', { class: 'end-content' });
+  const historySlot = h('div', { class: 'end-record' });
+  let historyOpen = false;
   const engineEl = h('p', { class: 'end-engine-error', attrs: { role: 'alert' } });
 
   const buttons = new Map<ControlName, HTMLElement>();
@@ -361,7 +366,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
   }
 
   const actionSlot = h('div', { class: 'end-actions' }, engineEl);
-  const panel = h('section', { class: 'end', aria: { labelledby: 'end-title' } }, titleEl, contentSlot, actionSlot);
+  const panel = h('section', { class: 'end', aria: { labelledby: 'end-title' } }, titleEl, contentSlot, actionSlot, historySlot);
 
   /** The mode of a freshly shown screen for `view`; also decides whether the model can be built at all. */
   function modeFor(view: PlayerView | null): EndMode {
@@ -432,8 +437,23 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     );
   }
 
+  function paintWinner(model: EndViewModel): HTMLElement {
+    const first = model.ranking.filter((seat) => seat.rank === 1);
+    const key = first.length > 1 ? 'end.winnerTied' : 'end.winner';
+    return h('p', { class: 'end-winner' }, t(key, { names: first.map((seat) => seat.name).join(', ') }));
+  }
+
   function paintHistory(model: EndViewModel): HTMLElement {
-    const section = h('section', { class: 'end-history', aria: { labelledby: 'end-history-title' } }, h('h3', { id: 'end-history-title' }, t('end.history.title')));
+    // Every table on this screen lists the players in the order of the final ranking.
+    const place = new Map(model.ranking.map((seat, index) => [seat.id, index]));
+    // Collapsed until asked for; a re-render keeps what the person chose.
+    const toggle = h('summary', { class: 'end-history-toggle', focusKey: 'end-history-toggle' }, h('h3', { id: 'end-history-title' }, t('end.history.title')));
+    const section: HTMLElement = h('details', {
+      class: 'end-history',
+      attrs: historyOpen ? { open: '' } : {},
+      aria: { labelledby: 'end-history-title' },
+      on: { toggle: () => { historyOpen = section.hasAttribute('open'); } },
+    }, toggle);
     if (model.history.length === 0) section.appendChild(h('p', { class: 'end-history-empty' }, t('end.history.empty')));
     for (const entry of model.history) {
       const batchTitleId = `end-batch-${entry.number}-title`;
@@ -465,7 +485,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
           h(
             'tbody',
             null,
-            ...entry.seats.map((seat) =>
+            ...[...entry.seats].sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0)).map((seat) =>
               h(
                 'tr',
                 { attrs: { 'data-seat': seat.id } },
@@ -484,6 +504,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
 
   function paintContent(): void {
     clear(contentSlot);
+    clear(historySlot);
     const view = current.view;
     if (mode === 'empty') {
       contentSlot.appendChild(h('p', { class: 'end-empty' }, t('end.empty')));
@@ -508,10 +529,11 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     if (model.provisional && options.banner !== false) {
       contentSlot.appendChild(h('p', { class: 'end-banner', attrs: { role: 'note' } }, t('common.provisionalScoring')));
     }
+    contentSlot.appendChild(paintWinner(model));
     contentSlot.appendChild(paintRanking(model));
     contentSlot.appendChild(h('p', { class: 'end-note' }, t('end.note')));
     if (view?.phase === 'ENDED') contentSlot.appendChild(renderRoundScores(h, view, t));
-    contentSlot.appendChild(paintHistory(model));
+    historySlot.appendChild(paintHistory(model));
   }
 
   function showStatus(text: StringKey): void {
@@ -608,9 +630,10 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
 
   function focusFirst(): void {
     if (disposed) return;
-    if (controlsShown) (buttons.get('rematch') as HTMLElement).focus();
+    if (controlsShown) (buttons.get('rematch') as HTMLElement).focus({ preventScroll: true });
     else if (statusEl !== null) statusEl.focus();
     else titleEl.focus();
+    if (typeof titleEl.scrollIntoView === 'function') titleEl.scrollIntoView({ block: 'start' });
   }
 
   // ---- initial state --------------------------------------------------------------------------------------

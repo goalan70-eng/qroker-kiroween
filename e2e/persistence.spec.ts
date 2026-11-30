@@ -279,7 +279,7 @@ async function guessReloadRun(
   await expect(page.locator('.guess-seat').nth(1)).toHaveText('Player 2: waiting');
   expect((await inputValues(page)).filter((v) => v !== '')).toEqual([]);
   expect(await seedLine(page)).toBe(seed);
-  expect(await bodyText(page)).not.toMatch(/Hidden sum/i);
+  expect(await bodyText(page)).not.toMatch(/\bSum: \d/);
   await expect(page.locator('.reveal, .reveal-sum')).toHaveCount(0);
   if (options.scanValues) {
     const markup = await domWithoutPublicNumbers(page);

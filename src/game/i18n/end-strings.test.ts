@@ -28,7 +28,7 @@ describe('strings/end.ts', () => {
   it('uses the same placeholder names in both languages and only the documented ones', () => {
     for (const key of KEYS) {
       expect(placeholders(ko[key]), key).toEqual(placeholders(en[key]));
-      for (const name of placeholders(en[key])) expect(['cells', 'n'], `${key} {${name}}`).toContain(name);
+      for (const name of placeholders(en[key])) expect(['cells', 'n', 'names'], `${key} {${name}}`).toContain(name);
     }
   });
 
@@ -62,7 +62,7 @@ describe('strings/end.ts', () => {
     for (const lang of ['en', 'ko'] as const) {
       setLanguage(lang);
       for (const key of KEYS) {
-        const text = t(key as StringKey, { n: 2, cells: 'D4, E4, D5, E5' });
+        const text = t(key as StringKey, { n: 2, cells: 'D4, E4, D5, E5', names: 'Alice, Bob' });
         expect(text, `${lang} ${key}`).not.toBe(key);
         expect(text, `${lang} ${key}`).not.toMatch(/\{[A-Za-z_]+\}/);
       }

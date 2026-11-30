@@ -34,7 +34,7 @@ describe('renderAudioControls [fake-DOM]', () => {
     const select = slot.querySelector('#audio-bgm-track') as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(slot.querySelector('.audio-panel__note')?.hasAttribute('hidden')).toBe(false);
-    expect(slot.querySelector('.audio-panel__note')?.textContent).toBe('No BGM track loaded yet.');
+    expect(slot.querySelector('.audio-panel__note')?.textContent).toBe('No music track loaded yet.');
 
     // Adjust BGM slider and mute button.
     const bgmSlider = slot.querySelector('#audio-bgm-volume') as HTMLInputElement;

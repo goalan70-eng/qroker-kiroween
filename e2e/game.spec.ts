@@ -759,7 +759,7 @@ test.describe('4 reveal and scoring', () => {
 
       // Before the reveal: no reveal screen, no sum element, no sum text.
       await expect(page.locator('.reveal, .reveal-sum')).toHaveCount(0);
-      expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/Hidden sum/i);
+      expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/\bSum: \d/);
       const previous = await scoreboard(page);
       await page.locator('.guess-input').first().waitFor();
       const typed = await submitGuesses(page, 20);
@@ -782,7 +782,7 @@ test.describe('4 reveal and scoring', () => {
       // After the reveal: the sum is shown (and only now).
       const sums = await page.locator('.reveal-sum').allTextContents();
       expect(sums.length).toBeGreaterThan(0);
-      for (const sum of sums) expect(sum).toMatch(/^Hidden sum: \d+$/);
+      for (const sum of sums) expect(sum).toMatch(/^Sum: \d+$/);
       // No Guess value and no element naming a Guess.
       expect(await page.locator('input, textarea, [class*="guess"], [id*="guess"], [data-guess]').count()).toBe(0);
       expect(await page.locator('.reveal').innerHTML()).not.toMatch(/guess/i);
@@ -867,7 +867,7 @@ test.describe('6 overlays', () => {
     await close.click({ trial: true });
     await dialog.locator('#help-language').selectOption('en');
     await close.click();
-    await expect(page.locator('.game-live')).toContainText('Turn: You');
+    await expect(page.locator('.game-live')).toContainText('Current turn: You');
     await expect(page.locator('.hand-card')).toHaveCount(3);
   });
 

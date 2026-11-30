@@ -85,16 +85,16 @@ describe('opening', () => {
     const d = asFake(handle.dialog);
     expect(d.getAttribute('role')).toBe('alertdialog');
     expect(d.getAttribute('aria-modal')).toBe('true');
-    expect(byId(handle, d.getAttribute('aria-labelledby') as string).textContent).toBe('Abandon this game?');
+    expect(byId(handle, d.getAttribute('aria-labelledby') as string).textContent).toBe('Quit this game?');
     expect(byId(handle, d.getAttribute('aria-describedby') as string).textContent).toBe('Progress will be lost.');
     expect(root.children).toEqual([asFake(handle.element)]);
   });
 
-  it('has two clearly different buttons: Cancel (focused) and the destructive "Abandon game"', () => {
+  it('has two clearly different buttons: Cancel (focused) and the destructive "Quit game"', () => {
     const { doc, handle } = setup();
     handle.open();
     expect(cancelBtn(handle).textContent).toBe(t('common.button.cancel'));
-    expect(confirmBtn(handle).textContent).toBe('Abandon game');
+    expect(confirmBtn(handle).textContent).toBe('Quit game');
     expect(cancelBtn(handle).textContent).not.toBe(confirmBtn(handle).textContent);
     expect(confirmBtn(handle).getAttribute('class')).toContain('danger');
     expect(cancelBtn(handle).getAttribute('class')).not.toContain('danger');

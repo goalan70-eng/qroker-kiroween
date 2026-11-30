@@ -261,7 +261,7 @@ describe('the form for one-code and two-code batches [fake-DOM, real engine]', (
           expect(label.textContent).toBe(`Code ${key}`);
           const describedBy = (input.getAttribute('aria-describedby') as string).split(' ');
           expect(describedBy).toEqual([`guess-region-${key}`, `guess-error-${key}`]);
-          expect(byId(r.doc, `guess-region-${key}`).textContent).toMatch(new RegExp(`^Code ${key}: the 2×2 region of the board with the cells ${key}, `));
+          expect(byId(r.doc, `guess-region-${key}`).textContent).toMatch(new RegExp(`^Code ${key}: the 2×2 region of the board with the spaces ${key}, `));
           expect(byId(r.doc, `guess-error-${key}`).getAttribute('role')).toBe('alert');
           expect(byId(r.doc, `guess-error-${key}`).textContent).toBe('');
         }
