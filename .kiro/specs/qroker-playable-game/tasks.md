@@ -543,7 +543,8 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
 ### Milestone P2: Strength, Polish and Offline
 
 - [ ] 23. EXPERT AI and tuning hooks
-  - [ ] 23.1 Implement the posterior helpers and the EXPERT strategy (`ai/unseen.ts`, `ai/bayesian.ts`)
+  - [x] 23.1 Implement the posterior helpers and the EXPERT strategy (`ai/unseen.ts`, `ai/bayesian.ts`)
+    - Note: implementation by Antigravity, verified by Kiro (existing code and tests, `npx vitest run src/game/ai`: 6 files, 138 tests passed).
     - Candidate sets per hidden card from `unseenCards` and `validOrientations`, exact enumeration up to `MAX_ENUMERATION` and seeded sampling above (`POSTERIOR_SAMPLES`), Guess maximizing expected score under the injected ScoreConfig with the tie-break of design.md, placement as `ADVANCED` plus the `W_GIVE` penalty. Register `EXPERT` in `ai/registry.ts`.
     - Acceptance: against a brute-force expected-score maximizer on small fixtures the chosen Guess matches; with all cards known the Guess equals the exact sum; `FACE_UP` games complete.
     - Tests: fixtures with hand-computed posteriors; enumeration-versus-sampling boundary test.
@@ -555,13 +556,15 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Tests: parameter-override unit test (a changed weight changes a chosen placement in a fixture).
     - Depends on: 23.1, 12.3, 13.1.
     - _Requirements: 11.4, 20.6_
-  - [ ] 23.3 EXPERT verification tests
+  - [x] 23.3 EXPERT verification tests
+    - Note: implemented by Antigravity and Claude Code, verified by Kiro (`bayesian.test.ts` and `ai.properties.test.ts` pass with EXPERT through the registry; EXPERT decision time recorded in `docs/game/ai-decision-time.md`, max 2.3 ms against the 3000 ms limit; synthetic Node measurements; CI run 46655678186 passed for e18363b).
     - Re-run the tests of task 12.4 and confirm that they now include `EXPERT` through the registry (Properties 24 and 25 are not duplicated). Create `src/game/ai/bayesian.test.ts` with a generated-case comparison of the `EXPERT` Guess against a brute-force expected-score maximizer on small random posteriors (an example-based test that uses `fast-check` generators but is not one of the 30 design properties), and the recorded decision time of `EXPERT`.
     - Acceptance: all pass; `EXPERT` decision time is recorded and below 3000 ms on the test machine.
     - Tests: `ai/bayesian.test.ts` and the existing `ai/ai.properties.test.ts`.
     - Depends on: 23.1.
     - _Requirements: 10.7, 11.2, 11.3, 11.4, 11.5_
-  - [ ] 23.4 Offer EXPERT in the setup screen
+  - [x] 23.4 Offer EXPERT in the setup screen
+    - Note: implementation by Antigravity, verified by Kiro (happy-dom UI smoke, not a real browser; setup, i18n and smoke-expert tests: 6 files, 87 tests passed).
     - Add the `EXPERT` option and Korean and English labels to `ui/screens/setup.ts` and `i18n/strings/setup.ts`.
     - Acceptance: a game with three `EXPERT` Seats plays to the end in the UI smoke test (add one case to `ui/smoke.test.ts` through a new file `ui/smoke-expert.test.ts` to avoid editing the P1 test).
     - Tests: `ui/smoke-expert.test.ts`.
@@ -582,7 +585,8 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Tests: CSS scan test for the reduced-motion rule; DOM test for the zoom toggle.
     - Depends on: 24.1, 17.2.
     - _Requirements: 16.7, 16.9, 17.1, 17.2_
-  - [ ] 24.3 Accessibility tests (`ui/styles/tokens.test.ts`, `ui/a11y-keyboard.test.ts`)
+  - [x] 24.3 Accessibility tests (`ui/styles/tokens.test.ts`, `ui/a11y-keyboard.test.ts`)
+    - Note: implemented by Claude Code, verified by Kiro (happy-dom keyboard and accessible-name tests plus token contrast tests: 4 files, 60 tests passed; CI run 46655678186 passed for e18363b; no real browser, screen reader or device).
     - Compute WCAG contrast ratios for the declared text and component color pairs of `tokens.css` (at least 4.5:1 text, 3:1 component boundaries); keyboard-only play test (focus order, Escape closes overlays, Enter confirms placement); check that every interactive element has an accessible name.
     - Acceptance: all declared pairs meet the thresholds; fix tokens if not.
     - Tests: the two files.
