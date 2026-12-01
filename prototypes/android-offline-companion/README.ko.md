@@ -1,4 +1,4 @@
-# QRoker Offline 0.2.31 · Android 점수판
+# QRoker Offline 0.2.32 · Android 점수판
 
 [English](README.md)
 
@@ -6,8 +6,8 @@
 
 | 설치할 기기 | 다운로드 |
 | --- | --- |
-| 처음 설치하거나 기본 APK로 설치했던 기기 | [QRoker-Offline.apk (`0.2.31`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker-Offline.apk) |
-| 예전 보관본 또는 보관본용 업데이트로 설치했던 기기 | [QRoker-Offline-ArchiveUpdate.apk (`0.2.31`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker-Offline-ArchiveUpdate.apk) |
+| 처음 설치하거나 기본 APK로 설치했던 기기 | [QRoker-Offline.apk (`0.2.32`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline.apk) |
+| 예전 보관본 또는 보관본용 업데이트로 설치했던 기기 | [QRoker-Offline-ArchiveUpdate.apk (`0.2.32`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline-ArchiveUpdate.apk) |
 
 두 파일은 기능이 같고 서명만 다릅니다. 출처를 모르면 기본 APK로 먼저 업데이트하세요. 서명이 맞지 않으면 기존 앱을 둔 채 보관본용 APK를 여세요. 기존 앱을 삭제하면 기기에 저장된 점수도 지워집니다.
 
@@ -15,14 +15,14 @@
 
 1. **Scan code / 코드 인식**을 누르고 카메라 권한을 허용하세요. 점수표 아래에 카메라가 열립니다. 네 장이 만나는 무늬 전체를 흰 테두리 안에 넣고 십자선을 중앙에 맞춘 뒤 **Lock code / 이 코드 고정**을 누르세요.
 2. 고정되면 휴대전화를 내려놓고 **4~52의 정수**를 입력해 채점하세요. 고정만으로는 회차가 생기지 않습니다. 잘못 겨눴으면 **다시 스캔**을 누르세요. 저장에 실패하면 같은 입력값으로 다시 시도할 수 있습니다.
-3. 회차를 누르면 내 예측과 획득 점수를 확인할 수 있습니다. 상대에게 정답을 알려주지 않도록 앱 화면에서는 카드 이름과 정답 합을 숨깁니다. 같은 네 장은 순서를 바꿔도 한 판에 한 번만 채점합니다. 네 장 중 한 장이라도 다른 카드로 바뀌어 새 코드가 완성되면 합이 같아도 따로 기록합니다. 예를 들어 두 조합의 윗줄이 각각 5♥·9♦와 9♥·5♦이고 아랫줄이 모두 J♣·2♠라면, 두 합은 27이고 각각 채점할 수 있습니다.
+3. 회차를 누르면 내 예측과 획득 점수를 확인할 수 있습니다. 상대에게 정답을 알려주지 않도록 앱 화면에서는 카드 이름과 정답 합을 숨깁니다. 같은 네 장은 순서를 바꿔도 한 판에 한 번만 채점합니다. 네 장 중 한 장이라도 다른 카드로 바뀌어 새 코드가 완성되면 합이 같아도 따로 기록합니다. 예를 들어 두 조합의 윗줄이 각각 5♥·9♦와 9♥·5♦이고 아랫줄이 모두 J♣·2♠라면, 두 합은 27이고 각각 채점할 수 있습니다. 앱의 총점은 회차 점수만 더합니다. 누군가 손패를 비우면 보너스 5점은 직접 더하세요.
 4. **?**에서 그림이 있는 게임 설명을, **⋮ → Language / 언어**에서 영어와 한국어를 선택할 수 있습니다. **새 게임**을 확인하면 기존 점수와 중복 기록을 함께 지웁니다.
 
 카드 합을 정확히 맞히면 10점입니다. 오차가 1~5이면 차례로 5·4·3·2·1점, 그보다 크면 0점입니다. 앱은 개인 점수를 기록하며 테이블의 승자와 종료 시점은 플레이어가 결정합니다.
 
 ## 공개 소스로 빌드
 
-[`v0.3.1` 릴리스 소스](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.1)(11/28 심사 스냅샷은 [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)에 보관)를 받아 Windows에 JDK 21, Android SDK Platform 36.1, Build Tools 36.1.0, Python 3을 준비하세요. 저장소 루트에서 다음을 실행하고 경로를 설치 위치에 맞게 바꾸세요.
+[`v0.3.2` 릴리스 소스](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.2)(11/28 심사 스냅샷은 [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)에 보관)를 받아 Windows에 JDK 21, Android SDK Platform 36.1, Build Tools 36.1.0, Python 3을 준비하세요. 저장소 루트에서 다음을 실행하고 경로를 설치 위치에 맞게 바꾸세요.
 
 ```powershell
 cd prototypes/android-offline-companion
@@ -31,11 +31,13 @@ cd prototypes/android-offline-companion
 
 결과는 `dist/QRoker-Offline.apk`입니다. 공개 빌드는 포함된 광학 좌표를 사용하고 디코더 검사를 실행합니다. 별도 촬영 자료를 쓰는 `OfflineTest`는 해당 자료를 `-Source`로 지정할 때 실행합니다. 첫 빌드에서 생성되는 서명 키는 기기의 공개 배포본을 업데이트하는 데 사용할 수 없습니다.
 
-[실물 카드 시험표](../../docs/validation/offline-reader-real-device-ko.md)에는 스캔·중복·재시작의 기대 결과를 적었습니다. `0.2.31`(및 `0.2.30`, `0.2.27`)으로 인쇄 카드를 촬영한 다섯 항목의 실기기 관찰 결과는 아직 미시험입니다.
+[실물 카드 시험표](../../docs/validation/offline-reader-real-device-ko.md)에는 스캔·중복·재시작의 기대 결과를 적었습니다. `0.2.32`(및 `0.2.31`, `0.2.30`, `0.2.27`)으로 인쇄 카드를 촬영한 다섯 항목의 실기기 관찰 결과는 아직 미시험입니다.
 
 ## 이전 버전별 검증 기록
 
 아래 기록은 각 버전에서 수행한 시험입니다. 0.2.23부터는 사용자가 버튼으로 코드를 고정한 뒤 예측합니다.
+
+0.2.32에서는 앱 도움말에 점수 기록 앱은 회차 점수만 기록하며 손패 소진 보너스 5점은 직접 더한다는 안내를 추가했다. 채점 방식은 0.2.31과 같다. 합성 이미지와 채점 케이스의 JVM 검사 및 두 APK 서명 검증을 통과했으며, 실기기·인쇄 카드 검증은 아직 미시험이다.
 
 0.2.31에서는 점수판 메뉴와 예측 입력, 카메라 안내, 도움말의 영어 문구를 다듬었다. 채점 방식은 0.2.30과 같다. 합성 이미지와 채점 케이스의 JVM 검사 및 두 APK 서명 검증을 통과했으며, 실기기·인쇄 카드 검증은 아직 미시험이다.
 

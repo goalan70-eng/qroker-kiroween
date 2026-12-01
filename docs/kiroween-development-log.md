@@ -364,3 +364,24 @@ rewrite history or relabel Codex work as Kiro work.
 - **Kiro** verified tasks 23.3 and 24.3 and committed the four checkbox changes
   with their notes (`0df8f99`). Tasks 23, 23.2 and 24 remain open. **Claude
   Code** then updated the task counts in the READMEs and submission text.
+
+## 2026-12-01 — Rule descriptions aligned
+
+- **Claude Code** noted in the Android help, its guides and the rules page that
+  the scorekeeper records round points only and the empty-hand bonus is added by
+  hand; made the Korean web help state that the five-code target is a default;
+  and recorded the configurable match rules in the post-Kiroween spec delta. No
+  rule, scoring code or `.kiro` file changed. No release or hosted build was
+  changed.
+
+## 2026-12-02 — Release `v0.3.2` preparation
+
+- **Claude Code** updated release links and the in-game source link to
+  `v0.3.2` and set the Android scorekeeper to 0.2.32 (version code 34). It also
+  restored two earlier version numbers in the English Android guide that the
+  `v0.3.1` preparation had rewritten, and corrected the tool attribution so the
+  Codex scorekeeper work ends at 0.2.30.
+- This release contains the rule descriptions aligned above and the
+  accessibility and timing tests. No rule or scoring code changed. Continuous
+  integration, the published files and the hosted build are checked after this
+  entry is committed.

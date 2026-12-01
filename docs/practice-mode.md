@@ -1,6 +1,6 @@
 # Run and test the QRoker browser game
 
-[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.1`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.1/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
+[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.2`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
 
 ## Set up a game
 
@@ -20,10 +20,10 @@ Start a new game in **Normal**, choose **4 human players**, and enter seed `1` (
 
 ## Rebuild the published game
 
-Use Node.js 24 and npm. These commands check out the [`v0.3.1` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.1) (the archived Nov 28 Kiroween judging snapshot remains at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)).
+Use Node.js 24 and npm. These commands check out the [`v0.3.2` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.2) (the archived Nov 28 Kiroween judging snapshot remains at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)).
 
 ```sh
-git clone --branch v0.3.1 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.2 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
