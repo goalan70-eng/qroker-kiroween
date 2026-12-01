@@ -10,8 +10,8 @@ are NOT browser or mobile benchmarks.**
 
 Requirement 11.5: a test measures the elapsed time of one AI decision and fails if one decision takes longer than
 3000 ms. The requirement does not restrict the limit to one tier, so the test applies it to every strategy returned by
-`registeredDifficulties()` (today BEGINNER and ADVANCED; EXPERT is included automatically once it is registered, task
-23.3). The limit was not changed and no delay was added.
+`registeredDifficulties()`. When the measurements in this section were taken those were BEGINNER and ADVANCED; EXPERT
+was registered later and is recorded in its own section below. The limit was not changed and no delay was added.
 
 ## What is measured
 

@@ -360,3 +360,7 @@ rewrite history or relabel Codex work as Kiro work.
   Claude Code. Verification of 23.3 and 24.3 by Kiro is pending.
 - Limits: contrast covers the tokens of `tokens.css` only; keyboard and name
   checks are fake-DOM evidence. No screen reader or real device was used.
+
+- **Kiro** verified tasks 23.3 and 24.3 and committed the four checkbox changes
+  with their notes (`0df8f99`). Tasks 23, 23.2 and 24 remain open. **Claude
+  Code** then updated the task counts in the READMEs and submission text.
