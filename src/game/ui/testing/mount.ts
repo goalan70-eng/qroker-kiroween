@@ -118,6 +118,8 @@ export interface MountOptions {
   /** Default: `2026-01-01T00:00:00.000Z`, plus one second per call. */
   readonly nowIso?: () => string;
   readonly strategyFor?: StartAppDeps['strategyFor'];
+  /** Default none. With an audio controller the page mounts its Settings button, as the production page does. */
+  readonly audio?: StartAppDeps['audio'];
   /** Default true: helpers drain the scheduler after their DOM event. */
   readonly autoFlush?: boolean;
 }
@@ -170,6 +172,7 @@ export function mountTestApp(options: MountOptions = {}): MountedApp {
     store,
     nowIso,
     ...(options.strategyFor === undefined ? {} : { strategyFor: options.strategyFor }),
+    ...(options.audio === undefined ? {} : { audio: options.audio }),
   });
   let disposed = false;
   const app: MountedApp = {

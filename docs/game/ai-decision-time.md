@@ -98,3 +98,25 @@ The line `[12.4 timing] tier=... n=... max=... median=... p95=...` is printed on
 reporter, the output of a passing test is not shown in a non-interactive terminal; `--reporter=verbose` (or
 `--disableConsoleIntercept`) shows it. The numbers above depend on the machine and its load at the time and will differ
 on another computer.
+
+## EXPERT (task 23.3), recorded 2026-12-01
+
+Added by Claude Code. The sections above predate the registration of EXPERT. The test `EXPERT decision time` in
+`src/game/ai/bayesian.test.ts` times every decision of 12 complete games with four EXPERT seats (seeds 1 to 4 in
+Normal, face-up and Blind), with no warm-up. Only the 3000 ms limit is asserted. Three runs on the development machine
+(Intel Core i5-10400F, Node v24.20.0, headless):
+
+| Run | Decision | Count | Max (ms) | Median (ms) | p95 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | placement | 360 | 2.324 | 0.417 | 1.171 |
+| 1 | guess | 148 | 1.256 | 0.025 | 0.560 |
+| 2 | placement | 360 | 2.183 | 0.464 | 1.394 |
+| 2 | guess | 148 | 1.098 | 0.033 | 0.528 |
+| 3 | placement | 360 | 2.130 | 0.417 | 1.193 |
+| 3 | guess | 148 | 1.318 | 0.024 | 0.483 |
+
+The slowest decision was 2.324 ms. These are not browser or mobile measurements.
+
+```
+npx vitest --run src/game/ai/bayesian.test.ts --reporter=verbose
+```

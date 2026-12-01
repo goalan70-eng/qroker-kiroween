@@ -3,13 +3,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { cardValue } from '../core/cards';
-import { reduce } from '../core/engine';
+import { actingSeats, reduce } from '../core/engine';
 import { isValidMember } from '../core/fragment-layout';
 import { mulberry32 } from '../core/prng';
 import { DEV_PLACEHOLDER_SCORE_CONFIG, GUESS_MAX, GUESS_MIN, score } from '../core/score';
 import { defaultConfig, newGame } from '../core/state';
 import { boardOf, makeState } from '../core/testing/state-fixtures';
-import type { CardId, GameConfig, Orientation, ScoreConfig, Slot } from '../core/types';
+import type { Action, CardId, GameConfig, Orientation, PlayerId, ScoreConfig, Slot } from '../core/types';
 import { unseenCards, viewFor } from '../core/view';
 import { playGame } from '../sim/play-game';
 import {
@@ -307,6 +307,55 @@ describe('EXPERT placement, W_GIVE penalty, parameter overrides and full games',
       const v = viewFor(start.value, 'P0');
       expect(unseenCards(v).length).toBeGreaterThan(0);
       expect(cardValue(v.myHand[0]!)).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+// Claude Code, task 23.3: the recorded decision time of EXPERT (requirement 11.5). Wall-clock figures depend on the
+// machine; only the 3000 ms limit is asserted. The printed line is copied to docs/game/ai-decision-time.md.
+describe('EXPERT decision time', () => {
+  it('records every decision of 12 EXPERT games and keeps each under 3000 ms', () => {
+    const seats: GameConfig['seats'] = [
+      { id: 'P0', kind: 'AI', difficulty: 'EXPERT', name: 'AI 1' },
+      { id: 'P1', kind: 'AI', difficulty: 'EXPERT', name: 'AI 2' },
+      { id: 'P2', kind: 'AI', difficulty: 'EXPERT', name: 'AI 3' },
+      { id: 'P3', kind: 'AI', difficulty: 'EXPERT', name: 'AI 4' },
+    ];
+    const times: Record<'placement' | 'guess', number[]> = { placement: [], guess: [] };
+    let ended = 0;
+    for (const visibility of ['OWNER_ONLY', 'FACE_UP', 'BLIND'] as const) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const created = newGame({ seed, config: { ...defaultConfig(), identityVisibility: visibility, seats } });
+        if (!created.ok) throw new Error('newGame failed');
+        let state = created.value;
+        const apply = (action: Action): void => {
+          const next = reduce(state, action);
+          if (!next.ok) throw new Error(`EXPERT action refused: ${next.error.code}`);
+          state = next.value;
+        };
+        const timed = (kind: 'placement' | 'guess', seat: PlayerId): void => {
+          const view = viewFor(state, seat);
+          const context = { decisionSeed: seed * 1000 + state.log.length };
+          const t0 = performance.now();
+          const action = kind === 'placement' ? EXPERT_STRATEGY.choosePlacement(view, context) : EXPERT_STRATEGY.chooseGuesses(view, context);
+          times[kind].push(performance.now() - t0);
+          apply(action);
+        };
+        for (let step = 0; step < 400 && state.phase !== 'ENDED'; step++) {
+          if (state.phase === 'PLACEMENT') timed('placement', state.turn);
+          else if (state.phase === 'GUESS_COLLECT') timed('guess', actingSeats(state)[0]!);
+          else apply({ type: 'ACK_REVEAL' });
+        }
+        if (state.phase === 'ENDED') ended++;
+      }
+    }
+    expect(ended, 'games played to the end').toBe(12);
+    for (const [kind, values] of Object.entries(times)) {
+      const sorted = [...values].sort((a, b) => a - b);
+      const at = (q: number): string => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!.toFixed(3);
+      console.log(`[23.3 timing] tier=EXPERT ${kind} n=${sorted.length} max=${at(1)} ms median=${at(0.5)} ms p95=${at(0.95)} ms | limit 3000 ms`);
+      expect(sorted.length, `${kind} decisions measured`).toBeGreaterThanOrEqual(30);
+      expect(sorted[sorted.length - 1], `slowest ${kind} decision (ms)`).toBeLessThan(3000);
     }
   });
 });

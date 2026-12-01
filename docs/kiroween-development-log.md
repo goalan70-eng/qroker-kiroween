@@ -349,3 +349,14 @@ rewrite history or relabel Codex work as Kiro work.
 - This release contains the wording pass, standings order and result screen
   work recorded above. No `.kiro` file was changed. Continuous integration, the
   published files and the hosted build are checked after this entry is committed.
+
+## 2026-12-01 — Tasks 23.1 and 23.4 verification, 23.3 record and 24.3 tests
+
+- **Kiro** verified tasks 23.1 and 23.4 against the existing code and tests and
+  checked them, noting that Antigravity implemented them.
+- **Claude Code** added the EXPERT decision-time test and record for task 23.3,
+  and the two accessibility test files of task 24.3, with an `audio` option on
+  the test mount helper. No production source and no `.kiro` file was changed by
+  Claude Code. Verification of 23.3 and 24.3 by Kiro is pending.
+- Limits: contrast covers the tokens of `tokens.css` only; keyboard and name
+  checks are fake-DOM evidence. No screen reader or real device was used.

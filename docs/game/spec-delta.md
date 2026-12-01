@@ -1,6 +1,6 @@
 # QRoker 스펙 기준선 및 변경 기록 (Post-Kiroween Spec Delta)
 
-> 최종 갱신 기준 브랜치: `feat/ai-three-tiers` (`54f46f7` 이후)
+> 최종 갱신 기준 브랜치: `main` (2026-12-01, `v0.3.1` 이후)
 
 ## 1. 문서 운영 원칙
 
@@ -27,17 +27,23 @@
 
 `.kiro/**` 읽기 전용 보존 원칙에 따라 아래 완료 항목의 증빙을 이 문서에 기록합니다.
 
-### `qroker-playable-game` Task 23 (`23.1` ~ `23.4`, `EXPERT` AI 전체)
+### `qroker-playable-game` Task 23 (`EXPERT` AI)
 
-- **구현 내용**:
-  - `23.1`: 미관찰 카드 추론 모델 (`src/game/ai/unseen.ts`)
-  - `23.2`: 베이지안 `EXPERT` AI 정책 및 파라미터 (`src/game/ai/bayesian.ts`, `src/game/ai/params.ts`)
-  - `23.3`: 설정 화면 3단계(`Beginner / Advanced / Expert`, `초급 / 고급 / 전문가`) 노출 및 연결 (`src/game/ui/setup-model.ts`, `src/game/ui/screens/setup.ts`, `src/game/i18n/strings/setup.ts`)
-  - `23.4`: 단위·스모크 테스트 (`src/game/ai/bayesian.test.ts`, `src/game/ui/smoke-expert.test.ts`)
+| 작업 | 구현 및 증빙 | 상태 (2026-12-01) |
+| :-- | :-- | :-- |
+| `23.1` 추론 모델과 `EXPERT` 전략 | `ai/unseen.ts`, `ai/bayesian.ts`, `ai/bayesian.test.ts` (구현: Antigravity) | Kiro가 검증해 체크 |
+| `23.2` 매개변수와 순위 기록 | `ai/params.ts` | **미완료** — `ADVANCED`가 매개변수를 받지 않고, 등급 조합별 200게임 승률 테스트와 결과표가 없음 |
+| `23.3` `EXPERT` 검증 테스트 | 비교 테스트(Antigravity), 결정 시간 기록 테스트와 [측정 기록](ai-decision-time.md) 추가(Claude Code) | Kiro 검증 대기 |
+| `23.4` 설정 화면 제공 | `ui/screens/setup.ts`, `ui/smoke-expert.test.ts` (구현: Antigravity) | Kiro가 검증해 체크 |
+
 - **관련 커밋**: `71e39b4`, `796178e`
-- **검증 상태**:
-  - **자동화 / 합성(`node`, `happy-dom`)**: `npm run typecheck`, `npm run typecheck:game`, `npm run check:codebook`, `bayesian.test.ts`, `smoke-expert.test.ts`, `smoke.test.ts`, `boundaries.test.ts`, `game.test.ts`, `i18n` 스위트 및 `npm run build` / `npm run build:standalone` 통과.
-  - **실제 브라우저 / 실기기**: 별도 수동 확인 전(추후 확인 시 이 항목에 기록).
+- **증거 종류**: 자동화·합성(`node`, `happy-dom`). 실제 브라우저·실기기 수동 확인은 이 항목에 없음.
+
+### `qroker-playable-game` Task 24.3 (접근성 테스트)
+
+- **구현 (Claude Code, 2026-12-01)**: `ui/styles/tokens.test.ts` (토큰 색 대비: 글자 4.5:1, 표식·경계 3:1), `ui/a11y-keyboard.test.ts` (설정 화면 순서, 방향키, Enter 배치 확정, Escape로 닫기, 키보드만으로 한 게임, 영어·한국어 화면의 접근성 이름). 테스트 도우미 `ui/testing/mount.ts`에 `audio` 선택 항목을 추가함. 게임 코드는 변경하지 않음.
+- **상태**: Kiro 검증 대기.
+- **한계**: 색 대비는 `tokens.css`에 선언한 값만 측정하며 다른 스타일 파일에 직접 적은 색은 포함하지 않음. 키보드·이름 검사는 `happy-dom` 결과이며 Tab 이동과 버튼의 Enter 동작은 흉내 낸 것임. 화면 낭독기와 실기기는 확인하지 않음.
 
 ---
 
@@ -48,7 +54,7 @@
 1. **1순위 (권장) — Task 24 (폴리싱 · 접근성 · 반응형)**
    - `24.1` **Schematic Code View**: 코드 공개 시 4장 모서리 결합 구조를 보여주는 도식 SVG (`core/schematic.ts`, `ui/components/code-overlay.ts`)
    - `24.2` **토스트 · 모션 · 모바일 보드 확대 토글**: `toast.ts`, `motion.css`, 48 px 보드 줌
-   - `24.3 ~ 24.4` **접근성 · 반응형 자동 테스트 및 체크리스트**: `tokens.test.ts`, `a11y-keyboard.test.ts`, `responsive.test.ts`, `docs/responsive-checklist.md`
+   - `24.4` **반응형 자동 테스트 및 체크리스트**: `responsive.test.ts`, `docs/responsive-checklist.md` (`24.3` 접근성 테스트는 위 3절 참고)
 2. **2순위 (선택) — Task 27 (Simulation Runner CLI & 점수표 확정)**
    - `sim/runner.ts`, `scripts/simulate.ts`, `docs/simulation-plan.md`
    - 현재 점수표(`[10, 5, 4, 3, 2, 1]`, 손패 소진 보너스 `5`)는 코드상 `provisional: true` 상태이며, 대량 시뮬레이션으로 재조정하거나 현행 값으로 확정할지 결정 필요.
