@@ -8,9 +8,11 @@
 
 export const en = Object.freeze({
   'scoreboard.caption': 'Scoreboard',
+  'scoreboard.turnLabel': 'Current turn',
   'scoreboard.col.seat': 'Player',
   'scoreboard.col.score': 'Score',
   'scoreboard.col.hand': 'Cards in hand',
+  'scoreboard.col.handShort': 'Hand',
   'scoreboard.timer.place': 'Placement',
   'scoreboard.timer.guess': 'Prediction',
   'scoreboard.timer.wait': 'Waiting',
@@ -27,11 +29,15 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'scoreboard.caption': '점수판',
   // REVIEW: new text, needs native-speaker check
+  'scoreboard.turnLabel': '현재 차례',
+  // REVIEW: new text, needs native-speaker check
   'scoreboard.col.seat': '플레이어',
   // REVIEW: new text, needs native-speaker check
   'scoreboard.col.score': '점수',
   // REVIEW: new text, needs native-speaker check
   'scoreboard.col.hand': '손패 수',
+  // REVIEW: new text, needs native-speaker check
+  'scoreboard.col.handShort': '손패 수',
   // REVIEW: new text, needs native-speaker check
   'scoreboard.timer.place': '배치',
   // REVIEW: new text, needs native-speaker check

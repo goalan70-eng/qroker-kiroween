@@ -7,7 +7,7 @@
 //   * applies Actions: human Actions through `dispatchHuman`, AI Actions through scheduled steps. Every Action,
 //     whoever produced it, goes through `reduce`; the controller adds no rule of its own except two checks the
 //     engine cannot make (a human cannot act for an AI seat; an ACK_REVEAL needs a human when a human exists).
-//   * drives AI seats through `deps.schedule(fn, AI_DELAY_MS)`; see "AI scheduling" below.
+//   * drives AI seats through the injected scheduler; see "AI scheduling" below.
 //   * re-renders through `deps.renderer` after each model change. Focus restoration belongs to the renderer side
 //     (`renderWithFocus` in dom.ts, used by `mountApp`), so this module is DOM-free and testable in Node.
 //
@@ -110,8 +110,9 @@ import type { SetupOptions, SetupPrefs } from './setup-model';
 import { createStore, initialModel } from './store';
 import type { AppModel, DisplayErrorRecord, Notice, NoticeReason } from './store';
 
-/** Presentation delay between two AI steps (design: `AI_DELAY_MS = 600`, at most 1000). */
-export const AI_DELAY_MS = 600;
+/** Presentation delay before an AI card placement. */
+export const AI_DELAY_MS = 3000;
+const AI_FOLLOW_UP_DELAY_MS = 600;
 
 /** Seat part of the decision seed (same constant as `DECISION_SEED_SEAT_STRIDE` in sim/play-game.ts). */
 const DECISION_SEED_SEAT_STRIDE = 100000;
@@ -660,7 +661,8 @@ export function createController(deps: AppDeps): Controller {
     pendingStep = token;
     // With an immediate scheduler the callback runs inside `schedule(...)`: by the time it returns, the step may
     // have run and a newer step may be pending, so the handle is stored only while this token is still pending.
-    const handle = deps.schedule(() => runStep(token, myEpoch, expectedLength), AI_DELAY_MS);
+    const delay = game.state.phase === 'PLACEMENT' ? AI_DELAY_MS : AI_FOLLOW_UP_DELAY_MS;
+    const handle = deps.schedule(() => runStep(token, myEpoch, expectedLength), delay);
     if (pendingStep === token) scheduledHandle = handle;
   }
 

@@ -117,6 +117,7 @@
   font-weight: 700;
 }
 .game-status:empty,
+.placement-status:empty,
 .game-error:empty,
 .game-board-slot:empty,
 .game-main-slot:empty,
@@ -150,14 +151,6 @@
 .privacy-gate {
   font-family: var(--font-ui);
   color: var(--color-ink);
-}
-.game-layout:has(.board-frame) .game-main-slot:has(.guess-form) {
-  box-sizing: border-box;
-  inline-size: min(100%, 15rem);
-  justify-self: center;
-  padding: .75rem;
-  border-radius: .6rem;
-  scrollbar-gutter: auto;
 }
 .guess-entry:has(.guess-form) .guess-seats {
   display: none;
@@ -687,9 +680,9 @@
     background: var(--color-owner-p0);
     border-radius: 50%;
   }
-  .scoreboard-row[data-seat="P1"] .scoreboard-name::before { background: var(--color-owner-p1); border-radius: 0; }
-  .scoreboard-row[data-seat="P2"] .scoreboard-name::before { background: var(--color-owner-p2); border-radius: 0; rotate: 45deg; }
-  .scoreboard-row[data-seat="P3"] .scoreboard-name::before {
+  :is(.scoreboard-row, .scoreboard-standing-row)[data-seat="P1"] .scoreboard-name::before { background: var(--color-owner-p1); border-radius: 0; }
+  :is(.scoreboard-row, .scoreboard-standing-row)[data-seat="P2"] .scoreboard-name::before { background: var(--color-owner-p2); border-radius: 0; rotate: 45deg; }
+  :is(.scoreboard-row, .scoreboard-standing-row)[data-seat="P3"] .scoreboard-name::before {
     background: var(--color-owner-p3);
     border-radius: 0;
     clip-path: polygon(50% 0, 100% 100%, 0 100%);

@@ -232,14 +232,17 @@ describe('four AI seats through the controller with an immediate scheduler', () 
     }
   });
 
-  it('with a queue scheduler runs one step per callback, one pending callback at most, 600 ms apart', () => {
+  it('waits three seconds before each AI placement and schedules one step at a time', () => {
     const sched = new QueueScheduler();
     const { ctl } = make(sched.schedule);
     ctl.startGame({ config: config(ALL_AI), seed: 11 });
     expect(sched.pending).toBe(1);
     expect(ctl.getModel().actionCount).toBe(0); // nothing is applied before the first callback
     let steps = 0;
-    while (sched.step()) {
+    while (sched.pending > 0) {
+      const phase = ctl.getView('P0')?.phase;
+      expect(sched.delays.at(-1), phase).toBe(phase === 'PLACEMENT' ? 3000 : 600);
+      expect(sched.step()).toBe(true);
       steps++;
       expect(sched.pending).toBeLessThanOrEqual(1);
       expect(ctl.getModel().actionCount).toBeGreaterThan(0);
@@ -247,8 +250,8 @@ describe('four AI seats through the controller with an immediate scheduler', () 
     expect(steps).toBeGreaterThan(20);
     expect(ctl.getModel().screen).toBe('END');
     expect(sched.maxPending).toBe(1);
-    expect(new Set(sched.delays)).toEqual(new Set([AI_DELAY_MS]));
-    expect(AI_DELAY_MS).toBe(600);
+    expect(new Set(sched.delays)).toEqual(new Set([AI_DELAY_MS, 600]));
+    expect(AI_DELAY_MS).toBe(3000);
     expect(sched.pending).toBe(0); // ENDED: nothing more is scheduled
   });
 });

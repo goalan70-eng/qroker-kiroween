@@ -336,6 +336,43 @@ describe('one human seat: setup to final ranking through the host DOM', () => {
 // Overlays
 // ---------------------------------------------------------------------------------------------------------
 
+describe('live game panel', () => {
+  it('keeps the same panel for standings, guessing, and the return to standings on reveal', () => {
+    const h = boot();
+    const panel = byClass(h, 'game-play-info')[0] as FakeEl;
+    expect(panel.children.length).toBe(0);
+    expect(h.ctl.startFromSetup(options(1, '1'))).toEqual({ ok: true });
+    const standings = byClass(h, 'scoreboard--standings')[0];
+    expect(standings?.parentNode === panel).toBe(true);
+    expect(byClass(h, 'scoreboard-rank').map(text)).toEqual(['1', '1', '1', '1']);
+    expect(text(byClass(h, 'scoreboard-standing-name')[0])).toBe('You');
+    expect(text(byClass(h, 'scoreboard-turn')[0])).toContain('You');
+
+    const input = h.input();
+    if (input.view === null) throw new Error('Expected the solo player view');
+    const originalRows = byClass(h, 'scoreboard-standing-row').map(text);
+    h.host.render({ ...input, view: { ...input.view, turn: 'P1' } });
+    expect(byClass(h, 'scoreboard-standing-row').map(text)).toEqual(originalRows);
+    expect(byClass(h, 'scoreboard-standing-row').filter((row) => hasClass(row, 'is-active'))
+      .map((row) => row.getAttribute('data-seat'))).toEqual(['P1']);
+    expect(text(byClass(h, 'scoreboard-turn')[0])).toContain('AI 1');
+
+    h.host.render({ ...input, view: { ...input.view, scores: { P0: 4, P1: 7, P2: 4, P3: 2 } } });
+    expect(byClass(h, 'scoreboard-rank').map(text)).toEqual(['1', '2', '2', '4']);
+    expect(byClass(h, 'scoreboard-rank').map((cell) => cell.parentNode?.getAttribute('data-seat'))).toEqual(['P1', 'P0', 'P2', 'P3']);
+
+    drive(h, hasGuessForm);
+    expect(byClass(h, 'guess-entry')[0]?.parentNode === panel).toBe(true);
+    expect(byClass(h, 'scoreboard--standings').length).toBe(0);
+    drive(h, (hh) => byClass(hh, 'reveal').length > 0);
+    expect(byClass(h, 'scoreboard--standings')[0]?.parentNode === panel).toBe(true);
+    expect(panel.contains(byClass(h, 'reveal')[0] as FakeEl)).toBe(false);
+
+    drive(h, atEnd);
+    expect(panel.children.length).toBe(0);
+  });
+});
+
 describe('overlays', () => {
   it('opens Help from the setup screen and closes it with the Close button; focus returns to the opener', () => {
     const h = boot();

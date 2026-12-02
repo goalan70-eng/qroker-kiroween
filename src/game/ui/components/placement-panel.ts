@@ -278,7 +278,7 @@ export function renderPlacementPanel(
     const draft = current.model.draft;
     hand = handModel(view, draft, ownerLabel());
     const controls = controlsModel(view, draft, current.rotationInfo, current.displayError);
-    setText(statusEl, controlsStatusText(controls, t));
+    setText(statusEl, controls.statusKey === 'hand.hint.idle' ? '' : controlsStatusText(controls, t));
     setText(errorEl, controls.errorText ?? '');
     appendBoard(view, controls);
     const handElement = renderHand(h, hand, t, { draftEvent: (e) => current.handlers.draftEvent(e) });

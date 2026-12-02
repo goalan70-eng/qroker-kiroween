@@ -52,9 +52,12 @@ export interface ScoreboardModel {
 /** Every string key this component passes to `t`. */
 export const SCOREBOARD_STRING_KEYS = [
   'scoreboard.caption',
+  'scoreboard.turnLabel',
+  'end.col.rank',
   'scoreboard.col.seat',
   'scoreboard.col.score',
   'scoreboard.col.hand',
+  'scoreboard.col.handShort',
   'scoreboard.active',
   'scoreboard.order',
   'scoreboard.kind.HUMAN',
@@ -104,6 +107,8 @@ export interface ScoreboardOptions {
   /** A private placement panel displays this seat’s playable hand. */
   readonly openHandSeat?: PlayerId;
   readonly backs?: TableBacks;
+  /** Show ranked public scores instead of the seat markers around the board. */
+  readonly standings?: { readonly viewer: PlayerId | null };
 }
 
 /** Mounts the scoreboard of `view` into `root`. */
@@ -116,8 +121,9 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
   function paint(next: PlayerView, settings: ScoreboardOptions): void {
     timers.update(settings.timing, settings.formCountdown);
     const model = buildScoreboardModel(next);
-    const seated = next.phase !== 'ENDED';
-    slot.setAttribute('class', seated ? 'scoreboard scoreboard--seated' : 'scoreboard');
+    const standings = settings.standings;
+    const seated = standings === undefined && next.phase !== 'ENDED';
+    slot.setAttribute('class', standings ? 'scoreboard--standings' : seated ? 'scoreboard scoreboard--seated' : 'scoreboard');
     while (slot.firstChild !== null) slot.removeChild(slot.firstChild);
     if (model.provisional && settings.banner !== false) {
       slot.appendChild(h('p', { class: 'scoreboard-banner', attrs: { role: 'note' } }, t('common.provisionalScoring')));
@@ -125,20 +131,48 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
     const head = h(
       'tr',
       null,
+      standings ? h('th', { attrs: { scope: 'col' } }, t('end.col.rank')) : null,
       h('th', { attrs: { scope: 'col' } }, t('scoreboard.col.seat')),
       h('th', { attrs: { scope: 'col' } }, t('scoreboard.col.score')),
-      h('th', { attrs: { scope: 'col' } }, t('scoreboard.col.hand')),
+      h('th', { attrs: { scope: 'col' }, aria: { label: standings ? t('scoreboard.col.hand') : undefined } },
+        t(standings ? 'scoreboard.col.handShort' : 'scoreboard.col.hand')),
     );
     const humans = model.rows.filter(row => row.kind === 'HUMAN');
     const defaultSoloSeat = humans.length === 1 && humans[0]?.id === 'P0' && humans[0].name === 'You' ? 'P0' : null;
-    const nameFor = (row: ScoreboardRow) => row.id === defaultSoloSeat ? t('common.seat.human') : row.name;
+    const nameFor = (row: ScoreboardRow) => {
+      if (row.id === standings?.viewer) return 'You';
+      return row.id === defaultSoloSeat ? t('common.seat.human') : row.name;
+    };
     const positionFor = (row: ScoreboardRow) => row.order ?? DEFAULT_TURN_ORDER.indexOf(row.id) + 1;
-    // Seat order places players around the table; the final scoreboard lists them by standing.
-    const body = (seated ? model.rows : byStanding(model.rows, row => row.score)).map((row) =>
-      h(
+    if (standings) {
+      const active = model.rows.find((row) => row.active);
+      const currentName = active ? nameFor(active) : null;
+      slot.appendChild(h('div', { class: 'scoreboard-standings-header' },
+        h('h2', null, t('scoreboard.caption')),
+        currentName === null ? null : h('p', { class: 'scoreboard-turn', attrs: { title: currentName } },
+          h('span', null, t('scoreboard.turnLabel')),
+          h('strong', null, currentName),
+        ),
+      ));
+    }
+    // Seat order places players around the table; the score sheet lists them by standing.
+    const rows = seated ? model.rows : byStanding(model.rows, row => row.score);
+    const body = rows.map((row) => {
+      const name = h('span', { class: 'scoreboard-name' },
+        standings || row.order === undefined ? null : h('span', {
+          class: 'scoreboard-order',
+          aria: { label: t('scoreboard.order', { count: row.order }) },
+          attrs: { title: t('scoreboard.order', { count: row.order }) },
+        }, row.order + '.'),
+        nameFor(row),
+      );
+      const kind = h('span', { class: 'scoreboard-kind' }, ` (${t(row.kind === 'HUMAN' ? 'scoreboard.kind.HUMAN' : 'scoreboard.kind.AI')})`);
+      return h(
         'tr',
-        { class: ['scoreboard-row', row.active && 'is-active', row.active && row.id === settings.openHandSeat && 'has-open-hand']
-          .filter(Boolean).join(' '), attrs: { 'data-seat': row.id, 'data-table-position': positionFor(row) } },
+        { class: [standings ? 'scoreboard-standing-row' : 'scoreboard-row', row.active && 'is-active', row.id === standings?.viewer && 'is-self',
+          row.active && row.id === settings.openHandSeat && 'has-open-hand']
+          .filter(Boolean).join(' '), attrs: { 'data-seat': row.id, 'data-table-position': standings ? undefined : positionFor(row) } },
+        standings ? h('td', { class: 'scoreboard-rank' }, rows.findIndex((other) => other.score === row.score) + 1) : null,
         h(
           'th',
           { attrs: { scope: 'row' } },
@@ -146,16 +180,11 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
             ...Array.from({ length: row.id === settings.openHandSeat ? 0 : row.handCount },
               (_, i) => h('span', { class: 'table-card-back seat-card-back', attrs: backStyle(settings.backs?.seatMarks[row.id][i]) })),
           ) : null,
-          h('span', { class: 'scoreboard-name' },
-            row.order === undefined ? null : h('span', {
-              class: 'scoreboard-order',
-              aria: { label: t('scoreboard.order', { count: row.order }) },
-              attrs: { title: t('scoreboard.order', { count: row.order }) },
-            }, row.order + '.'),
-            nameFor(row),
-          ),
-          h('span', { class: 'scoreboard-kind' }, ` (${t(row.kind === 'HUMAN' ? 'scoreboard.kind.HUMAN' : 'scoreboard.kind.AI')})`),
-          row.active
+          standings ? h('span', { class: 'scoreboard-standing-name', attrs: { title: nameFor(row) } }, name,
+            row.id === standings.viewer ? null : kind,
+          ) : name,
+          standings ? null : kind,
+          row.active && !standings
             ? h(
                 'span',
                 { class: 'scoreboard-active' },
@@ -167,13 +196,13 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
         ),
         h('td', { class: 'scoreboard-score', attrs: { 'data-label': t('scoreboard.col.score') } }, row.score),
         h('td', { class: 'scoreboard-hand' }, row.handCount),
-      ),
-    );
+      );
+    });
     slot.appendChild(
       h(
         'table',
-        { class: 'scoreboard-table' },
-        h('caption', null, t('scoreboard.caption')),
+        { class: 'scoreboard-table', aria: { label: standings ? t('scoreboard.caption') : undefined } },
+        standings ? null : h('caption', null, t('scoreboard.caption')),
         h('thead', null, head),
         h('tbody', null, ...body),
       ),
@@ -194,7 +223,7 @@ export function renderScoreboard(doc: CreateDoc, root: HTMLElement, view: Player
         model.deckCount > 0 ? h('span', { class: 'table-card-back', attrs: backStyle(settings.backs?.deckTop) }) : null,
         h('span', { class: 'deck-number' }, model.deckCount),
       ) : null,
-      h('span', { class: 'deck-count' }, t('scoreboard.deck', { count: model.deckCount })),
+      h('span', { class: standings ? 'standings-deck-count' : 'deck-count' }, t('scoreboard.deck', { count: model.deckCount })),
     ));
     timers.startTicking();
   }

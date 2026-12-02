@@ -173,7 +173,7 @@ test.describe('A reload during placement', () => {
     await startFresh(page);
     await placeCards(page, 2);
     const start = await occupied(page);
-    await playHumanTurn(page); // accepted and saved; AI Seats act now (600 ms pacing)
+    await playHumanTurn(page); // accepted and saved while the next AI placement is pending
     await expect(page.locator('.hand-card:not(.is-disabled)')).toHaveCount(0);
     const atReload = await occupied(page);
     expect(atReload).toBeGreaterThanOrEqual(start + 1);

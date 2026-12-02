@@ -252,10 +252,11 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   const errorEl = h('p', { class: 'game-error', attrs: { role: 'alert' } });
   const boardSlot = h('div', { class: 'game-board-slot' });
   const panelSlot = h('div', { class: 'game-panel-slot' });
+  const playInfoSlot = h('div', { class: 'game-play-info' });
   const mainSlot = h('div', { class: 'game-main-slot' });
   const formCountdown = h('span', { class: 'guess-countdown', attrs: { role: 'timer' } });
   const scoreSlot = h('div', { class: 'game-score-slot' });
-  const layout = h('div', { class: 'game-layout' }, statusEl, errorEl, boardSlot, panelSlot, mainSlot, scoreSlot);
+  const layout = h('div', { class: 'game-layout' }, statusEl, errorEl, boardSlot, panelSlot, playInfoSlot, mainSlot, scoreSlot);
   const inertEl = h('main', { class: 'game-main', id: 'game-main' }, bar, seedEl, liveEl, setupSlot, gateSlot, layout);
   const overlaySlot = h('div', { class: 'game-overlays' });
   const hostEl = h('div', { class: 'game-host' }, inertEl, overlaySlot);
@@ -278,6 +279,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
   let reveal: { readonly handle: RevealHandle; readonly count: number } | null = null;
   let end: { readonly handle: EndHandle; readonly count: number } | null = null;
   let score: ScoreboardHandle | null = null;
+  let standingsScore: ScoreboardHandle | null = null;
 
   const disposeSetup = (): void => {
     setup?.dispose();
@@ -308,6 +310,10 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     score?.dispose();
     score = null;
   };
+  const disposeStandings = (): void => {
+    standingsScore?.dispose();
+    standingsScore = null;
+  };
   const clearBoard = (): void => {
     clear(boardSlot);
     boardSig = '';
@@ -325,6 +331,7 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     disposeReveal();
     disposeEnd();
     disposeScore();
+    disposeStandings();
     setText(statusEl, '');
     setText(errorEl, '');
   }
@@ -689,12 +696,14 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
     else clearBoard();
 
     // Guess form (only when every AI Seat has submitted, so an AI submission cannot go stale an open form).
-    if (mode === 'GUESS' && input.view !== null) {
+    if (mode === 'GUESS' && input.view !== null && input.view.pendingQuadKeys.length > 0
+      && !input.view.guessSubmitted[input.view.viewer] && input.view.myGuesses === null) {
+      disposeStandings();
       const view = input.view;
       const key = `${view.viewer}|${view.pendingQuadKeys.join(',')}`;
       if (guess !== null && guess.key !== key) disposeGuess();
       if (guess === null) {
-        const handle = renderGuessEntry(doc, mainSlot, input, tr, {
+        const handle = renderGuessEntry(doc, playInfoSlot, input, tr, {
           countdown: timing ? formCountdown : undefined,
           onRegionFocus: (quadKey) => {
             if (disposed || quadKey === focusedRegion) return;
@@ -710,6 +719,13 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
       }
     } else {
       disposeGuess();
+      if (mode === 'END') {
+        disposeStandings();
+      } else {
+        const settings = { banner: false, standings: { viewer: input.model.viewer } };
+        if (standingsScore === null) standingsScore = renderScoreboard(doc, playInfoSlot, data, tr, settings);
+        else standingsScore.update(data, settings);
+      }
     }
 
     // Reveal and end screens (public: `publicView ?? view`).

@@ -38,6 +38,91 @@
   --seat-padding: .3rem .35rem;
   --seat-hand-height: calc(var(--seat-card-width) * 1.4 + .65rem);
 }
+.game-play-info:empty { display: none; }
+.game-play-info {
+  box-sizing: border-box;
+  block-size: 16rem;
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding: .6rem .7rem;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--rule);
+  border-radius: .6rem;
+}
+.game-play-info .scoreboard-table {
+  table-layout: fixed;
+  font-size: .8125rem;
+  line-height: 1.25;
+}
+.scoreboard-standings-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .4rem;
+  min-block-size: 1.65rem;
+  margin-block-end: .35rem;
+  color: var(--felt);
+}
+.scoreboard-standings-header h2 {
+  margin: 0;
+  font: 700 1.2rem/1 var(--font-display);
+}
+.scoreboard-turn {
+  box-sizing: border-box;
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: .3rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: .2rem .4rem;
+  border-radius: .25rem;
+  background: var(--felt-light);
+  font-size: .72rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.scoreboard-turn strong,
+.scoreboard-standing-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scoreboard-standing-name { display: block; }
+.game-play-info .scoreboard-table thead {
+  color: var(--felt);
+  background: var(--felt-light);
+}
+.game-play-info .scoreboard-table :is(th, td) {
+  padding: .3rem .25rem;
+}
+.game-play-info .scoreboard-table thead th:first-child {
+  inline-size: 16%;
+}
+.game-play-info .scoreboard-table thead th:nth-child(3) {
+  inline-size: 18%;
+}
+.game-play-info .scoreboard-table thead th:last-child {
+  inline-size: 22%;
+}
+.game-play-info .scoreboard-table th[scope="row"] {
+  width: auto;
+}
+.game-play-info .scoreboard-table :is(th:first-child, .scoreboard-rank) { text-align: center; }
+.game-play-info .scoreboard-table thead th:nth-child(2) { text-align: start; }
+.game-play-info .scoreboard-table thead th:nth-child(n+3) { text-align: end; }
+.game-play-info .scoreboard-score { font-weight: 700; }
+.game-play-info .scoreboard-standing-row.is-self { background: #f4efde; }
+.game-play-info .scoreboard-standing-row.is-active {
+  background: #d7e5ce;
+  box-shadow: inset 4px 0 #31694e;
+}
+.game-play-info .scoreboard-deck { font-size: .75rem; }
 .seat-cards, .game-layout .placement-hand[data-seat] .hand {
   display: flex;
   justify-content: center;
@@ -399,11 +484,24 @@
   .scoreboard-deck .deck-stack {
     transform: translateY(calc(var(--deck-depth) / 2));
   }
-  .game-layout:has(.board-frame) :is(.game-status, .placement-status, .game-main-slot:not(:empty)) {
+  .game-layout:has(.board-frame) :is(.game-status, .placement-status, .game-play-info) {
+    --play-info-width: calc((100cqw - var(--label-size) - 8 * var(--cell) * var(--board-column-ratio)) / 2 - 3 * var(--edge));
     grid-area: 2 / 1;
-    align-self: center;
-    max-height: 100%;
     box-sizing: border-box;
+  }
+  .game-layout:has(.board-frame) :is(.game-status, .placement-status) {
+    align-self: end;
+    margin: 0 0 .3rem 6rem;
+    inline-size: min(calc(100% - 6rem), calc(var(--play-info-width) - 6rem));
+    max-block-size: 2.65rem;
+    padding: .15rem 0;
+    font-size: clamp(.78rem, .95cqw, 1rem);
+    word-break: normal;
+  }
+  .game-play-info {
+    align-self: start;
+    block-size: min(19rem, max(10rem, calc(100% - 2.75rem)));
+    inline-size: min(100%, var(--play-info-width));
   }
   .reveal-content:has(.reveal-code + .reveal-code) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -416,9 +514,14 @@
   }
   .game-layout .reveal-sum strong { font-size: clamp(2rem, 3cqw, 3rem); }
   .game-layout:has(.board-frame) .game-main-slot:has(.reveal) {
+    grid-area: 2 / 3;
+    justify-self: end;
     padding-inline: .65rem;
     width: calc((100cqw - var(--label-size) - 8 * var(--cell) * var(--board-column-ratio)) / 2 - 3 * var(--edge));
     height: 100%;
+  }
+  .game-layout:has(.game-main-slot > .reveal) :is(.board-lens, .scoreboard--seated .scoreboard-deck) {
+    visibility: hidden;
   }
   .game-layout:has(.board-frame) :is(.game-error, .placement-error) {
     grid-area: 1 / 1 / -1 / 2;
@@ -437,7 +540,7 @@
     --seat-gap: 4px;
     --seat-padding: .25rem .1rem;
     grid-template-areas: "nw ne" "status deck" "board board" "error error"
-                         "controls controls" "sw se" "phase phase";
+                         "controls controls" "sw se" "info info";
     align-items: center;
     gap: .45rem;
     padding: .45rem;
@@ -456,9 +559,10 @@
 
   .game-layout:has(.board-frame) .placement-controls-slot { grid-area: controls; }
   .game-layout:has(.board-frame) .game-main-slot { grid-area: phase; background: var(--stock); color: var(--color-ink); }
+  .game-play-info { grid-area: info; }
   .game-layout:has(.board-frame):has(.reveal) {
     grid-template-areas: "phase phase" "nw ne" "status deck" "board board" "error error"
-                         "controls controls" "sw se";
+                         "controls controls" "sw se" "info info";
   }
   .reveal {
     display: grid;
@@ -584,12 +688,26 @@
     --tool-center-offset: 1.75cqw;
   }
   .game-layout:has(.board-frame) .game-main-slot:has(> .reveal) { padding-block: .45rem; }
+  .game-play-info { padding: .25rem .6rem; }
+  .game-play-info .scoreboard-table { font-size: .75rem; line-height: 1.1; }
+  .scoreboard-standings-header { min-block-size: 1.4rem; margin-block-end: .2rem; }
+  .scoreboard-standings-header h2 { font-size: 1rem; }
+  .game-play-info .scoreboard-table :is(th, td) { padding: .1rem .22rem; }
+  .game-play-info .scoreboard-table thead th:first-child { inline-size: 14%; }
+  .game-play-info .scoreboard-table thead th:nth-child(3) { inline-size: 16%; }
+  .game-play-info .scoreboard-table thead th:last-child { inline-size: 18%; }
+  .game-play-info .scoreboard-kind { display: none; }
+  .game-play-info .scoreboard-deck { margin-block-start: .25rem; }
   .reveal { gap: .2rem .5rem; }
   .reveal-content { gap: .25rem; }
   .reveal-code:not(:has(.reveal-cards)) { padding: .1rem .35rem; gap: .05rem .3rem; }
   .reveal-code-title { font-size: .92rem; line-height: 1.15; }
   .game-layout .reveal-sum strong { font-size: 1.35rem; line-height: 1.05; }
   .reveal-points :is(th, td) { padding: .08rem .12rem; }
+}
+
+@media (max-width: 22.5rem) {
+  .game-play-info .scoreboard-kind { display: none; }
 }
 
 @media (max-width: 63.999rem), (hover: none) {
@@ -602,7 +720,7 @@
     --dock-height: calc(var(--dock-card-width) * 1.4 + 1rem);
     --dock-bottom: env(safe-area-inset-bottom, 0px);
     grid-template-areas: "nw ne" "status deck" "controls deck" "board board" "sw se"
-                         "error error" "phase phase";
+                         "error error" "info info";
     padding-bottom: calc(var(--dock-height) + var(--dock-bottom) + .65rem);
   }
   .game-layout:has(.hand-card--draggable) .scoreboard-row:not(.has-open-hand)[data-seat] {

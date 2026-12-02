@@ -31,7 +31,7 @@ import {
 
 // Real-browser verification of the PRODUCTION page `/` (task 19.4, design.md "Real-browser verification", scenarios 1-7).
 // Evidence class 2/3: real Chromium engine, emulated viewport and touch. Not a real device, not other browsers.
-// The Seed is controlled by a `crypto.getRandomValues` stub (helpers/game.ts); AI pacing (600 ms) is real time.
+// The Seed is controlled by a `crypto.getRandomValues` stub (helpers/game.ts); AI placements are paced in real time.
 
 const hasLocalDeck = existsSync('prototypes/screen-playtest/inputs/cards/AH.svg');
 const LONG_TEST = 5 * 60_000;
