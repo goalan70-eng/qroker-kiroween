@@ -32,7 +32,8 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     await page.locator('#setup-seed').fill('7');
     await page.locator('#setup-start').click();
 
-    const anchors = ['.board-frame', '.hand', '.scoreboard-row[data-seat="P0"]', '.scoreboard-deck'];
+    const tableDeck = '.scoreboard--seated .scoreboard-deck';
+    const anchors = ['.board-frame', '.hand', '.scoreboard-row[data-seat="P0"]', tableDeck];
     await page.locator('.hand-card').first().waitFor();
     const before = await positions(page, anchors);
     const board = before[0]!;
@@ -137,7 +138,7 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     expect(await logo.boundingBox()).toEqual(logoBox);
     const horizontalPanel = (await lens.boundingBox())!;
     const horizontalCrop = (await lens.locator('.lens-viewport').boundingBox())!;
-    const horizontalDeck = (await page.locator('.scoreboard-deck').boundingBox())!;
+    const horizontalDeck = (await page.locator(tableDeck).boundingBox())!;
     expect(horizontalCrop.height).toBeCloseTo(horizontalCrop.width, 1);
     expect(horizontalDeck.x - horizontalPanel.x - horizontalPanel.width).toBeGreaterThanOrEqual(7);
     expect(horizontalDeck.x + horizontalDeck.width).toBeLessThanOrEqual(frame.x + frame.width);

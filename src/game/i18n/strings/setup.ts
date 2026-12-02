@@ -68,7 +68,7 @@ export const en = Object.freeze({
   'setup.timer.placement': 'Placement (s)',
   'setup.timer.prediction': 'Prediction (s)',
   'setup.timer.unlimited': 'Unlimited',
-  'setup.timer.hint': 'When time runs out, the game places a random card in a legal space or submits a random guess for each code.',
+  'setup.timer.hint': 'On timeout, the game plays a random legal move or submits a random guess per code.',
   'setup.timer.invalid': 'Enter a whole number from 1 to {n} for each timer.',
   'setup.start': 'Start game',
 } as const);
@@ -176,7 +176,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   // REVIEW: new text, needs native-speaker check
   'setup.timer.unlimited': '무제한',
   // REVIEW: new text, needs native-speaker check
-  'setup.timer.hint': '시간이 끝나면 카드를 무작위로 골라 놓을 수 있는 칸에 배치하거나, 조합마다 예측값을 무작위로 제출합니다.',
+  'setup.timer.hint': '시간이 끝나면 무작위로 카드를 배치하거나 조합마다 무작위로 예측합니다.',
   // REVIEW: new text, needs native-speaker check
   'setup.timer.invalid': '각 시간에 1부터 {n}까지의 정수를 입력하세요.',
   // REVIEW: new text, needs native-speaker check
