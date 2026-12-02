@@ -580,11 +580,16 @@ describe('renderEnd structure [fake-DOM, real game]', () => {
     expect(history.hasAttribute('open')).toBe(false);
   });
 
-  it('names the sole winner, and every seat that shares first place', () => {
-    for (const [scores, text] of [[scoresOf(9, 4, 4, 1), 'Winner: Alice'], [scoresOf(5, 5, 3, 0), 'Tied for first: Alice, Bob']] as const) {
+  it('shows the winning score and names every seat that shares first place', () => {
+    for (const [scores, text, score] of [
+      [scoresOf(9, 4, 4, 1), 'Winner: Alice', '9'],
+      [scoresOf(5, 5, 3, 0), 'Tied for first: Alice, Bob', '5'],
+    ] as const) {
       const r = rig();
       r.mount(withScores(VIEW_1H, scores));
       expect(withClass(r.doc, 'end-winner')[0]?.textContent).toBe(text);
+      expect(withClass(r.doc, 'end-winning-score-value')[0]?.textContent).toBe(score);
+      expect(withClass(r.doc, 'end-winning-score')[0]?.hasAttribute('hidden')).toBe(false);
     }
   });
 

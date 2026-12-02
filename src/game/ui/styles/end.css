@@ -4,11 +4,14 @@
  * Rules of this file:
  *   - The three controls are at least --touch-min (44 px) in both directions and stack on a narrow screen.
  *   - A tied rank is told by the text cue "tied" in the rank cell; the row style here only adds a bold type.
- *   - Tables scroll inside their own box on a narrow screen, never the page.
+ *   - The history tables can scroll inside their own box on a narrow screen.
  *   - Revealed card faces have no owner (the record does not supply one) and keep the neutral frame of card.css.
- *   - No font, image or network reference.
+ *   - Uses local assets and system fonts.
  */
 .end {
+  --end-divider: color-mix(in srgb, var(--rule) 48%, var(--color-paper));
+  --end-muted: #545d50;
+  --end-table-head: color-mix(in srgb, var(--felt-light) 50%, var(--color-paper));
   font-family: var(--font-ui);
   color: var(--color-ink);
 }
@@ -24,15 +27,12 @@
   background: var(--color-banner-bg);
   border: var(--stroke) solid var(--color-banner-border);
 }
-.end-ranking,
 .end-batch-points {
   display: block;
   max-inline-size: 100%;
   overflow-x: auto;
   border-collapse: collapse;
 }
-.end-ranking th,
-.end-ranking td,
 .end-batch-points th,
 .end-batch-points td {
   padding: var(--space-1) var(--space-3);
@@ -46,23 +46,127 @@
 .end-row.is-tied .end-rank {
   font-weight: 700;
 }
-/* The result comes first: winner, rank and points. The record of the game stays folded below the controls. */
+.end-result-header {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+  scroll-margin-block-start: var(--edge, .5rem);
+  padding: var(--space-3) clamp(.85rem, 2vw, 1.5rem);
+  color: var(--color-inverse);
+  background: radial-gradient(ellipse at 95% 0%, #2e5947, var(--felt) 70%);
+  border-block-end: 3px solid #c2a66b;
+  border-radius: .55rem;
+  overflow: clip;
+}
+.end-result-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -4rem;
+  inset-inline-end: -1rem;
+  inline-size: clamp(8rem, 16vw, 14rem);
+  aspect-ratio: 5 / 7;
+  background: var(--back-stock) center / cover;
+  opacity: .13;
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(to right, transparent, black 65%);
+  transform: rotate(-17deg);
+  pointer-events: none;
+}
+.end-winning-score {
+  display: grid;
+  justify-items: center;
+  min-inline-size: clamp(4.25rem, 10vw, 6.25rem);
+  margin: 0;
+  padding: .35rem .55rem;
+  background: #193d33;
+  border: 1px solid #ac965f;
+  border-radius: .35rem;
+  color: #f2dfae;
+  font-size: .75rem;
+  text-align: center;
+}
+.end-winning-score-value {
+  margin: 0;
+  color: var(--color-inverse);
+  font: 700 clamp(1.5rem, 3vw, 2.25rem)/1.05 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 .end-title {
   margin: 0;
-  font-size: 1rem;
+  color: #ede0b9;
+  font-size: .875rem;
+  font-weight: 650;
 }
 .end-winner {
-  margin: 0 0 var(--space-1);
-  font-size: 1.4rem;
-  font-weight: 750;
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.6vw, 2.15rem);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
-.end-ranking caption {
+.end-winner:empty,
+.end-winning-score[hidden],
+.end-record:empty {
+  display: none;
+}
+.end-title:focus-visible {
+  outline-color: #ffda77;
+}
+.end-ranking {
+  display: table;
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.end-ranking caption,
+.end .round-scores caption {
+  padding-block-end: var(--space-2);
   text-align: start;
   font-weight: 700;
+  color: var(--felt);
+}
+.end-ranking thead,
+.end .round-scores thead {
+  background: var(--end-table-head);
+  color: var(--felt);
+  font-size: .8125rem;
+}
+.end-ranking :is(th, td) {
+  padding: .25rem clamp(.25rem, 1vw, .85rem);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.end-ranking tr > :first-child {
+  inline-size: 26%;
+}
+.end-ranking tr > :nth-child(2) {
+  inline-size: 9%;
+}
+.end-ranking tr > :nth-child(4) {
+  inline-size: 18%;
+}
+.end-ranking thead th {
+  text-align: end;
+}
+.end-ranking th:first-child {
+  text-align: start;
+}
+.end-ranking tbody tr,
+.end .round-scores tbody tr {
+  border-block-end: 1px solid var(--end-divider);
 }
 .end-row[data-rank="1"] {
-  background: var(--color-banner-bg);
+  background: color-mix(in srgb, var(--color-banner-bg) 60%, var(--color-paper));
   color: var(--color-banner-fg);
+}
+.end-row[data-rank="1"] > th {
+  box-shadow: inset 3px 0 #a68135;
 }
 .end-rank,
 .end-final {
@@ -73,12 +177,17 @@
   font-size: .8rem;
   font-weight: 400;
 }
-.end-hand,
-.end-note {
+.end-kind,
+.end-note,
+.end-hint {
   font-size: .875rem;
+  color: var(--end-muted);
+}
+.end-kind {
+  font-weight: 400;
 }
 .end-note {
-  margin-block: var(--space-1) var(--space-3);
+  margin-block: var(--space-2) var(--space-3);
 }
 /* Points earned per round are part of the result, so this screen shows them at every width. */
 .end .round-score-sheet {
@@ -93,31 +202,29 @@
   table-layout: fixed;
   font-variant-numeric: tabular-nums;
 }
-.end .round-scores caption {
-  padding-block: var(--space-1);
-  font-weight: 700;
-  text-align: start;
-}
-.end .round-scores tr {
-  border-block-end: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
-}
 .end .round-scores :is(th, td) {
-  padding: .1rem var(--space-1);
+  padding: .22rem var(--space-1);
   text-align: center;
   overflow-wrap: anywhere;
 }
 .end .round-scores th:first-child {
-  inline-size: 28%;
+  inline-size: 26%;
+  padding-inline-start: clamp(.25rem, 1vw, .85rem);
   text-align: start;
+}
+.end .round-scores tr > :last-child {
+  inline-size: 4.5rem;
+  background: var(--end-table-head);
 }
 .end .round-scores .round-scores__total {
   font-weight: 750;
 }
 .end-record {
-  margin-block-start: var(--space-4);
-  border-block-start: var(--stroke) solid var(--color-ink);
+  margin-block-start: var(--space-3);
+  border-block-start: 1px solid var(--end-divider);
 }
 .end-history-toggle {
+  color: var(--felt);
   box-sizing: border-box;
   min-block-size: var(--touch-min);
   padding-block: var(--space-2);
@@ -132,33 +239,28 @@
   outline: var(--stroke-strong) solid var(--color-focus);
   outline-offset: var(--stroke);
 }
-@media (min-width: 40rem) {
-  .end-ranking {
-    display: table;
-    inline-size: 100%;
-  }
-  .end-ranking th,
-  .end-ranking td {
-    padding-block: .1rem;
-  }
-  .end-ranking tbody th,
-  .end-ranking .end-rank {
-    white-space: nowrap;
-  }
-}
-/* On a phone the rank and the points fit without sideways scrolling; the hand size is in the scoreboard below. */
+/* Keep all result columns readable without sideways scrolling on a phone. */
 @media (max-width: 39.999rem) {
+  .end .round-scores tr > :last-child {
+    inline-size: 2.5rem;
+  }
   .end-ranking th,
   .end-ranking td {
     padding: var(--space-1);
-    font-size: .875rem;
+    font-size: .8125rem;
   }
   .end-ranking .end-rank,
   .end-ranking .end-final {
     font-size: 1.05rem;
   }
-  .end-ranking tr > :last-child {
-    display: none;
+  .end-ranking tr > :first-child {
+    inline-size: 23%;
+  }
+  .end-ranking tr > :nth-child(2) {
+    inline-size: 13%;
+  }
+  .end-ranking tr > :nth-child(4) {
+    inline-size: 20%;
   }
   .end-ranking .end-kind {
     display: none;
@@ -184,7 +286,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  margin-block-start: var(--space-2);
+  margin-block-start: var(--space-3);
 }
 .end-control {
   display: flex;
@@ -198,10 +300,24 @@
   min-block-size: var(--touch-min);
   padding: var(--space-2) var(--space-4);
   font: inherit;
-  color: var(--color-inverse);
-  background: var(--color-ink);
-  border: var(--stroke) solid var(--color-ink);
+  color: var(--felt);
+  background: var(--color-paper);
+  border: 1px solid var(--rule);
+  border-radius: .4rem;
+  font-weight: 650;
   cursor: pointer;
+}
+.end-button:hover {
+  background: var(--end-table-head);
+  border-color: var(--felt);
+}
+#end-rematch {
+  color: var(--color-inverse);
+  background: var(--felt);
+  border-color: var(--felt);
+}
+#end-rematch:hover {
+  background: #265548;
 }
 .end-button:focus-visible {
   outline: var(--stroke-strong) solid var(--color-focus);
@@ -209,6 +325,7 @@
 }
 .end-hint {
   margin: 0;
+  line-height: 1.4;
 }
 .end-engine-error:empty {
   display: none;

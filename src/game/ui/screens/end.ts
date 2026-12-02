@@ -331,6 +331,16 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
   let shown: EndViewModel | null = null;
 
   const titleEl = h('h2', { id: 'end-title', class: 'end-title', attrs: { tabindex: -1 } });
+  const winnerEl = h('p', { class: 'end-winner' });
+  const scoreLabel = h('dt');
+  const scoreValue = h('dd', { class: 'end-winning-score-value' });
+  const winningScore = h('dl', { class: 'end-winning-score', attrs: { hidden: '' } }, scoreLabel, scoreValue);
+  const resultHeader = h(
+    'header',
+    { class: 'end-result-header' },
+    h('div', { class: 'end-result-heading' }, titleEl, winnerEl),
+    winningScore,
+  );
   const contentSlot = h('div', { class: 'end-content' });
   const historySlot = h('div', { class: 'end-record' });
   let historyOpen = false;
@@ -366,7 +376,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
   }
 
   const actionSlot = h('div', { class: 'end-actions' }, engineEl);
-  const panel = h('section', { class: 'end', aria: { labelledby: 'end-title' } }, titleEl, contentSlot, actionSlot, historySlot);
+  const panel = h('section', { class: 'end', aria: { labelledby: 'end-title' } }, resultHeader, contentSlot, actionSlot, historySlot);
 
   /** The mode of a freshly shown screen for `view`; also decides whether the model can be built at all. */
   function modeFor(view: PlayerView | null): EndMode {
@@ -437,12 +447,6 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     );
   }
 
-  function paintWinner(model: EndViewModel): HTMLElement {
-    const first = model.ranking.filter((seat) => seat.rank === 1);
-    const key = first.length > 1 ? 'end.winnerTied' : 'end.winner';
-    return h('p', { class: 'end-winner' }, t(key, { names: first.map((seat) => seat.name).join(', ') }));
-  }
-
   function paintHistory(model: EndViewModel): HTMLElement {
     // Every table on this screen lists the players in the order of the final ranking.
     const place = new Map(model.ranking.map((seat, index) => [seat.id, index]));
@@ -505,6 +509,9 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
   function paintContent(): void {
     clear(contentSlot);
     clear(historySlot);
+    winnerEl.textContent = '';
+    winningScore.setAttribute('hidden', '');
+    scoreValue.textContent = '';
     const view = current.view;
     if (mode === 'empty') {
       contentSlot.appendChild(h('p', { class: 'end-empty' }, t('end.empty')));
@@ -529,7 +536,15 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     if (model.provisional && options.banner !== false) {
       contentSlot.appendChild(h('p', { class: 'end-banner', attrs: { role: 'note' } }, t('common.provisionalScoring')));
     }
-    contentSlot.appendChild(paintWinner(model));
+    const first = model.ranking.filter((seat) => seat.rank === 1);
+    const key = first.length > 1 ? 'end.winnerTied' : 'end.winner';
+    winnerEl.textContent = t(key, { names: first.map((seat) => seat.name).join(', ') });
+    const score = first[0]?.finalScore;
+    if (score !== undefined && first.every((seat) => seat.finalScore === score)) {
+      scoreLabel.textContent = t('end.col.final');
+      scoreValue.textContent = String(score);
+      winningScore.removeAttribute('hidden');
+    }
     contentSlot.appendChild(paintRanking(model));
     contentSlot.appendChild(h('p', { class: 'end-note' }, t('end.note')));
     if (view?.phase === 'ENDED') contentSlot.appendChild(renderRoundScores(h, view, t));
@@ -633,7 +648,7 @@ export function renderEnd(doc: EndDocument, root: HTMLElement, input: EndInput, 
     if (controlsShown) (buttons.get('rematch') as HTMLElement).focus({ preventScroll: true });
     else if (statusEl !== null) statusEl.focus();
     else titleEl.focus();
-    if (typeof titleEl.scrollIntoView === 'function') titleEl.scrollIntoView({ block: 'start' });
+    if (typeof resultHeader.scrollIntoView === 'function') resultHeader.scrollIntoView({ block: 'start' });
   }
 
   // ---- initial state --------------------------------------------------------------------------------------

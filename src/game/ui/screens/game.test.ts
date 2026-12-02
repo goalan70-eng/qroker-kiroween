@@ -227,7 +227,9 @@ describe('one human seat: setup to final ranking through the host DOM', () => {
       onStep: (hh) => {
         expect(bannerCount(hh), 'exactly one banner').toBe(1);
         expect(text(byClass(hh, 'game-seed')[0])).toBe(`Seed: ${String(seed)}`);
-        expect(byClass(hh, 'scoreboard').length, 'scoreboard').toBe(1);
+        if (hh.input().model.screen === 'GAME') {
+          expect(byClass(hh, 'scoreboard').length, 'scoreboard during play').toBe(1);
+        }
         const view = hh.input().view;
         if (view?.phase === 'GUESS_COLLECT') {
           const aiDone = view.rules.seats.every((s) => s.kind !== 'AI' || view.guessSubmitted[s.id]);
@@ -250,6 +252,7 @@ describe('one human seat: setup to final ranking through the host DOM', () => {
     expect(reveals).toBeGreaterThan(0);
     const rows = elementsOf(byClass(h, 'end-ranking')[0] as FakeEl).filter((e) => e.tagName === 'tr' && e.hasAttribute('data-seat'));
     expect(rows.length, 'ranking rows').toBe(4);
+    expect(byClass(h, 'scoreboard').length, 'scoreboard after the game').toBe(0);
     expect(byClass(h, 'placement-panel').length, 'placement-panel').toBe(0);
     expect(byId(h, 'game-abandon-open')?.hasAttribute('hidden')).toBe(true); // a finished game has nothing to abandon
     expect(text(byClass(h, 'game-live')[0])).toBe('The game is over.');
@@ -260,6 +263,7 @@ describe('one human seat: setup to final ranking through the host DOM', () => {
     expect(h.input().seed).toBe(12345);
     expect(text(byClass(h, 'game-seed')[0])).toBe('Seed: 12345');
     expect(byClass(h, 'end').length, 'end').toBe(0);
+    expect(byClass(h, 'scoreboard').length, 'scoreboard after replay').toBe(1);
     click(byId(h, 'game-abandon-open'));
     click(byId(h, 'abandon-confirm'));
     expect(h.input().model.screen).toBe('SETUP');

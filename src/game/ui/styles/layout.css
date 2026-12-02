@@ -5,7 +5,7 @@
  *
  * Rules of this file:
  *   - Mobile first. Portrait stacks, in DOM order: status, Board, Hand, placement controls, error, the Guess form or the
- *     reveal or the final screen, the scoreboard. `.placement-panel` and its slot use `display: contents`, so the panel's
+ *     reveal or the final screen, and the scoreboard during play. `.placement-panel` and its slot use `display: contents`, so the panel's
  *     own parts take part in the layout of `.game-layout` and the page has ONE ordering.
  *   - Landscape (`orientation: landscape` and `min-width: 600px`): two columns. The Board is on the left; the status, the
  *     Hand, the placement controls, the error, the Guess form or reveal and the scoreboard form the side panel on the
@@ -696,15 +696,21 @@
   }
   .scoreboard-deck { margin-block-start: .25rem; font-size: .8rem; }
   .game-layout:has(.end) {
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(13rem, 18rem);
-    align-items: stretch;
-    padding: var(--edge);
+    box-sizing: border-box;
+    inline-size: min(100%, clamp(58rem, 84cqw, 72rem));
+    justify-self: center;
+    padding: var(--edge) clamp(var(--edge), 2.5cqw, 2rem);
     border-radius: .8rem;
     background: var(--color-paper);
   }
-  .game-layout:has(.end) .game-main-slot { grid-area: 1 / 1; }
-  .game-layout:has(.end) .game-score-slot { grid-area: 1 / 2; }
+  .game-layout:has(.end) .game-main-slot {
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+}
+
+.game-layout:has(.end) {
+  display: block;
 }
 
 @container desktop (min-width: 42rem) and (max-width: 72rem) {

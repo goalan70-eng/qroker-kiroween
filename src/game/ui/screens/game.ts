@@ -18,7 +18,7 @@
 //            of a Guess batch have not submitted yet
 //   GUESS    GUESS_COLLECT, private `view`, every AI Seat has `guessSubmitted`          guess form, board with the regions, scoreboard
 //   REVEAL   phase REVEAL (`publicView ?? view`)                                        reveal, read-only board, scoreboard
-//   END      phase ENDED (`publicView ?? view`)                                         end, scoreboard
+//   END      phase ENDED (`publicView ?? view`)                                         end
 //
 // Gate order. When `model.gate` is not null the host closes an open overlay, then creates the gate through
 // `renderPrivacyGate`, whose `clearPrivate` hook is `disposeGameplay`: the Hand, Board, Guess form and every other
@@ -667,7 +667,8 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
       backs: input.backs,
       openHandSeat: mode === 'PLACEMENT' ? input.view?.viewer : undefined,
     };
-    if (score === null) score = renderScoreboard(doc, scoreSlot, data, tr, scoreOptions);
+    if (mode === 'END') disposeScore();
+    else if (score === null) score = renderScoreboard(doc, scoreSlot, data, tr, scoreOptions);
     else score.update(data, scoreOptions);
 
     // Placement panel (private view of the viewer).

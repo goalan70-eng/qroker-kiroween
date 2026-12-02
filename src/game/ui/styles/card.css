@@ -195,10 +195,10 @@
 }
 
 /* The stock is shared. Only the mark layer of a loose physical back is mirrored for duplex printing. */
+:root { --back-stock: url('./marked-card-back.webp'); }
 .table-card-back, .card-face--down { --card-marks: none; }
 .table-card-back,
 .card-face--down::after {
-  --back-stock: url('./marked-card-back.webp');
   background: transparent var(--back-stock) center / 100% 100% no-repeat;
 }
 .card-face--down::after {
