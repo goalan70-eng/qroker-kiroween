@@ -69,6 +69,7 @@ import { errorMessageKey } from '../../i18n';
 import { createH, renderWithFocus } from '../dom';
 import type { CreateDoc, FocusDoc } from '../dom';
 import type { Translate } from '../components/card-face';
+import type { Schedule, ScheduleHandle } from '../controller';
 import { buildGuesses, GUESS_MAX, GUESS_MIN, guessFormToken, isGuessFormStale, parseGuessText, regionCells } from '../guess-model';
 import type { GuessFormToken } from '../guess-model';
 
@@ -95,6 +96,8 @@ export interface GuessEntryInput {
 
 export interface GuessEntryOptions {
   readonly countdown?: HTMLElement;
+  /** Schedule dismissal when the host has reserved the one-time tip for this form. */
+  readonly firstTipSchedule?: Schedule;
   /** Move the focus to the first input when the form is shown. Default `true`. */
   readonly autoFocus?: boolean;
   /** Public hook for a per-code Board highlight: the Quad_Key of the focused input, or `null`. */
@@ -124,6 +127,8 @@ export interface GuessEntryHandle {
 /** Every string key this module passes to `t`, apart from the engine's `error.<code>` messages. */
 export const GUESS_ENTRY_STRING_KEYS = [
   'guess.form.label',
+  'guess.firstTip',
+  'guess.firstTip.close',
   'guess.input.label',
   'guess.input.region',
   'guess.error.missing',
@@ -164,6 +169,9 @@ function clear(el: HTMLElement): void {
 const inputId = (key: QuadKey): string => `guess-input-${key}`;
 const regionId = (key: QuadKey): string => `guess-region-${key}`;
 const errorId = (key: QuadKey): string => `guess-error-${key}`;
+const FIRST_TIP_TEXT_ID = 'guess-first-tip-text';
+const FIRST_TIP_DURATION_MS = 7000;
+const rowDescription = (key: QuadKey): string => `${regionId(key)} ${errorId(key)}`;
 
 const valueOf = (input: HTMLElement): string => {
   const value: unknown = (input as unknown as { value?: unknown }).value;
@@ -198,6 +206,16 @@ export function renderGuessEntry(
   let engineEl: HTMLElement | null = null;
   let statusEl: HTMLElement | null = null;
   let seatItems: { readonly seat: PlayerId; readonly el: HTMLElement }[] = [];
+  let tipTimer: ScheduleHandle | undefined;
+
+  const tipText = h('p', { id: FIRST_TIP_TEXT_ID });
+  const tipClose = h('button', {
+    id: 'guess-first-tip-close',
+    class: 'guess-first-tip-close',
+    attrs: { type: 'button' },
+    on: { click: () => dismissTip(true) },
+  }, '×');
+  const tip = h('div', { class: 'guess-first-tip' }, tipText, tipClose);
 
   const bodySlot = h('div', { class: 'guess-body' });
   const seatsLabel = h('p', { class: 'guess-seats-label' });
@@ -206,6 +224,16 @@ export function renderGuessEntry(
   const panel = h('section', { class: 'guess-entry' }, bodySlot, seatsSlot);
 
   const hadSubmitted = (view: PlayerView): boolean => view.guessSubmitted[view.viewer] === true || view.myGuesses !== null;
+
+  function dismissTip(restoreFocus: boolean): void {
+    tipTimer?.cancel();
+    tipTimer = undefined;
+    if (tip.parentNode === null) return;
+    const closeHadFocus = restoreFocus && doc.activeElement === tipClose;
+    tip.parentNode.removeChild(tip);
+    for (const row of rows) row.input.setAttribute('aria-describedby', rowDescription(row.key));
+    if (closeHadFocus) rows[0]?.input.focus();
+  }
 
   // ---- form construction ----------------------------------------------------------------------------------
 
@@ -216,7 +244,7 @@ export function renderGuessEntry(
       focusKey: inputId(key),
       class: 'guess-input',
       attrs: { type: 'text', inputmode: 'numeric', placeholder: `${GUESS_MIN}–${GUESS_MAX}`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' },
-      aria: { describedby: `${regionId(key)} ${errorId(key)}`, invalid: 'false' },
+      aria: { describedby: options.firstTipSchedule ? `${FIRST_TIP_TEXT_ID} ${rowDescription(key)}` : rowDescription(key), invalid: 'false' },
       on: {
         keydown: (event) => {
           const e = event as KeyboardEvent;
@@ -281,6 +309,7 @@ export function renderGuessEntry(
         },
       },
       h('div', { class: 'guess-heading' }, titleEl, options.countdown ?? null),
+      options.firstTipSchedule ? tip : null,
       ...built.map((b) => b.field),
       engineEl,
       submitEl,
@@ -291,6 +320,7 @@ export function renderGuessEntry(
 
   /** Clears every typed value and removes the inputs: nothing of a Guess stays in the DOM. */
   function discardInputs(): void {
+    dismissTip(false);
     for (const row of rows) clearValue(row.input);
     const hadRows = rows.length > 0;
     rows = [];
@@ -347,6 +377,10 @@ export function renderGuessEntry(
   function paint(): void {
     if (mode === 'form') {
       if (titleEl !== null) setText(titleEl, t('guess.form.label'));
+      if (tip.parentNode !== null) {
+        setText(tipText, t('guess.firstTip'));
+        tipClose.setAttribute('aria-label', t('guess.firstTip.close'));
+      }
       if (submitEl !== null) setText(submitEl, t('guess.submit'));
       if (engineEl !== null) setText(engineEl, engineError === null ? '' : t(errorMessageKey(engineError)));
       for (const row of rows) {
@@ -447,6 +481,10 @@ export function renderGuessEntry(
   root.appendChild(panel);
   paint();
   if (options.autoFocus !== false) focusFirst();
+  if (tip.parentNode !== null && options.firstTipSchedule) {
+    const handle = options.firstTipSchedule(() => dismissTip(true), FIRST_TIP_DURATION_MS);
+    if (tip.parentNode !== null) tipTimer = handle;
+  }
 
   return {
     element: panel,

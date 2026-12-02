@@ -65,7 +65,7 @@ import { renderScoreboard } from '../components/scoreboard';
 import type { ScoreboardHandle } from '../components/scoreboard';
 import type { SeatTiming, TimerClock } from '../components/seat-timers';
 import { DEFAULT_PLACEMENT_SECONDS, DEFAULT_PREDICTION_SECONDS } from '../setup-model';
-import type { RenderInput } from '../controller';
+import type { RenderInput, Schedule } from '../controller';
 import { createH, renderWithFocus } from '../dom';
 import type { FocusDoc } from '../dom';
 import { regionCells } from '../guess-model';
@@ -95,6 +95,7 @@ export type GameScreenDocument = PlacementPanelDocument & ModalDocument & FocusD
 
 export interface GameScreenOptions {
   readonly timerClock?: TimerClock;
+  readonly firstGuessTip?: { readonly claim: () => boolean; readonly schedule: Schedule };
   readonly audio?: AudioController;
   readonly settingsShell?: Pick<ShellHandle, 'header' | 'languageRow'>;
   readonly doc: GameScreenDocument;
@@ -703,8 +704,10 @@ export function createGameScreen(options: GameScreenOptions): GameScreen {
       const key = `${view.viewer}|${view.pendingQuadKeys.join(',')}`;
       if (guess !== null && guess.key !== key) disposeGuess();
       if (guess === null) {
+        const tip = options.firstGuessTip;
         const handle = renderGuessEntry(doc, playInfoSlot, input, tr, {
           countdown: timing ? formCountdown : undefined,
+          firstTipSchedule: tip?.claim() ? tip.schedule : undefined,
           onRegionFocus: (quadKey) => {
             if (disposed || quadKey === focusedRegion) return;
             const board = boardSlot.firstChild as HTMLElement | null;

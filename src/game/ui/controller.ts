@@ -84,6 +84,7 @@
 import { backArt } from './back-art';
 import type { TableBacks } from './back-art';
 import { getStrategy } from '../ai/registry';
+import { chooseSeeded } from '../ai/strategy';
 import type { AIStrategy, AiContext } from '../ai/strategy';
 import { actingSeats, reduce } from '../core/engine';
 import { rotationChangesCorners } from '../core/fragment-layout';
@@ -93,7 +94,7 @@ import { parseSeed } from '../core/seed';
 import { deepFreeze, defaultConfig, newGame } from '../core/state';
 import type { GameState } from '../core/state';
 import type { Action, CardId, Difficulty, ErrorCode, GameConfig, GridPosition, IdentityVisibility, PlayerId } from '../core/types';
-import { viewFor } from '../core/view';
+import { legalCellsFor, viewFor } from '../core/view';
 import type { PlayerView } from '../core/view';
 import { DEFAULT_LANGUAGE, errorMessageKey, getLanguage, isLang, setLanguage, t } from '../i18n';
 import type { Lang } from '../i18n';
@@ -105,7 +106,7 @@ import type { GatePurpose } from './screens/privacy-gate';
 import { draftContextFor, EMPTY_DRAFT, errorCodeForIssue, reduceDraft, validateDraft } from './placement-draft';
 import type { DraftEvent, DraftIssue, DraftResult, RotationInfoMap } from './placement-draft';
 import { mountShell } from './shell';
-import { sanitizeSetupPrefs, seatsFor, validateSetup } from './setup-model';
+import { DEFAULT_PLACEMENT_SECONDS, DEFAULT_PREDICTION_SECONDS, sanitizeSetupPrefs, seatsFor, validateSetup } from './setup-model';
 import type { SetupOptions, SetupPrefs } from './setup-model';
 import { createStore, initialModel } from './store';
 import type { AppModel, DisplayErrorRecord, Notice, NoticeReason } from './store';
@@ -243,6 +244,8 @@ export type GameSound = 'shuffle' | 'place' | 'place-draw' | 'place-code' | 'rev
 export interface AppDeps {
   readonly playSound?: (sound: GameSound) => void;
   readonly schedule: Schedule;
+  /** Scheduler for timed human turns when the host provides a countdown. */
+  readonly scheduleTurnTimeout?: Schedule;
   readonly renderer: Renderer;
   /** A Seed for a new game when `startGame` and `restart` get none: an integer in 0..4294967295. */
   readonly randomSeed: () => number;
@@ -352,6 +355,7 @@ export function createController(deps: AppDeps): Controller {
   /** Token of the pending AI step, or `null`. Only the callback holding this token may run. */
   let pendingStep: number | null = null;
   let scheduledHandle: ScheduleHandle | null = null;
+  let humanTimeout: { readonly state: GameState; readonly viewer: PlayerId; readonly seconds: number; handle?: ScheduleHandle } | null = null;
   /** The last accepted human Action and the log length right after it (double-click guard). */
   let lastAccepted: { readonly action: Action; readonly logLength: number } | null = null;
   /** Gate sequencing markers (design "Gate sequencing model"). Closure state, not part of the model. */
@@ -506,6 +510,7 @@ export function createController(deps: AppDeps): Controller {
       lastFingerprint = fingerprint;
       return Object.freeze(stale ? { ...next, draft: EMPTY_DRAFT, gestureEpoch: next.gestureEpoch + 1 } : next);
     });
+    syncHumanTimeout();
   }
 
   // ---- saving (task 20.4) ---------------------------------------------------------------------------------
@@ -636,6 +641,62 @@ export function createController(deps: AppDeps): Controller {
   function invalidate(): void {
     epoch++;
     cancelPending();
+    cancelHumanTimeout();
+  }
+
+  function cancelHumanTimeout(): void {
+    const pending = humanTimeout;
+    humanTimeout = null;
+    pending?.handle?.cancel();
+  }
+
+  function syncHumanTimeout(): void {
+    const schedule = deps.scheduleTurnTimeout;
+    if (schedule === undefined || disposed) return;
+    const g = game;
+    const { viewer, gate, setupPrefs } = store.get();
+    if (g === null || viewer === null || gate !== null) {
+      cancelHumanTimeout();
+      return;
+    }
+    const state = g.state;
+    let seconds: number | null = null;
+    if (state.phase === 'PLACEMENT' && state.turn === viewer) {
+      if (setupPrefs.placementSeconds !== null) seconds = setupPrefs.placementSeconds ?? DEFAULT_PLACEMENT_SECONDS;
+    } else if (state.phase === 'GUESS_COLLECT' && setupPrefs.predictionSeconds !== null) {
+      const pending = actingSeats(state);
+      // The human form opens after the AI predictions, or after the human takes the device.
+      if (pending.includes(viewer) && !pending.some((seat) => seatKind(g.config, seat) === 'AI')) {
+        seconds = setupPrefs.predictionSeconds ?? DEFAULT_PREDICTION_SECONDS;
+      }
+    }
+    if (seconds === null) {
+      cancelHumanTimeout();
+      return;
+    }
+    if (humanTimeout?.state === state && humanTimeout.viewer === viewer && humanTimeout.seconds === seconds) return;
+
+    cancelHumanTimeout();
+    const pending: NonNullable<typeof humanTimeout> = { state, viewer, seconds };
+    humanTimeout = pending;
+    const handle = schedule(() => {
+      if (humanTimeout !== pending || disposed || game !== g || g.state !== state) return;
+      humanTimeout = null;
+      const view = viewFor(state, viewer);
+      const decisionSeed = decisionSeedOf(state, viewer);
+      if (state.phase === 'GUESS_COLLECT') {
+        dispatchHuman(getStrategy('BEGINNER').chooseGuesses(view, { decisionSeed }));
+      } else {
+        const cells = legalCellsFor(view);
+        if (cells.length === 0 || view.myHand.length === 0) return;
+        const rng = mulberry32(decisionSeed);
+        dispatchHuman({
+          type: 'PLACE', player: viewer, card: chooseSeeded(view.myHand, rng),
+          pos: chooseSeeded(cells, rng), orientation: 0,
+        });
+      }
+    }, seconds * 1000);
+    if (humanTimeout === pending) pending.handle = handle;
   }
 
   /** Whether an AI seat (or the automatic acknowledgement of an all-AI game) has to act now. */
@@ -1204,6 +1265,7 @@ export interface MountDeps {
   /** Initial language candidates used when there is no saved language preference. */
   readonly languages: readonly string[] | string | null | undefined;
   readonly schedule: Schedule;
+  readonly scheduleTurnTimeout?: Schedule;
   readonly randomSeed: () => number;
   readonly strategyFor?: (difficulty: Difficulty) => AIStrategy;
   /** Task 20.4: the injected storage and clock; persistence is active only when both are given. */
@@ -1234,6 +1296,7 @@ export function mountApp(root: HTMLElement, deps: MountDeps, shell = mountShell(
   const controller = createController({
     playSound: deps.playSound,
     schedule: deps.schedule,
+    scheduleTurnTimeout: deps.scheduleTurnTimeout,
     randomSeed: deps.randomSeed,
     ...(deps.strategyFor === undefined ? {} : { strategyFor: deps.strategyFor }),
     ...(deps.store === undefined ? {} : { store: deps.store }),

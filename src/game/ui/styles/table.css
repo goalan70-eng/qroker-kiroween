@@ -43,6 +43,7 @@
   box-sizing: border-box;
   block-size: 16rem;
   min-block-size: 0;
+  container: play-info / size;
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
@@ -123,6 +124,51 @@
   box-shadow: inset 4px 0 #31694e;
 }
 .game-play-info .scoreboard-deck { font-size: .75rem; }
+
+@container play-info (min-height: 12.5rem) {
+  .game-play-info .scoreboard-table {
+    font-size: clamp(.875rem, 5.5cqh, 1rem);
+  }
+  .game-play-info .scoreboard-table thead th {
+    padding-block: .4rem;
+  }
+  .game-play-info .scoreboard-table tbody :is(th, td) {
+    padding-block: clamp(.45rem, 4.1cqh, .78rem);
+  }
+  .game-play-info .scoreboard-score { font-size: 1.08em; }
+  .scoreboard-standings-header {
+    min-block-size: 2rem;
+    margin-block-end: .45rem;
+  }
+  .scoreboard-standings-header h2 { font-size: 1.35rem; }
+  .scoreboard-turn { font-size: .8rem; }
+  .game-play-info .scoreboard-deck { font-size: .8125rem; }
+
+  .game-play-info .guess-entry:has(.guess-form) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-block-size: 100%;
+  }
+  .game-play-info .guess-form {
+    gap: clamp(.65rem, 4.75cqh, .9rem);
+  }
+  .game-play-info .guess-title { font-size: 1.25rem; }
+  .game-play-info :is(.guess-input, .guess-submit) {
+    min-block-size: clamp(3rem, 19cqh, 3.5rem);
+  }
+  .game-play-info .guess-input {
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@container play-info (12.5rem <= height < 16rem) {
+  .game-play-info .scoreboard-table thead { font-size: .8125rem; }
+  .game-play-info .scoreboard-table thead th:first-child { inline-size: 18%; }
+  .game-play-info .scoreboard-table tbody :is(th, td) { padding-block: .4rem; }
+  .game-play-info .scoreboard-deck { margin-block-start: .35rem; }
+}
 .seat-cards, .game-layout .placement-hand[data-seat] .hand {
   display: flex;
   justify-content: center;

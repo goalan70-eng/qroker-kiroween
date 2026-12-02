@@ -31,13 +31,16 @@ describe('strings/guess.ts', () => {
     }
   });
 
-  it('is plain text: no markup, no Hidden_Sum word, no CardId, no Guess number, no range literal', () => {
+  it('keeps private values and range literals out of the copy, with public rank values in the tip', () => {
+    const publicRanks = 'A=1, J=11, Q=12, K=13';
     for (const lang of [en, ko]) {
+      expect(lang['guess.firstTip']).toContain(publicRanks);
       for (const [key, value] of Object.entries(lang)) {
         expect(value, key).not.toMatch(/[<>]/);
         expect(value, key).not.toMatch(/Hidden_Sum|hiddenSum/);
         for (const card of ALL_CARDS) expect(value.includes(card), `${key} ${card}`).toBe(false);
-        expect(value.replace(/2×2/g, ''), `${key} has a number literal (the range comes from core/score)`).not.toMatch(/\d/);
+        const text = key === 'guess.firstTip' ? value.replace(publicRanks, '') : value;
+        expect(text.replace(/2×2/g, ''), `${key} has a number literal (the range comes from core/score)`).not.toMatch(/\d/);
       }
     }
   });

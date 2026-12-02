@@ -160,6 +160,38 @@
   flex-direction: column;
   gap: .45rem;
 }
+.guess-first-tip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .25rem;
+  padding-inline-start: .55rem;
+  color: var(--felt);
+  background: var(--felt-light);
+  border-inline-start: 3px solid var(--felt);
+  border-radius: .35rem;
+}
+.guess-first-tip p {
+  margin: 0;
+  padding-block: .35rem;
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+.guess-first-tip-close {
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: .3rem;
+  font: 600 1.2rem/1 var(--font-ui);
+  cursor: pointer;
+}
+.guess-first-tip-close:focus-visible {
+  outline: var(--stroke-strong) solid var(--color-focus);
+  outline-offset: -3px;
+}
 .guess-title {
   font-size: 1.05rem;
   line-height: 1.3;

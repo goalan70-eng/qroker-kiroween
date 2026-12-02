@@ -336,6 +336,34 @@ describe('the form for one-code and two-code batches [fake-DOM, real engine]', (
 // ---------------------------------------------------------------------------------------------------------
 
 describe('validation before sending [fake-DOM, real engine]', () => {
+  it.each(['close', 'timer'] as const)('keeps the input usable before and after the first tip closes by %s', (method) => {
+    const r = rig(batchGame(['HUMAN', 'AI', 'AI', 'AI'], 1));
+    let expire = (): void => undefined;
+    let cancelled = false;
+    r.mount('P0', { firstTipSchedule: (callback, delay) => {
+      expect(delay).toBe(7000);
+      expire = callback;
+      return { cancel: () => { cancelled = true; } };
+    } });
+    const input = inputsOf(r.doc)[0] as FakeEl;
+    expect(byId(r.doc, 'guess-first-tip-text')?.textContent).toContain('A=1, J=11, Q=12, K=13');
+    expect(r.doc.activeElement === input).toBe(true);
+    typeInto(input, '28');
+    if (method === 'close') {
+      const close = byId(r.doc, 'guess-first-tip-close');
+      close.focus();
+      close.fire('click');
+    } else {
+      expire();
+    }
+    expect(r.doc.getElementById('guess-first-tip-text')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).not.toContain('guess-first-tip-text');
+    expect(r.doc.activeElement === input).toBe(true);
+    expect((input as unknown as { value: string }).value).toBe('28');
+    expect(cancelled).toBe(true);
+    expect(r.calls).toHaveLength(0);
+  });
+
   const INVALID: readonly [string, string][] = [
     ['4.0', 'Enter a whole number'],
     ['1e1', 'Enter a whole number'],

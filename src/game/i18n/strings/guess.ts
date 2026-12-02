@@ -4,7 +4,7 @@
 //   `{name}` a public Seat name, `{key}` a public Quad_Key such as "D4", `{cells}` the public cell notations of the
 //   2x2 region of a code, `{min}` and `{max}` the Guess range (the screen passes `GUESS_MIN` and `GUESS_MAX`; the
 //   numbers are not written into the texts, so the range stays in core/score only).
-// No string names a card, a Guess value or a Hidden_Sum. Missing and out-of-range entries have field-specific messages.
+// The first tip gives public rank values. Missing and out-of-range entries have field-specific messages.
 //
 // Korean text status: every Korean string here is new text and carries `// REVIEW: new text, needs native-speaker
 // check`.
@@ -18,6 +18,8 @@ export const en = Object.freeze({
 
   // Guess form.
   'guess.form.label': 'Your guesses',
+  'guess.firstTip': 'Guess the sum of the four cards in the highlighted 2×2 area. A=1, J=11, Q=12, K=13.',
+  'guess.firstTip.close': 'Dismiss the guessing tip',
   'guess.input.label': 'Code {key}',
   'guess.input.region': 'Code {key}: the 2×2 region of the board with the spaces {cells}.',
   'guess.error.range': 'Try again with a whole number from {min} to {max}.',
@@ -44,6 +46,10 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
 
   // REVIEW: new text, needs native-speaker check
   'guess.form.label': '내 예측값',
+  // REVIEW: new text, needs native-speaker check
+  'guess.firstTip': '표시된 2×2 칸에 있는 카드 네 장의 합을 맞혀 보세요. A=1, J=11, Q=12, K=13.',
+  // REVIEW: new text, needs native-speaker check
+  'guess.firstTip.close': '예측 안내 닫기',
   // REVIEW: new text, needs native-speaker check
   'guess.input.label': '{key} 조합',
   // REVIEW: new text, needs native-speaker check

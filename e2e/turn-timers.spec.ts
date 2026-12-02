@@ -28,8 +28,6 @@ test('each seat gets its configured placement and prediction clock after handoff
   await club('6').click();
   await page.locator('.board-cell[data-row="2"][data-col="3"]').click();
   await expect.poll(() => atSeat('P0').locator('progress').evaluate(el => (el as HTMLProgressElement).value)).toBeLessThanOrEqual(4.2);
-  await page.clock.fastForward(8000);
-  await expect(atSeat('P0')).toContainText('Time up');
   await page.locator('.placement-button--confirm').click();
 
   await expect(gate).toBeVisible();
@@ -50,17 +48,40 @@ test('each seat gets its configured placement and prediction clock after handoff
     await expect(formTimer).toBeVisible();
     await expect(formTimer).toHaveText(await atSeat(seat).locator('.seat-time-left').innerText());
     await page.locator('.guess-input').fill('28');
-    await page.clock.fastForward(5000);
-    await expect(atSeat(seat)).toContainText('Time up');
-    await expect(formTimer).toHaveText('Time up');
-    await expect(page.locator('.guess-input')).toHaveValue('28');
-    await page.locator('#guess-submit').click();
+    if (seat === 'P0') {
+      await page.locator('#guess-submit').click();
+    } else {
+      await page.clock.fastForward(5000);
+      await expect(formTimer).toHaveCount(0);
+    }
   }
   await expect(page.locator('#reveal-continue')).toBeVisible();
   await expect(timers).toHaveCount(0);
   const earned = page.locator('.reveal-earned');
   await expect(earned).toHaveCount(4);
   for (const cell of await earned.all()) await expect(cell).toBeInViewport({ ratio: 1 });
+});
+
+test('expiration places one legal card and waits for the next player to take the device', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.locator('#setup-placement-seconds').fill('7');
+  await page.locator('#setup-humans-4').check();
+  await page.locator('#setup-seed').fill('1');
+  await page.locator('#setup-start').click();
+  const occupied = page.locator('.board-cell--occupied');
+  const gate = page.locator('#privacy-gate-ack');
+  await expect(occupied).toHaveCount(4);
+  await page.clock.fastForward(6000);
+  await expect(occupied).toHaveCount(4);
+  await page.clock.fastForward(1100);
+  await expect(gate).toBeVisible();
+
+  await page.clock.fastForward(15000);
+  await expect(gate).toBeVisible();
+  await gate.click();
+  await expect(occupied).toHaveCount(5);
+  await expect(page.locator('.scoreboard-row[data-seat="P1"] .seat-timer')).toContainText('7s');
 });
 
 for (const unlimitedPhase of ['placement', 'prediction'] as const) {

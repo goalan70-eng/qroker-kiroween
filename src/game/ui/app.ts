@@ -11,6 +11,8 @@ import type { GameScreen } from './screens/game';
 import type { TimerClock } from './components/seat-timers';
 import { mountShell } from './shell';
 
+const FIRST_GUESS_TIP_KEY = 'qroker.practice.first-guess-tip-seen';
+
 export interface StartAppDeps {
   readonly timerClock?: TimerClock;
   readonly playSound?: MountDeps['playSound'];
@@ -35,8 +37,23 @@ export interface StartedApp {
 /** Creates the shell and game host, then connects them to the controller. */
 export function startApp(root: HTMLElement, deps: StartAppDeps): StartedApp {
   const shell = mountShell(root, deps);
+  let firstTipSeen = false;
   const host = createGameScreen({
     timerClock: deps.timerClock,
+    firstGuessTip: {
+      schedule: deps.schedule,
+      claim: () => {
+        if (firstTipSeen) return false;
+        firstTipSeen = true;
+        try {
+          if (deps.store.getItem(FIRST_GUESS_TIP_KEY) !== null) return false;
+          deps.store.setItem(FIRST_GUESS_TIP_KEY, '1');
+        } catch {
+          // Keep the one-time behavior for this app instance when storage is unavailable.
+        }
+        return true;
+      },
+    },
     audio: deps.audio,
     settingsShell: deps.audio === undefined ? undefined : shell,
     doc: deps.doc,
@@ -48,6 +65,7 @@ export function startApp(root: HTMLElement, deps: StartAppDeps): StartedApp {
     doc: deps.doc,
     languages: deps.languages,
     schedule: deps.schedule,
+    scheduleTurnTimeout: deps.timerClock === undefined ? undefined : deps.schedule,
     randomSeed: deps.randomSeed,
     store: deps.store,
     nowIso: deps.nowIso,

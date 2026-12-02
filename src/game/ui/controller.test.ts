@@ -29,6 +29,7 @@ import { AI_DELAY_MS, createController, mountApp } from './controller';
 import type { AppDeps, Controller, OpResult, RenderHandlers, RenderInput, Renderer, Schedule, ScheduleHandle } from './controller';
 import { EMPTY_DRAFT } from './placement-draft';
 import type { DraftEvent } from './placement-draft';
+import { DEFAULT_SETUP_PREFS } from './setup-model';
 import type { SetupOptions } from './setup-model';
 import { passGate } from './testing/pass-gate';
 import { INITIAL_GESTURE, stepGesture } from './pointer-gesture';
@@ -127,6 +128,50 @@ function config(kinds: readonly ('HUMAN' | Difficulty)[], visibility?: IdentityV
 }
 
 const ALL_AI: readonly Difficulty[] = ['BEGINNER', 'BEGINNER', 'BEGINNER', 'BEGINNER'];
+
+describe('human turn timeouts', () => {
+  it('automatically places a legal card and ignores an old timer after a replay', () => {
+    const ai = new QueueScheduler();
+    const timer = new QueueScheduler();
+    const { ctl } = make(ai.schedule, { scheduleTurnTimeout: timer.schedule });
+    expect(ctl.startFromSetup({ ...DEFAULT_SETUP_PREFS, seedText: '1', placementSeconds: 7 })).toEqual({ ok: true });
+    const stale = timer.queue[0];
+    expect(stale?.ms).toBe(7000);
+    expect(ctl.replaySameSeed()).toEqual({ ok: true });
+    stale?.fn();
+    expect(ctl.getModel().actionCount).toBe(0);
+    expect(timer.pending).toBe(1);
+    expect(timer.step()).toBe(true);
+    expect(ctl.getModel().actionCount).toBe(1);
+    expect(timer.pending).toBe(0); // AI has its separate scheduler
+    expect(ai.pending).toBe(1);
+  });
+
+  it('starts the prediction timer after handoff and submits an integer for each code', () => {
+    const timer = new QueueScheduler();
+    const { ctl } = make(new QueueScheduler().schedule, { scheduleTurnTimeout: timer.schedule });
+    expect(ctl.startFromSetup({
+      ...DEFAULT_SETUP_PREFS, seedText: '1', humanCount: 4, placementSeconds: null, predictionSeconds: 4,
+    })).toEqual({ ok: true });
+    expect(timer.pending).toBe(0);
+    expect(ctl.dispatchHuman({ type: 'PLACE', player: 'P0', card: 'C-6', pos: { row: 2, col: 3 }, orientation: 0 })).toEqual({ ok: true });
+    passGate(ctl);
+    expect(ctl.dispatchHuman({ type: 'PLACE', player: 'P1', card: 'C-4', pos: { row: 2, col: 4 }, orientation: 180 })).toEqual({ ok: true });
+    expect(ctl.getModel().gate?.purpose).toBe('GUESS');
+    expect(timer.pending).toBe(0);
+    passGate(ctl);
+    const pending = ctl.getView('P0')?.pendingQuadKeys;
+    expect(timer.queue[0]?.ms).toBe(4000);
+    expect(timer.step()).toBe(true);
+    const view = ctl.getView('P0');
+    expect(view?.guessSubmitted.P0).toBe(true);
+    expect(view?.guessSubmitted.P1).toBe(false);
+    expect(timer.pending).toBe(0);
+    const guesses = view?.myGuesses ?? {};
+    expect(Object.keys(guesses)).toEqual(pending);
+    expect(Object.values(guesses).every(value => Number.isInteger(value) && value >= 4 && value <= 52)).toBe(true);
+  });
+});
 
 /** What a person at seat P0 would do, decided by the ADVANCED strategy from the person's own view. */
 function humanAction(view: PlayerView, guess = 20): Action | null {
