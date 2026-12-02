@@ -114,6 +114,7 @@ import type { AppModel, DisplayErrorRecord, Notice, NoticeReason } from './store
 /** Presentation delay before an AI card placement. */
 export const AI_DELAY_MS = 3000;
 const AI_FOLLOW_UP_DELAY_MS = 600;
+const AI_TURN_TIME_FRACTION = 0.2;
 
 /** Seat part of the decision seed (same constant as `DECISION_SEED_SEAT_STRIDE` in sim/play-game.ts). */
 const DECISION_SEED_SEAT_STRIDE = 100000;
@@ -722,7 +723,14 @@ export function createController(deps: AppDeps): Controller {
     pendingStep = token;
     // With an immediate scheduler the callback runs inside `schedule(...)`: by the time it returns, the step may
     // have run and a newer step may be pending, so the handle is stored only while this token is still pending.
-    const delay = game.state.phase === 'PLACEMENT' ? AI_DELAY_MS : AI_FOLLOW_UP_DELAY_MS;
+    const { placementSeconds, predictionSeconds } = store.get().setupPrefs;
+    let delay = AI_FOLLOW_UP_DELAY_MS;
+    if (game.state.phase === 'PLACEMENT') {
+      delay = placementSeconds === null ? AI_DELAY_MS
+        : (placementSeconds ?? DEFAULT_PLACEMENT_SECONDS) * 1000 * AI_TURN_TIME_FRACTION;
+    } else if (game.state.phase === 'GUESS_COLLECT' && predictionSeconds !== null) {
+      delay = (predictionSeconds ?? DEFAULT_PREDICTION_SECONDS) * 1000 * AI_TURN_TIME_FRACTION;
+    }
     const handle = deps.schedule(() => runStep(token, myEpoch, expectedLength), delay);
     if (pendingStep === token) scheduledHandle = handle;
   }

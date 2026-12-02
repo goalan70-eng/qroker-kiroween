@@ -277,16 +277,22 @@ describe('four AI seats through the controller with an immediate scheduler', () 
     }
   });
 
-  it('waits three seconds before each AI placement and schedules one step at a time', () => {
+  it.each([
+    { prefs: {}, placement: 4000, prediction: 2000 },
+    { prefs: { placementSeconds: 1, predictionSeconds: 7 }, placement: 200, prediction: 1400 },
+    { prefs: { placementSeconds: null, predictionSeconds: null }, placement: AI_DELAY_MS, prediction: 600 },
+  ])('uses the configured AI delays ($placement ms placement, $prediction ms prediction)', ({ prefs, placement, prediction }) => {
     const sched = new QueueScheduler();
     const { ctl } = make(sched.schedule);
+    ctl.setSetupPrefs({ ...DEFAULT_SETUP_PREFS, ...prefs });
     ctl.startGame({ config: config(ALL_AI), seed: 11 });
     expect(sched.pending).toBe(1);
     expect(ctl.getModel().actionCount).toBe(0); // nothing is applied before the first callback
     let steps = 0;
     while (sched.pending > 0) {
       const phase = ctl.getView('P0')?.phase;
-      expect(sched.delays.at(-1), phase).toBe(phase === 'PLACEMENT' ? 3000 : 600);
+      const expectedDelay = phase === 'PLACEMENT' ? placement : phase === 'GUESS_COLLECT' ? prediction : 600;
+      expect(sched.delays.at(-1), phase).toBe(expectedDelay);
       expect(sched.step()).toBe(true);
       steps++;
       expect(sched.pending).toBeLessThanOrEqual(1);
@@ -295,8 +301,7 @@ describe('four AI seats through the controller with an immediate scheduler', () 
     expect(steps).toBeGreaterThan(20);
     expect(ctl.getModel().screen).toBe('END');
     expect(sched.maxPending).toBe(1);
-    expect(new Set(sched.delays)).toEqual(new Set([AI_DELAY_MS, 600]));
-    expect(AI_DELAY_MS).toBe(3000);
+    expect(new Set(sched.delays)).toEqual(new Set([placement, prediction, 600]));
     expect(sched.pending).toBe(0); // ENDED: nothing more is scheduled
   });
 });
