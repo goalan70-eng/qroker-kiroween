@@ -1,5 +1,9 @@
 # UI progress note
-Latest verified commits: see `git log` (feat(web) commits since 5d7c228; Task 18 commits are `fix(web): enforce placement confirmation boundary`, `feat(web): implement private guessing and pass-device gate`, `feat(web): add reveal screen and public scoreboard`).
+
+For current behavior and verification, see the [browser guide](../practice-mode.md)
+and [development log](../kiroween-development-log.md#2026-12-03--browser-game-changes-after-v032).
+The notes below record the earlier implementation and tests for the Practice Mode milestone.
+
 ## Delivered
 - 16.2: `ui/dom.ts`, `ui/store.ts`, `ui/controller.ts` (sealed GameState in a closure, AI turns via `deps.schedule`, epoch/log-length guards, localized display errors), boundary rules `ui-internal-import` / `ui-allow-list`.
 - 17.1-17.4 (owner-directed placement interaction): card face + tokens, board, hand + controls + panel, placement draft model, pointer gestures, controller draft API (`draftEvent`, `confirmPlacement`, `explainTarget`, `rotationInfo`, `startPracticeGame`), additive `rotationChangesCorners` in `core/fragment-layout.ts`.

@@ -35,7 +35,7 @@ export const en = Object.freeze({
 
   'help.s4.title': 'How to place a card',
   'help.s4.body':
-    'Drag a card from your hand onto a legal space, or click the card and the space in either order. The card stays in preview until you press ✓ beside it. The cancel button and the Escape key discard your choice.',
+    'Drag a card from your hand onto a legal space, or click the card and the space in either order. The card stays in preview until you press ✓ beside it. The cancel button and the Escape key discard your choice. If time expires, the game places a random card in a legal space.',
 
   'help.s5.title': 'Rotating a card',
   'help.s5.body':
@@ -47,7 +47,7 @@ export const en = Object.freeze({
 
   'help.s7.title': 'Guesses',
   'help.s7.body':
-    'Every player, including the one who placed the card, privately guesses the hidden sum of each new code: the sum of the values of its four cards. A counts as 1, J as 11, Q as 12 and K as 13. A guess is a whole number from 4 to 52. Nobody sees another player\'s guess, and no hidden sum is shown before the reveal.',
+    'Every player, including the one who placed the card, privately guesses the hidden sum of each new code: the sum of the values of its four cards. A counts as 1, J as 11, Q as 12 and K as 13. A guess is a whole number from 4 to 52. If time expires, the game submits a random guess for each code. Nobody sees another player\'s guess, and no hidden sum is shown before the reveal.',
 
   'help.s8.title': 'Drawing cards',
   'help.s8.body':
@@ -104,7 +104,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'help.s4.title': '카드를 놓는 방법',
   // REVIEW: new text, needs native-speaker check
   'help.s4.body':
-    '손패에서 카드를 끌어 놓거나, 카드와 놓을 칸을 차례로 누르세요. 칸을 먼저 골라도 됩니다. 카드 옆의 ✓를 누르면 배치가 확정됩니다. 취소 버튼이나 Escape 키를 누르면 선택이 지워집니다.',
+    '손패에서 카드를 끌어 놓거나, 카드와 놓을 칸을 차례로 누르세요. 칸을 먼저 골라도 됩니다. 카드 옆의 ✓를 누르면 배치가 확정됩니다. 취소 버튼이나 Escape 키를 누르면 선택이 지워집니다. 시간이 끝나면 손패에서 무작위로 카드를 골라 놓을 수 있는 칸에 배치합니다.',
 
   // REVIEW: new text, needs native-speaker check
   'help.s5.title': '카드 회전',
@@ -122,7 +122,7 @@ export const ko: Record<keyof typeof en, string> = Object.freeze({
   'help.s7.title': '예측',
   // REVIEW: new text, needs native-speaker check
   'help.s7.body':
-    '카드를 놓은 플레이어를 포함한 모든 플레이어가 새 조합마다 숨겨진 합, 즉 네 카드 값의 합을 비공개로 예측합니다. A는 1, J는 11, Q는 12, K는 13으로 셉니다. 예측값은 4에서 52 사이의 정수입니다. 다른 플레이어의 예측값은 볼 수 없고, 공개 전에는 어떤 숨겨진 합도 표시되지 않습니다.',
+    '카드를 놓은 플레이어를 포함한 모든 플레이어가 새 조합마다 숨겨진 합, 즉 네 카드 값의 합을 비공개로 예측합니다. A는 1, J는 11, Q는 12, K는 13으로 셉니다. 예측값은 4에서 52 사이의 정수입니다. 시간이 끝나면 조합마다 무작위 예측값이 제출됩니다. 다른 플레이어의 예측값은 볼 수 없고, 공개 전에는 어떤 숨겨진 합도 표시되지 않습니다.',
 
   // REVIEW: new text, needs native-speaker check
   'help.s8.title': '카드 뽑기',

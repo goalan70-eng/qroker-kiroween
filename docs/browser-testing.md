@@ -9,14 +9,19 @@ to cover pure logic, unit tests, headless simulations and synthetic optics.
 The production entry page `/` now connects the actual player screens. Existing
 `game.spec.ts` and `persistence.spec.ts` cover full games, private hand-over,
 Guess/reveal, scoring, replay/rematch, overlays, small viewports and saving.
-`keyboard.spec.ts` adds keyboard placement/focus coverage (Codex, Issue #8).
-See [the P1 audit report](practice-mode-p1-report.md) for actual run results.
+`keyboard.spec.ts` covers keyboard placement and focus. `desktop-layout.spec.ts`
+checks fixed layout and fullscreen behavior at 1024×576, 1280×800 and 1920×800.
+`turn-timers.spec.ts` covers the timers, automatic actions, per-phase Unlimited
+settings, device handoffs and automatic reveal continuation. The injected
+scheduler tests in `src/game/ui/controller.test.ts` check the AI delay for
+default, custom and Unlimited settings.
 
 The original regression suite also targets the **developer-only** playground:
 `src/game/ui/dev/placement-playground.html`. Vite serves it in development;
 the production Vite build does not include it.
 
-The suite verifies:
+The playground tests verify:
+
 - Browser launch and seeded 8x8 board/hand creation
 - Position-first placement with explicit confirmation
 - Actual mouse drag and drop preview, then confirmation
@@ -49,7 +54,7 @@ Playwright starts and stops a temporary Vite development server using
 No external API credentials are required.
 
 For a fresh production build, run `npm run build`, set `PLAYWRIGHT_PREVIEW=1`
-and run `npx playwright test game.spec.ts persistence.spec.ts keyboard.spec.ts`.
+and run `npx playwright test desktop-layout.spec.ts game.spec.ts keyboard.spec.ts persistence.spec.ts turn-timers.spec.ts`.
 This starts `npm run preview` on port 4173 and disables server reuse. Do not
 include the playground in a preview run: it intentionally is not built.
 PowerShell and POSIX commands are in [Practice Mode](practice-mode.md).
@@ -60,7 +65,13 @@ The existing read-only `.github/workflows/verify.yml` automatically runs
 on PRs and pushes to `main`. After the current type checks, Vitest and build,
 it installs Chromium dependencies and runs `npm run test:e2e`.
 A failed browser test makes the workflow fail; screenshots, traces and HTML
-test reports are available in the failed-run artifact.
+test reports are available in the failed-run artifact when the upload step runs.
+
+The full workflow passed at [`84ec04d`](https://github.com/goalan70-eng/qroker-kiroween/actions/runs/46994693890).
+At [`008434e`](https://github.com/goalan70-eng/qroker-kiroween/actions/runs/46999257427),
+types, codebook, Vitest and build passed, and the workflow was cancelled during
+Playwright. The [development log](kiroween-development-log.md) lists the local
+checks for that commit.
 
 Tests and browser binaries are downloaded as development dependencies.
 The browser runner uses one worker and limited retry to reduce flakiness.

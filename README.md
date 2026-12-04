@@ -6,6 +6,8 @@ Each QRoker card has two marked corners. Place a card so that four marked corner
 
 **[Play QRoker in your browser](https://goalan70-eng.github.io/qroker-kiroween/)** · [한국어 안내](README.ko.md) · [Rules and scoring](PROJECT_BRIEF.md) · [Try a code in two moves](docs/practice-mode.md#make-your-first-code-in-two-moves)
 
+The hosted game and downloads are from [release `v0.3.2`](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2). The [development branch](https://github.com/goalan70-eng/qroker-kiroween/tree/main) adds live standings, a one-time first-prediction hint, a streamlined final ranking, and automatic moves or predictions on timeout. With finite turn limits, AI waits 20% of the time set for the current phase.
+
 ![The 6 of clubs and rotated 4 of clubs sit above the queen of diamonds and 6 of spades. Their four inner corners form the enlarged marker. The ranks add up to 28.](docs/submission/four-corners.png)
 
 | Choose how to play | What you need |
@@ -16,7 +18,7 @@ Each QRoker card has two marked corners. Place a card so that four marked corner
 
 ## Your first turn
 
-1. Select **Start game** for the default table with three AI opponents. Open **Advanced settings** to configure AI tiers, starting hand size, target code count, turn order, timers, or custom scoring.
+1. Select **Start game** for the default table with three AI opponents. In setup, choose AI difficulty and turn limits. Use the play-order panel to change the order and **Advanced settings** to change the starting hand size, code target, or scoring.
 2. Select a card and a marked square next to an existing card. Clubs and spades can turn 180°. Press the check mark to place it. If it makes no new code, you draw a card.
 3. When four corners complete a code, each player predicts a sum from **4 to 52**. In **Normal**, the four cards and their sum appear after the last prediction. In **Blind**, the board stays face down. Choose whether to show the correct sum with the points or just the points.
 
@@ -24,10 +26,10 @@ The web game opens in English on first use and runs without an account or a phon
 
 ## Build from source
 
-To reproduce the latest release (`v0.3.2`), check out the [`v0.3.2` tag](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.2) (the archived Nov 28 Kiroween judging snapshot remains preserved at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)). The [release downloads](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2) include the standalone offline HTML and Android scorekeeper `0.2.32`.
+These commands build the latest development version from `main`. To reproduce the public release, substitute `v0.3.2` for `main`. The November 28 judging snapshot is available at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final).
 
 ```sh
-git clone --branch v0.3.2 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch main https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone

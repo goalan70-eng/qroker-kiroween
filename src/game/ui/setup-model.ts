@@ -45,7 +45,7 @@ export type SetupDifficulties = readonly [Difficulty, Difficulty, Difficulty, Di
 
 export const DEFAULT_PLACEMENT_SECONDS = 20;
 export const DEFAULT_PREDICTION_SECONDS = 10;
-export const MAX_TURN_SECONDS = 600;
+export const MAX_TURN_SECONDS = 1000;
 export const DEFAULT_SETUP_SCORING = DEV_PLACEHOLDER_SCORE_CONFIG.config;
 export const SETUP_LIMITS = { startingHandSize: STARTING_HAND_RANGE, completedCodeLimit: COMPLETED_CODE_RANGE } as const;
 

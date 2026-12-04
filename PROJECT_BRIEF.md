@@ -35,12 +35,12 @@ For example, with a correct sum of 27, a guess of 25 and a guess of 29 each earn
 
 ## Optional match settings
 
-In **Advanced settings**, you can customize a new match without changing saved games:
+Use the setup screen to customize a new match:
 
 - **AI difficulty per seat**: Beginner, Advanced, or Expert.
 - **Match limits**: starting hand size (`1–12`, default `3`) and completed-code target (`1–48`, default `5`).
 - **Turn order and seating**: default `P0–P3`, manual order, or randomized order.
-- **Timers**: placement and prediction timers (seconds or unlimited).
+- **Timers**: set placement and prediction independently to a whole number from 1 to 1000 seconds or Unlimited. The defaults are 20 seconds for placement and 10 seconds for prediction. In the current development build, a human timeout places a random card in a legal space or submits a random integer from 4 to 52 for each pending code. AI waits 20% of the configured time for that phase. With Unlimited, AI waits 3 seconds before placement or 0.6 seconds before predictions. The [published `v0.3.2` build](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2) still lets humans finish after time expires.
 - **Custom scoring**: edit points for prediction errors `0–5` and the empty-hand bonus, or reset to defaults.
 - **Unified table settings**: switch language, board orientation, sound and music volumes, seven built-in looping tracks, or your own uploaded music.
 

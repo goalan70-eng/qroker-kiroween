@@ -6,11 +6,13 @@
 
 **[브라우저에서 바로 플레이](https://goalan70-eng.github.io/qroker-kiroween/)** · [English](README.md) · [최신 릴리스 (`v0.3.2`)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2) · [심사 스냅샷 (`kiroween-2026-final`)](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)
 
+공개 웹과 다운로드는 `v0.3.2`입니다. [최신 개발 브랜치 `main`](https://github.com/goalan70-eng/qroker-kiroween/tree/main)에는 실시간 점수판, 첫 예측 안내, 정리된 결과 화면, 시간 초과 시 자동 배치·예측이 추가됐습니다. 제한 시간을 설정하면 AI는 배치와 예측에서 각각 그 시간의 20%를 기다린 뒤 행동합니다.
+
 ![윗줄에 클럽 6과 180도 돌린 클럽 4, 아랫줄에 다이아몬드 Q와 스페이드 6이 놓여 있습니다. 네 장이 만나는 모서리를 확대하면 코드 하나가 보입니다. Q는 12이므로 합은 28입니다.](docs/submission/four-corners.png)
 
 | 하고 싶은 일 | 방법 |
 | --- | --- |
-| 혼자 또는 함께 플레이 | 브라우저에서 **Start game**을 누르면 AI 세 명(**초급·고급·전문가**)과 시작합니다. 최대 네 사람이 한 기기를 돌려가며 할 수 있고, 고급 설정에서 시작 손패·목표 코드 수·턴 순서·타이머·점수표를 조절할 수 있습니다. |
+| 혼자 또는 함께 플레이 | 브라우저에서 **Start game**을 누르면 AI 세 명과 시작합니다. 최대 네 사람이 한 기기를 돌려가며 할 수 있습니다. 시작 화면에서 AI 난이도와 제한 시간을, 순서 설정에서 플레이 순서를, 상세 설정에서 시작 손패·목표 조합 수·점수표를 바꿀 수 있습니다. |
 | 인터넷 없이 플레이 | [QRoker.html (`v0.3.2`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker.html)을 내려받아 Chrome이나 Edge에서 엽니다. 카드 도안, 효과음, 기본 BGM 7곡이 모두 들어 있습니다. |
 | 실물 카드로 내 점수 기록 | Android 8 이상에 [기본 APK (`0.2.32`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline.apk)를 설치합니다. 점수표 편집과 점수/오차 표시 선택을 지원합니다. 예전 보관본에서 설치했다면 [보관본용 업데이트](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline-ArchiveUpdate.apk)를 사용해야 기존 점수를 유지할 수 있습니다. |
 
@@ -23,6 +25,19 @@
 **두 턴 만에 코드를 만들어 보려면** 새 게임에서 일반 모드, 사람 4명, 시드 `1`을 선택하세요. 첫 사람은 D3에 ♣6을 그대로 놓고, 두 번째 사람은 E3에 ♣4를 놓으면서 180° 돌린 뒤 확정합니다. 혼자서도 화면의 차례 넘기기를 확인하며 네 자리의 예측을 모두 입력할 수 있습니다.
 
 실물 카드에서는 앱의 **코드 인식 → 이 코드 고정**을 차례로 누르세요. 고정되면 휴대전화를 내려놓고 4~52의 예측값을 입력해 채점합니다. 내 예측과 획득 점수를 확인할 수 있습니다. 같은 네 장을 다시 비추면 중복으로 처리합니다. 네 장 중 한 장이라도 다른 카드로 바뀌어 새 코드가 완성되면 합이 같아도 따로 채점합니다. [Android 설치·사용 안내](prototypes/android-offline-companion/README.ko.md) · [실물 카드 시험표](docs/validation/offline-reader-real-device-ko.md)
+
+## 최신 개발 버전 실행
+
+Node.js 24와 npm으로 `main`을 내려받아 실행할 수 있습니다. 공개 버전을 재현하려면 아래의 `main`을 `v0.3.2`로 바꾸세요.
+
+```sh
+git clone --branch main https://github.com/goalan70-eng/qroker-kiroween.git
+cd qroker-kiroween
+npm ci
+npm run dev
+```
+
+오프라인용 HTML은 `npm run build:standalone`으로 빌드한 뒤 `dist/QRoker.html`을 열면 됩니다.
 
 ## Kiro 기반 개발과 출처
 

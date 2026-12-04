@@ -30,6 +30,8 @@ After Kiro established the specs and core optical/web foundation, Codex handled 
 A correct score is only half of a working turn. Showing it one action too soon gives the next player the answer. For the physical version, keeping a code locked after the phone moves matters just as much as recognizing it in the first place.
 
 ## Try it
+
+The online demo and downloadable builds are release `v0.3.2`. The development branch adds live standings, a first-prediction hint, and automatic actions when a turn expires. [Development source and build instructions](https://github.com/goalan70-eng/qroker-kiroween/blob/main/docs/practice-mode.md)
 Start with the default table to play against three AI opponents. Select a hand card, choose a marked square sharing an edge with a card already on the board, and press the check mark. To see a reveal in two placements, follow the two-move walkthrough (seed `1`). The Android download is for keeping one person’s score with QRoker-marked cards. [Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Two-move walkthrough](https://github.com/goalan70-eng/qroker-kiroween/blob/v0.3.2/docs/practice-mode.md#make-your-first-code-in-two-moves) · [Offline HTML and Android downloads (`v0.3.2`)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2)
 
 ## Built with

@@ -25,11 +25,16 @@ The main offline deliverable is `QRoker.html`. Installable PWA support and the s
 | Folder | Contents |
 |--------|----------|
 | `core/` | Types, cards, PRNG and seed, geometry, fragment layout, deck, board and placement validator, composite-code detector, draw and turn, score and ranking, rules, state, engine (reducer), view (`PlayerView` projector), replay. |
-| `ai/` | `strategy.ts`, `registry.ts`, `random.ts` (BEGINNER) and `heuristic.ts` (ADVANCED). Additional tiers are experimental or planned. |
+| `ai/` | `strategy.ts`, `registry.ts`, `random.ts` (BEGINNER), `heuristic.ts` (ADVANCED), and `bayesian.ts` (EXPERT). |
 | `sim/` | `types.ts`, `play-game.ts` and the headless acceptance tests. |
 | `persistence/` | `save-format.ts`, `storage.ts`. Storage is injected by the caller. |
 | `i18n/` | `index.ts`, `types.ts`, `strings/<area>.ts` (each file exports `{ en, ko }`). |
 | `ui/` | Browser UI: `store.ts`, `controller.ts`, `dom.ts`, components, screens, overlays, styles, audio and marked card backs. |
+
+The browser controller schedules AI turns and converts a human timeout into
+an ordinary placement or prediction action. The engine rules and headless
+simulations receive actions independently of the browser's timers.
+See [the practice guide](../../docs/practice-mode.md#turn-limits-on-the-development-branch).
 
 ## Allowed imports per folder
 

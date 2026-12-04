@@ -2,28 +2,41 @@
 
 [Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.2`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
 
+The online game and download are from `v0.3.2`. The timer and live standings behavior below describes the current [development branch](https://github.com/goalan70-eng/qroker-kiroween/tree/main).
+
 ## Set up a game
 
-Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. A seed can be a number or a word. Repeat the same seed and seat setup to start with the same deal. Expand **Advanced settings** to configure starting hand size (`1–12`, default `3`), target completed codes (`1–48`, default `5`), manual or random turn order and seating, placement and prediction timers (seconds or unlimited), and an editable scoring table with a reset to defaults. When a timer expires you can still complete your action. Open the table **Settings** panel to switch language, board orientation, music and sound volumes and mute, seven built-in looping tracks, or your own music. Uploaded music is saved in the browser when possible and otherwise lasts for the session.
+Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. Use the **Seed** field to enter a number or word, and repeat the seed and seat setup to start with the same deal. Set the placement and prediction timers on the setup screen. Use the play-order panel to choose manual or random order and seating. Expand **Advanced settings** to change the starting hand size (`1–12`, default `3`), completed-code target (`1–48`, default `5`), or scoring table.
+
+Open the table **Settings** panel to switch language, board orientation, music and sound volumes and mute, seven built-in looping tracks, or your own music. Uploaded music is saved in the browser when possible and otherwise lasts for the session.
 
 Select a hand card and a legal square in either order, or drag the card onto the square. The check mark confirms the preview. Clubs and spades can rotate 180°. Arrow keys move between board spaces and Enter or Space selects. Each player submits a private prediction from 4 to 52 for every new code. Acknowledge the reveal to continue.
 
-When sharing a device, pass it to the named player before opening the private hand or prediction screen. The game saves accepted actions when browser storage is available. Reload in the same browser and choose **Continue** to resume. Keep playing if a storage warning appears, but the latest turn might not survive a reload. Private game data can be read by someone who has access to the browser's saved data.
+In the development build, the live standings highlight the active seat. The prediction form takes the standings panel's place when you need to enter a sum. The first prediction hint explains which four cards to add and the face-card values. You can dismiss it with × or let it close after seven seconds while you type. After the final move, the results show the final ranking, scores by round, and reveal history.
+
+When sharing a device, pass it to the named player before opening the private hand or prediction screen. The game saves accepted actions when browser storage is available. Reload in the same browser and choose **Continue** to resume. The resumed turn starts a fresh countdown with the configured limit. Keep playing if a storage warning appears, but the latest turn might not survive a reload. Private game data can be read by someone who has access to the browser's saved data.
+
+### Turn limits on the development branch
+
+- Set each phase independently to a whole number from **1 to 1000 seconds** or **Unlimited**. The defaults are **20 seconds** to place and **10 seconds** to predict.
+- If a human runs out of time, the game places a random card in a legal space or submits a random integer from **4 to 52** for each pending code. A human timer starts after the device handoff and, for predictions, after the AI submissions.
+- AI waits **20%** of the configured time for the phase, which is **4 seconds** for placement and **2 seconds** for predictions at the defaults. If that phase is unlimited, the delays are **3 seconds** and **0.6 seconds**, respectively.
+- The published `v0.3.2` build lets humans complete the action after the timer reaches zero.
 
 ## Make your first code in two moves
 
-Start a new game in **Normal**, choose **4 human players**, and enter seed `1` (expand **Advanced settings** if the seed field is hidden). You can take all four seats yourself.
+Start a new game in **Normal**, choose **4 human players**, and enter seed `1` in the **Seed** field. You can take all four seats yourself. Set both phases to **Unlimited** if you want to follow the walkthrough at your own pace.
 
 1. Place the **6♣ on D3** upright and confirm. No code forms, so the first player draws one card.
 2. Acknowledge the handoff. Place the **4♣ on E3**, rotate it **180°** and confirm. Those two cards now form a code with D4 and E4.
 3. Enter **28, 25, 27 and 30** in the order the game requests the four predictions. Acknowledge each handoff. After the fourth submission the reveal shows the answer **28** next to **Sum** (6♣ + 4♣ + Q♦ + 6♠). The four predictions earn **10, 3, 5 and 4** points respectively.
 
-## Rebuild the published game
+## Build from source
 
-Use Node.js 24 and npm. These commands check out the [`v0.3.2` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.2) (the archived Nov 28 Kiroween judging snapshot remains at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final)).
+Use Node.js 24 and npm. These commands build the current development version. Substitute `v0.3.2` for `main` to build the published version, or `kiroween-2026-final` to build the November 28 judging snapshot.
 
 ```sh
-git clone --branch v0.3.2 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch main https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
@@ -74,7 +87,7 @@ Notes:
 
 ## Enter a seed
 
-On the setup screen the **Seed** field (labelled **시드** in Korean) accepts a number or a word. Expand **Advanced settings** if the field is hidden. The same seed with the same seats and options gives the same deal and the same AI choices. **Random seed** fills in a new value. The seed of a running game is shown on the game screens, so a game can be replayed. An empty seed is rejected with a message.
+On the setup screen the **Seed** field (labelled **시드** in Korean) accepts a number or a word. The same seed with the same seats and options gives the same deal and the same AI choices for the same sequence of actions. **Random seed** fills in a new value. The seed of a running game is shown on the game screens, so a game can be replayed. An empty seed is rejected with a message.
 
 ## Game rules in this build (`RULES_VERSION = 4`)
 

@@ -1,6 +1,6 @@
 # QRoker 스펙 기준선 및 변경 기록 (Post-Kiroween Spec Delta)
 
-> 최종 갱신 기준 브랜치: `main` (2026-12-01, `v0.3.1` 이후)
+> 최종 갱신 기준: 2026-12-04, 개발 브랜치 `main`의 게임 커밋 `008434e`와 1000초 입력 제한. 공개 배포는 `v0.3.2`.
 
 ## 1. 문서 운영 원칙
 
@@ -12,15 +12,17 @@
 
 ## 2. 원안 스펙 대비 승인된 변경 및 확장
 
-| 항목 | `.kiro/specs/` 원안 | 현재 구현 (`feat/ai-three-tiers`) | 결정 상태 및 근거 | 주요 파일 / 커밋 |
+| 항목 | `.kiro/specs/` 원안 | 현재 구현 (`main`) | 결정 상태 및 근거 | 주요 파일 / 커밋 |
 | :-- | :-- | :-- | :-- | :-- |
 | **`BEGINNER` AI 배치** | `qroker-playable-game` Req 11.1 / `design.md`: 모든 합법 배치 중 완전 균등 무작위 선택 | 완성 가능한 코드가 있으면 우선 완성하고, 없을 때만 무작위 배치 | **승인된 변경** — 초급 난이도에서도 명백한 완성 기회를 놓치지 않도록 플레이 감각 개선 | `src/game/ai/random.ts` (`71e39b4`) |
 | **AI 3단계 노출 및 라벨** | `BEGINNER` / `ADVANCED` / `EXPERT` (`초급` / `고급` / `전문가`) | 3단계 모두 설정 화면에 노출, 내부 ID 및 UI 라벨을 스펙 원안대로 유지 | **원안 일치** — `BEGINNER` 동작만 위 항목대로 개선 | `src/game/ai/*`, `src/game/ui/setup-model.ts`, `src/game/i18n/strings/setup.ts` (`71e39b4`, `796178e`) |
 | **음향·BGM 시스템** | 원안 스펙에 없음 | 효과음 5종(배치·코드 완성·공개·종료 등), BGM/효과음 독립 음량·음소거 팝오버, **Google Flow 제작 기본 BGM 7곡**(96 kbps MP3 번들) 자동 탐색·선택, IndexedDB(`qroker.user-bgm`, 30 MB 상한) 기반 사용자 BGM 업로드·삭제 및 제한 환경(`file://` 등) 메모리 세션 자동 폴백 | **승인된 확장** — 오프라인·무네트워크 경계(`src/game/boundaries.test.ts`)를 유지하면서 몰입감과 커스터마이징 지원 | `src/game/ui/game-audio.ts`, `src/game/ui/bgm-catalog.ts`, `src/game/ui/audio/bgm/`, `src/game/ui/user-bgm-store.ts`, `src/game/ui/audio-settings.ts`, `src/game/ui/components/audio-controls.ts` (`c307d01`, `73e4e32`, `54f46f7`) |
 | **오프라인 실행 방식** | `qroker-playable-game` Task 25: Service Worker + PWA (`sw.js`, `manifest.webmanifest`) | 단일 오프라인 HTML 번들(`dist/QRoker.html`, `npm run build:standalone`) 제공 | **현재 기본 전략 채택** — 정적 웹 호스팅 기반 모바일 설치가 필요해질 경우 Task 25(PWA/SW)와 공존 추가 가능 | `scripts/build-standalone.mjs` |
-| **테이블 UX 확장** | 기본 웹 UI 중심 | 턴 타이머(배치/예측 초 설정), 전체 화면 토글, 보드 세로/가로 회전, 카드·광대 아트워크, 도움말 패널 | **승인된 확장** — 실전 대국 편의성 및 시각 완성도 개선 | `src/game/ui/screens/game.ts`, `src/game/ui/styles/table.css` 등 |
+| **테이블과 결과 화면** | 기본 웹 UI와 최종 점수표 | 실시간 점수판에서 현재 차례를 강조하고 본인 자리에는 `You` 표시. 데스크톱에서 점수판과 예측 양식이 같은 위치와 크기를 공유. 종료 화면에서 최종 순위, 라운드별 점수, 공개 기록을 확인 | **승인된 확장** — 게임 중 순위와 차례를 확인하고 예측 화면 전환 시 레이아웃 유지 | `src/game/ui/screens/game.ts`, `table.css` (`7321b1e`, `6924062`, `7193a6e`) |
+| **턴 타이머** | `qroker-game` 요구사항 7의 세 번째 기준에서 AI가 3초 이내 결정·실행 | 인간의 배치·예측 제한은 각각 1~1000초의 정수 또는 무제한. 기본 배치 20초, 예측 10초. 시간 초과 시 무작위 합법 배치 또는 조합마다 4~52 중 무작위 예측. AI는 각 제한의 20%를 기다린 뒤 결정하고, 무제한인 단계에서는 배치 3초·예측 0.6초 대기 | **승인된 시간 정책** — 기본 배치의 대기 시간이 4초이므로 스펙의 3초 실행 문구와 차이가 있음. AI 결정 시간 측정은 전략 실행 시간만 집계 | `src/game/ui/controller.ts`, `setup-model.ts` (`7193a6e`, `008434e`), [AI 측정](ai-decision-time.md) |
+| **첫 예측 안내** | 기본 예측 화면 | 첫 예측에서 2×2 네 카드의 합과 A·J·Q·K 값을 설명. 입력 중에도 닫거나 7초 후 자동으로 사라짐. 저장이 가능하면 같은 브라우저에서 다시 표시하지 않음 | **승인된 확장** — 저장을 사용할 수 없으면 열린 앱에서 한 번 표시 | `src/game/ui/screens/guess-entry.ts`, `app.ts` (`7193a6e`) |
 | **매치 규칙 설정** | `qroker-playable-game` OQ-16 / `qroker-game` 3.2·3.15: 손패 3장·종료 조합 5개는 고정 규칙, 플레이 순서는 `P0`~`P3`, 점수표는 설정값 주입(화면 편집 없음) | 설정 화면의 **상세 설정**에서 첫 손패 `1~12`(기본 `3`), 종료 조합 수 `1~48`(기본 `5`), 직접 지정·무작위 플레이 순서, 점수표와 손패 소진 보너스를 새 게임마다 변경. 기본값의 규칙은 원안과 같고 `RULES_VERSION = 4` 유지. 저장 파일의 새 항목은 선택 사항이라 이전 저장은 기본값으로 이어짐. Android 점수 기록 앱은 오차별 점수만 편집하며 손패 소진 보너스는 기록하지 않음 | **승인된 확장** (`v0.3.0` 이후) — `.kiro` 스펙의 "고정 규칙" 서술은 제출 시점 원안으로 남김 | `src/game/core/types.ts`, `src/game/core/rules.ts`, `src/game/ui/screens/setup.ts`, `src/game/persistence/save-format.ts` (`b6166f5`) |
-| **실물 카드 컴패니언** | `qroker-game` Req 9 / `qroker-optical-v2`: 웹 워커·V2 게이트 이후 통합 계획 | 별도 네이티브 Android 점수 기록 앱(`0.2.27`) 선행 구현 | **별도 트랙 유지** — 실물 카드 시연·점수 기록용 독립 컴패니언으로 운용 | `prototypes/android-offline-companion/README.md` |
+| **실물 카드 컴패니언** | `qroker-game` Req 9 / `qroker-optical-v2`: 웹 워커·V2 게이트 이후 통합 계획 | 별도 네이티브 Android 점수 기록 앱(`0.2.32` 공개) | **별도 트랙 유지** — 실물 카드 시연·점수 기록용 독립 컴패니언으로 운용 | `prototypes/android-offline-companion/README.md` |
 
 ---
 

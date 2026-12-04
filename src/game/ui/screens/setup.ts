@@ -431,7 +431,9 @@ export function renderSetup(
   const timerHint = h('p', { id: 'setup-timer-hint', class: 'setup-hint' });
   const timerError = h('p', { id: 'setup-timer-error', class: 'setup-error', attrs: { role: 'alert' } });
   let timerInvalid = false;
+  const wholeSecondsText = /^\d*$/;
   function secondsField(id: string, seconds: number | null | undefined, defaultSeconds: number) {
+    let lastInput = String(seconds ?? defaultSeconds);
     const label = h('label', { id: id + '-label', class: 'setup-label', attrs: { for: id } });
     const unlimitedLabel = h('label', { id: id + '-unlimited-label', attrs: { for: id + '-unlimited' } });
     const unlimited = h('input', {
@@ -448,11 +450,15 @@ export function renderSetup(
     });
     const control = h('input', {
       id, focusKey: id, class: 'setup-input',
-      attrs: { type: 'number', inputmode: 'numeric', min: 1, max: MAX_TURN_SECONDS, step: 1, required: true },
+      attrs: { type: 'text', inputmode: 'numeric', required: true },
       aria: { describedby: 'setup-timer-hint setup-timer-error' },
       on: {
         input: () => {
-          if (!timerInvalid || disposed || inert) return;
+          if (disposed || inert) return;
+          const value = valueOf(control);
+          if (wholeSecondsText.test(value) && Number(value) <= MAX_TURN_SECONDS) lastInput = value;
+          else setValue(control, lastInput);
+          if (!timerInvalid) return;
           const times = timerValues();
           timerInvalid = !validTurnSeconds(times.placementSeconds) || !validTurnSeconds(times.predictionSeconds);
           paint();
@@ -460,9 +466,13 @@ export function renderSetup(
         change: () => { if (!disposed && !inert) notifyPrefs(); },
       },
     });
-    setValue(control, String(seconds ?? defaultSeconds));
+    setValue(control, lastInput);
     setChecked(unlimited, seconds === null);
-    const read = (): number | null => (unlimited as HTMLInputElement).checked ? null : Number(valueOf(control));
+    const read = (): number | null => {
+      if ((unlimited as HTMLInputElement).checked) return null;
+      const value = valueOf(control);
+      return wholeSecondsText.test(value) ? Number(value) : NaN;
+    };
     return {
       label, control, unlimited, unlimitedLabel, read,
       field: h('div', { class: 'setup-field' }, label, control,

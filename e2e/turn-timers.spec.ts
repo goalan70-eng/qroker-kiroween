@@ -1,5 +1,30 @@
 import { expect, selectLanguage, test } from './helpers/game';
 
+test('timer inputs keep only whole seconds up to 1000', async ({ page }) => {
+  await page.goto('/');
+  for (const phase of ['placement', 'prediction']) {
+    const input = page.locator(`#setup-${phase}-seconds`);
+    await input.fill('999');
+    await input.press('End');
+    await input.press('.');
+    await expect(input).toHaveValue('999');
+    for (const invalid of ['2.5', '2.0', '1e3', '1001']) {
+      await input.fill(invalid);
+      await expect(input).toHaveValue('999');
+    }
+    await input.fill('1000');
+    await input.press('End');
+    await input.press('0');
+    await expect(input).toHaveValue('1000');
+    await input.press('Tab');
+  }
+  await page.reload();
+  await expect(page.locator('#setup-placement-seconds')).toHaveValue('1000');
+  await expect(page.locator('#setup-prediction-seconds')).toHaveValue('1000');
+  await page.locator('#setup-start').click();
+  await expect(page.locator('.seat-timer.is-running progress')).toHaveAttribute('max', '1000');
+});
+
 test('each seat gets its configured placement and prediction clock after handoff', async ({ page }) => {
   await page.clock.install();
   await page.goto('/');
@@ -63,7 +88,9 @@ test('each seat gets its configured placement and prediction clock after handoff
 });
 
 test('expiration places one legal card and waits for the next player to take the device', async ({ page }) => {
-  await page.clock.install();
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 60_000);
   await page.goto('/');
   await page.locator('#setup-placement-seconds').fill('7');
   await page.locator('#setup-humans-4').check();
@@ -189,7 +216,7 @@ test('mobile setup accepts valid seconds and displays the countdown beside the s
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await selectLanguage(page, 'ko');
-  const place = page.getByRole('spinbutton', { name: '배치 시간(초)', exact: true });
+  const place = page.getByRole('textbox', { name: '배치 시간(초)', exact: true });
   await place.fill('0');
   await page.locator('#setup-start').click();
   await expect(place).toBeFocused();

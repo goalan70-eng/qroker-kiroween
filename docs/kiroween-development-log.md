@@ -385,3 +385,23 @@ rewrite history or relabel Codex work as Kiro work.
   accessibility and timing tests. No rule or scoring code changed. Continuous
   integration, the published files and the hosted build are checked after this
   entry is committed.
+
+## 2026-12-03 — Browser game changes after `v0.3.2`
+
+- **Codex** refined the result screen and removed its duplicate scoreboard
+  (`7321b1e`). It added live standings to the play area and highlighted the
+  active seat (`6924062`).
+- **Codex** added the one-time first-prediction hint and automatic human
+  actions on timeout (`7193a6e`). It stabilized the desktop setup layout
+  and corrected the browser test's deck selector (`84ec04d`), then set the
+  AI wait to 20% of the configured phase limit (`008434e`).
+- **Verification.** Local checks on `008434e` passed 3,143 Vitest tests and 12
+  targeted Chromium tests, plus type checking and the build. Playwright's
+  simulated clock verified 200 ms for a 1-second placement limit and
+  1,400 ms for a 7-second prediction limit. Full GitHub Actions verification
+  passed on `84ec04d`. On `008434e`, GitHub Actions passed the type, codebook,
+  Vitest and build steps and was cancelled during Playwright.
+  [Passed run](https://github.com/goalan70-eng/qroker-kiroween/actions/runs/46994693890) ·
+  [Cancelled run](https://github.com/goalan70-eng/qroker-kiroween/actions/runs/46999257427)
+- A resumed human turn receives its configured time again. The public site
+  and release downloads remain at `v0.3.2`.

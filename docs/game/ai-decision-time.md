@@ -13,6 +13,11 @@ Requirement 11.5: a test measures the elapsed time of one AI decision and fails 
 `registeredDifficulties()`. When the measurements in this section were taken those were BEGINNER and ADVANCED; EXPERT
 was registered later and is recorded in its own section below. The limit was not changed and no delay was added.
 
+The browser's later turn-delay policy is separate from these measurements. At
+`008434e` the UI waits 20% of the configured placement or prediction limit
+before calling the AI strategy. The benchmark measures strategy execution
+only.
+
 ## What is measured
 
 The example test `AI decision time` in `src/game/ai/ai.properties.test.ts` calls `performance.now()` around one
