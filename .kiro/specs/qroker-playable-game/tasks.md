@@ -299,7 +299,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Depends on: 9.1.
     - _Requirements: 11.3, 11.4, 11.7, 11.8_
   - [x] 12.2 Implement the BEGINNER strategy and the registry (`ai/random.ts`, `ai/registry.ts`)
-    - Uniform legal placement and uniform Guess in 4..52 per code, tie-breaking through `mulberry32(decisionSeed)`. `getStrategy('BEGINNER')`.
+    - *(Amendment 3 A3-3: current implementation is code-completion-priority placement, not uniform across all legal placements; Guess is still uniform.)* `getStrategy('BEGINNER')`.
     - Acceptance: returned actions are accepted by `reduce` in 100 hand-seeded states; same view and seed give the same action.
     - Tests: unit tests of determinism and validity on 3 fixed seeds.
     - Depends on: 12.1.
@@ -359,7 +359,7 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
     - Depends on: 1.2.
     - _Requirements: 17.5, 21.6_
   - [x] 16.2 Implement the UI core (`ui/dom.ts`, `ui/store.ts`, `ui/controller.ts`)
-    - `h()` DOM helper, `AppModel`, `AppDeps`, `mountApp`, the controller that owns the sealed `GameState`, applies Actions, drains AI turns through `deps.schedule` (`AI_DELAY_MS = 600`), exposes only `PlayerView` to screens, and re-renders with focus restoration.
+    - `h()` DOM helper, `AppModel`, `AppDeps`, `mountApp`, the controller that owns the sealed `GameState`, applies Actions, drains AI turns through `deps.schedule` (see Amendment 3 A3-1 for current delay policy), exposes only `PlayerView` to screens, and re-renders with focus restoration.
     - Acceptance: with an immediate scheduler, a game of 4 AI-controlled Seats plays to `ENDED` through the controller (headless DOM-free unit test of the controller with a stub renderer); no screen module imports `core/state` or `core/engine`.
     - Tests: controller unit tests with a stub renderer; boundary test extended with the `ui/` import rule.
     - Depends on: 16.1, 12.2, 10.1, 15.1.
@@ -689,7 +689,10 @@ Tasks 1 and 2 (and then 3 to 7) depend only on the provisional defaults in the O
 | OQ-13 | Staging of the third AI tier | `EXPERT` in P2 | 23.x |
 | OQ-14 | Post-game disclosure of Guesses | Never disclosed | 8.2, 9.1 |
 | OQ-15 | Board row direction | Row 1 at the top | 2.3, 17.2 |
-| OQ-16 | Three-card rules and the shared five-code limit (owner decision) | Fixed constants `HAND_SIZE = 3`, `COMPLETED_CODE_LIMIT = 5`; CLOSED by the owner as fixed rules for this version (reward table and bonus stay configurable and provisional) | 3.1, 7.1, 8.1, 8.2, 8.3 (amended text only) |
+| OQ-16 | Three-card rules and the shared five-code limit (owner decision) | Fixed constants HAND_SIZE = 3, COMPLETED_CODE_LIMIT = 5; CLOSED for RULES_VERSION = 4 defaults; Amendment 3 A3-4 adds optional startingHandSize, completedCodeLimit, 	urnOrder fields | 3.1, 7.1, 8.1, 8.2, 8.3 (amended text only) |
+| OQ-17 | Draw pile at hand size 12 is 0 cards (Amendment 3 A3-4); first no-code placement ends at once. Original concern: unintended immediate game end. Resolved for new games: the browser setup cap is 10 cards per player, leaving 8 cards in the draw pile (`SETUP_LIMITS.startingHandSize.max = 10` in `ui/setup-model.ts`). Existing saves with 11 or 12 starting cards can still be resumed and replayed under their original rules (engine and save format accept up to 12 via `STARTING_HAND_RANGE.max = 12`). | resolved for new games (browser cap = 10, draw pile = 8 at max); legacy saves remain playable |
+| OQ-18 | AI presentation pause can exceed 1 s; decision + pause can exceed 3 s (Amendment 3 A3-1 vs. qroker-game 7.3). | flag for owner |
+| OQ-19 | Provisional-scoring banner hidden by CSS in a game (Amendment 3 A3-5 vs. req 14.8). | flag for owner |
 
 ## Notes
 

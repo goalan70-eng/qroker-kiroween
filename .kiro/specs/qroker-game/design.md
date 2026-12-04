@@ -341,6 +341,8 @@ The AI uses only the revealed card information in `PlayerView.publicState.board`
 **Response time limit (Requirement 7.3):**
 AI decisions complete within 3 seconds as synchronous computation. For the advanced heuristic, this is guaranteed by limiting the search depth.
 
+*Amendment (2026-12-04):* the 3 seconds bound the strategy's computation only. The browser adds a separate presentation pause (20% of the configured phase limit, 3 seconds for an unlimited placement, 0.6 seconds for an unlimited prediction). The Node test of the computation time covers one choosePlacement or chooseGuesses call per sample and no DOM, scheduler or browser. See qroker-playable-game/requirements.md Requirements 11.5 and 11.6 and docs/game/ai-decision-time.md.
+
 ---
 
 ### OpticalMarkerSystem

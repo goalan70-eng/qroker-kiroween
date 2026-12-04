@@ -283,10 +283,10 @@ The table is the one in the qroker-game design (Core Types and "Per-slot partici
 ```typescript
 export interface Deal {
   readonly neutral: readonly [CardId, CardId, CardId, CardId];     // D4, E4, D5, E5 in this order
-  readonly hands: Readonly<Record<PlayerId, readonly CardId[]>>;   // 3 cards each (HAND_SIZE = 3), in deal order
+  readonly hands: Readonly<Record<PlayerId, readonly CardId[]>>;   // 3 cards each by default (HAND_SIZE = 3); browser setup allows 1–10; engine and save format accept up to 12 for legacy compatibility (Amendment 3 A3-4); in deal order
   readonly deck: readonly CardId[];                                // 36 cards (DECK_SIZE_AFTER_DEAL), top = last element
 }
-export function dealGame(seed: number): Deal;
+export function dealGame(seed: number, handSize?: number): Deal; // handSize defaults to HAND_SIZE (3); Amendment 3 A3-4
 // shuffled = shuffle(ALL_CARDS, mulberry32(seed)); neutral = shuffled[0..3];
 // hand(Pk) = shuffled[4+3k .. 6+3k] for k = 0..3; deck = shuffled[16..51]
 export function drawTop(deck: readonly CardId[]): { card: CardId | null; deck: readonly CardId[] }; // null when empty
@@ -520,7 +520,7 @@ The three strategies. Each has a documented `WORK_BUDGET` constant (maximum cand
 
 | Tier | Placement | Guess | Status |
 |------|-----------|-------|--------|
-| `BEGINNER` (RandomStrategy) | Uniform choice among all legal (card, cell, orientation) triples. | Uniform integer in 4..52 per code. | P1 |
+| `BEGINNER` (RandomStrategy) | *(Amendment 3 A3-3)* Code-completion priority: definite completions first, then potential completions, then all legal placements; uniform draw within the highest non-empty tier. | Uniform integer in 4..52 per code. | P1 |
 | `ADVANCED` (HeuristicStrategy) | Scores each candidate by the quads that contain the cell: a complete quad whose members are known valid scores `W_COMPLETE`; a complete quad with hidden members scores `W_COMPLETE` times the product of the probabilities that each hidden member is valid for its slot and orientation (fraction of unseen cards whose suit is valid, from `validOrientations`); quads with 2 or 3 filled cells and a valid placed card score `W_PARTIAL[k]`. Picks the maximum. | Sum of the known cards of the code plus, for each hidden card, the mean Card_Value of the unseen cards whose suit is valid for the slot and orientation, rounded and clamped to 4..52. | P1 |
 | `EXPERT` (BayesianStrategy) | The `ADVANCED` evaluation with probabilities from the posterior, plus a penalty `W_GIVE` for placements that leave a 3-filled quad that the next Seats are likely to complete (tuning hooks in `params.ts`). | For each hidden card of the code, the candidates are the unseen cards whose suit is valid for the slot and orientation (the code is public, so validity is known). The posterior over the hidden sum is the distribution of sums over distinct assignments, enumerated exactly when the product of candidate counts is at most `MAX_ENUMERATION`, otherwise estimated from `POSTERIOR_SAMPLES` seeded samples. The Guess is the integer g in 4..52 that maximizes `Σ_s P(s)·score(g, s, scoreConfig)`; ties go to the g nearest the posterior mean, then the lower g. | P2 |
 
@@ -620,13 +620,13 @@ export function mountApp(deps: AppDeps): { dispatch(e: UiEvent): void; destroy()
 
 Behavior:
 - Rendering: a function `render(model, views)` rebuilds the changed screen region from plain data using a small `h(tag, props, children)` helper. Focus is restored by a `data-focus-key` after each render. With 64 cells this needs no virtual DOM.
-- Controller: after every accepted Action it saves, then drains AI work: while the acting Seat is AI, it computes the Action from `viewFor` and applies it through `deps.schedule` with a presentation delay (`AI_DELAY_MS = 600`, at most 1000). Human Seats stop the loop.
+- Controller: after every accepted Action it saves, then drains AI work: while the acting Seat is AI, it computes the Action from `viewFor` and applies it through `deps.schedule` with a presentation delay. *(Amendment 3 A3-1: `AI_DELAY_MS = 3000` is the fallback for Unlimited placement; the actual delay is 20% of the configured phase limit (default 4 s placement / 2 s prediction) or 0.6 s for a follow-up step. The 1 s cap and the "decision plus delay ≤ 3 s" text are superseded. See Requirements 11.5 and 11.6 and OQ-18.)* Human Seats stop the loop.
 - Placement flow (owner-directed update, IC-11; supersedes the earlier card-first flow with an orientation toggle for every card): two input paths fill one `PlacementDraft`. Path A, drag and drop: drag an own-Hand card onto a legal cell. Path B, position first: select a legal empty cell, keep it selected, then select a Hand card (card-first selection stays allowed, not required). Both paths show the preview, the `Rotation_Control` only for clubs and spades, "Confirm placement" ("배치 확정") and "Cancel" ("취소"), and only the confirm action sends `PLACE`. Legality comes from `legalCellsFor(view)`; the message for an illegal cell comes from the engine through `controller.explainTarget` (see "Placement interaction"). Nothing in the draft changes the `GameState`.
 - Gate flow (only when 2 or more human Seats): when the Seat to show changes from one human Seat to another, the DOM of the previous Seat's private area is removed, the gate is shown, and the next Seat's content is rendered only after "I am ready". AI Seats never need a gate because their information is never rendered. Gate sequencing model and scope: see "Task 18 interaction contracts". Seat-to-show, the controller-owned gate and the composition host: see "Task 19.4 composition contracts".
 - Guess flow: AI Seats submit immediately in the controller. Each human Seat in seat order sees (gate) → one numeric input per code, labelled with the code's Quad_Key and a Board highlight → submit. No Hidden_Sum is on screen. After the last submission the reveal screen shows `lastReveal`. Input parsing, stale-form and privacy rules: see "Task 18 interaction contracts".
 - Reveal screen: per code the Quad_Key and the cards and sum allowed by the visibility table; a table of earned and cumulative scores per Seat; a continue button that sends `ACK_REVEAL` (or moves to the final screen when `phase = ENDED`). View model, scoreboard and the PLACE boundary of `handlers.dispatch`: see "Task 18 interaction contracts".
 - End screen: ranking with shared ranks, final scores, all `history` records with the same disclosure as the live reveal, buttons "rematch" (new seed), "replay same seed", "new setup".
-- Banner: shown on every game screen while `rules.scoreConfig.provisional` (model flag in "Task 18 interaction contracts").
+- Banner: shown on every game screen while `rules.scoreConfig.provisional` (model flag in "Task 18 interaction contracts"). *(Amendment 3 A3-5 OQ-19: the banner slot is hidden by CSS during a game and is not visible to the player. Owner decision pending.)*
 
 Accessibility and styling:
 - Board: `role="grid"` with `role="row"` and `role="gridcell"` wrappers, each cell a `<button>` with `aria-label` such as "D4, empty, legal placement" or "E5, card H-7, rotated 180 degrees, owner Player 1" (localized). Roving `tabindex` and arrow-key movement. The label adds the state "selected target" for the draft target, and carries no identity that is hidden from the viewer. Cell attributes and the board DOM contract for drag and drop are in "Placement interaction".
@@ -946,7 +946,7 @@ Contracts for task 19.4, which composes the screens of tasks 17 to 19.3 into the
 
 #### Real-browser verification (Playwright, Chromium, `e2e/game.spec.ts`)
 
-The tests run against the production page `/` (`ui/index.html` through `main.ts`), not the playground. `playwright.config.ts` keeps its `baseURL` and `command` and changes only the `webServer.url` to the page `/`. `@playwright/test` is already a devDependency and `e2e/placement-playground.spec.ts` already uses it; no dependency is added. The OQ-11 text in `tasks.md` is not edited here; the owner decides whether to update it. No test hook exists in production code: the Seed is controlled by a `page.addInitScript` stub of `crypto.getRandomValues` (a queue of Uint32 values for `Uint32Array(1)` calls, delegating to the original otherwise). AI pacing (`AI_DELAY_MS = 600`) is not changed; the full-game scenario uses a longer test timeout or `page.clock`.
+The tests run against the production page `/` (`ui/index.html` through `main.ts`), not the playground. `playwright.config.ts` keeps its `baseURL` and `command` and changes only the `webServer.url` to the page `/`. `@playwright/test` is already a devDependency and `e2e/placement-playground.spec.ts` already uses it; no dependency is added. The OQ-11 text in `tasks.md` is not edited here; the owner decides whether to update it. No test hook exists in production code: the Seed is controlled by a `page.addInitScript` stub of `crypto.getRandomValues` (a queue of Uint32 values for `Uint32Array(1)` calls, delegating to the original otherwise). AI pacing (see Amendment 3 A3-1 for current delays) is not changed in production; Playwright tests use `page.clock` or longer timeouts.
 
 | # | Scenario | What it checks |
 |---|----------|----------------|
