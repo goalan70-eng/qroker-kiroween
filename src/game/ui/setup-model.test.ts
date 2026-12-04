@@ -82,6 +82,17 @@ describe('aiSeatIds', () => {
 });
 
 describe('validateSetup', () => {
+  it('allows up to ten starting cards in new games and their setup preferences', () => {
+    const maximum = options({ startingHandSize: 10 });
+    expect(problemFields(maximum)).toEqual([]);
+    expect(sanitizeSetupPrefs(maximum).startingHandSize).toBe(10);
+    for (const startingHandSize of [11, 12]) {
+      const unsupported = options({ startingHandSize });
+      expect(problemFields(unsupported)).toEqual(['startingHandSize']);
+      expect(sanitizeSetupPrefs(unsupported).startingHandSize).toBeUndefined();
+    }
+  });
+
   it('accepts each human count with the default and with mixed difficulties, and freezes the result', () => {
     for (let k = 1; k <= 4; k++) {
       for (const difficulties of [DEFAULT_SETUP_PREFS.difficulties, ['ADVANCED', 'BEGINNER', 'ADVANCED', 'BEGINNER']]) {

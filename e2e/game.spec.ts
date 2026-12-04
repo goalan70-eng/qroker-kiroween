@@ -310,19 +310,24 @@ test('custom scoring and code target survive reload, reset, and resume', async (
   await expect(totals).toHaveText(['18', '7', '4', '0']);
 });
 
-test('a custom starting hand is dealt and remains playable after resuming', async ({ page }) => {
+test('the ten-card starting hand limit is enforced and remains playable after resuming', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.locator('.setup-advanced summary').click();
-  await page.locator('#setup-starting-hand-size').fill('5');
+  const handSize = page.locator('#setup-starting-hand-size');
+  await expect(handSize).toHaveAttribute('max', '10');
   await page.locator('#setup-seed').fill('1');
+  await handSize.fill('11');
   await page.locator('#setup-start').click();
-  await expect(page.locator('.hand-card')).toHaveCount(5);
-  await expect(page.locator('.deck-count')).toHaveText('Cards left in the deck: 28');
+  await expect(page.locator('#setup-rules-error')).toBeVisible();
+  await handSize.fill('10');
+  await page.locator('#setup-start').click();
+  await expect(page.locator('.hand-card')).toHaveCount(10);
+  await expect(page.locator('.deck-count')).toHaveText('Cards left in the deck: 8');
   await page.reload();
   await page.locator('#resume-continue').click();
   const cards = page.locator('.hand-card');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(10);
   await cards.last().click();
   await expect(cards.last()).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.locator('.hand').evaluate(hand => hand.scrollLeft)).toBeGreaterThan(0);

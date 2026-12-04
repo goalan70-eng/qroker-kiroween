@@ -405,3 +405,20 @@ rewrite history or relabel Codex work as Kiro work.
   [Cancelled run](https://github.com/goalan70-eng/qroker-kiroween/actions/runs/46999257427)
 - A resumed human turn receives its configured time again. The public site
   and release downloads remain at `v0.3.2`.
+
+## 2026-12-04 — Turn timer input limits
+
+- **Codex** raised the placement and prediction limits to 1000 seconds and
+  restricted both inputs to whole seconds. Updated the browser help and
+  documentation to match the development build (`4e2589c`).
+- **Verification.** Local checks passed 255 targeted Vitest tests, the web
+  build, and Chromium checks for the input limit, timeout and mobile setup.
+  A later local run passed all 70 Playwright tests in 8m 12s on Windows
+  with headless Chrome and four parallel workers.
+  GitHub Actions passed type checks, the codebook check, 3,143 Vitest tests
+  across 118 files, and the build. The job was cancelled after 17m 43s of
+  Playwright, before it reached the timer tests.
+  [GitHub Actions run](https://github.com/goalan70-eng/qroker-kiroween/actions/runs/47348828634)
+- **Codex** raised the verification job limit from 20 to 30 minutes after
+  two consecutive runs were cancelled around the 20-minute mark. The
+  existing Playwright cases, worker count and assertions remain in place.

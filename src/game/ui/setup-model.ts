@@ -47,12 +47,17 @@ export const DEFAULT_PLACEMENT_SECONDS = 20;
 export const DEFAULT_PREDICTION_SECONDS = 10;
 export const MAX_TURN_SECONDS = 1000;
 export const DEFAULT_SETUP_SCORING = DEV_PLACEHOLDER_SCORE_CONFIG.config;
-export const SETUP_LIMITS = { startingHandSize: STARTING_HAND_RANGE, completedCodeLimit: COMPLETED_CODE_RANGE } as const;
+// The engine still accepts larger hands when replaying existing saves.
+export const SETUP_LIMITS = {
+  startingHandSize: { ...STARTING_HAND_RANGE, max: 10 },
+  completedCodeLimit: COMPLETED_CODE_RANGE,
+} as const;
 
 function gameLimitOverrides(source: Record<string, unknown>): Pick<SetupPrefs, keyof typeof SETUP_LIMITS> {
   const { startingHandSize, completedCodeLimit } = source;
+  const handRange = SETUP_LIMITS.startingHandSize;
   return {
-    ...(isGameLimit(startingHandSize, STARTING_HAND_RANGE) && startingHandSize !== STARTING_HAND_RANGE.default ? { startingHandSize } : {}),
+    ...(isGameLimit(startingHandSize, handRange) && startingHandSize !== handRange.default ? { startingHandSize } : {}),
     ...(isGameLimit(completedCodeLimit, COMPLETED_CODE_RANGE) && completedCodeLimit !== COMPLETED_CODE_RANGE.default ? { completedCodeLimit } : {}),
   };
 }

@@ -6,7 +6,7 @@ The online game and download are from `v0.3.2`. The timer and live standings beh
 
 ## Set up a game
 
-Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. Use the **Seed** field to enter a number or word, and repeat the seed and seat setup to start with the same deal. Set the placement and prediction timers on the setup screen. Use the play-order panel to choose manual or random order and seating. Expand **Advanced settings** to change the starting hand size (`1–12`, default `3`), completed-code target (`1–48`, default `5`), or scoring table.
+Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. Use the **Seed** field to enter a number or word, and repeat the seed and seat setup to start with the same deal. Set the placement and prediction timers on the setup screen. Use the play-order panel to choose manual or random order and seating. Expand **Advanced settings** to change the starting hand size (`1–10` in the development build, default `3`), completed-code target (`1–48`, default `5`), or scoring table.
 
 Open the table **Settings** panel to switch language, board orientation, music and sound volumes and mute, seven built-in looping tracks, or your own music. Uploaded music is saved in the browser when possible and otherwise lasts for the session.
 
@@ -92,7 +92,7 @@ On the setup screen the **Seed** field (labelled **시드** in Korean) accepts a
 ## Game rules in this build (`RULES_VERSION = 4`)
 
 - 52 cards, an 8×8 board, four seats. D4, E4, D5 and E5 start as neutral cards. The starting 2×2 group never scores.
-- By default, each seat starts with 3 cards (configurable `1–12` in setup) and the draw pile holds the remaining cards (36 by default). A seat that places a card without forming a code draws one card, starting from the first placement.
+- By default, each seat starts with 3 cards and the draw pile holds 36. The development setup allows 1–10 starting cards, leaving at least eight cards in the draw pile. Existing saves with 11 or 12 starting cards can still resume. A seat that places a card without forming a code draws one card, starting from the first placement.
 - A placement that forms a new 2×2 code starts private predictions from all four seats, then a simultaneous reveal. Several codes from one placement are predicted and scored as one batch.
 - The game ends when a code-completing placement empties the placer's hand, when a draw takes the last pile card (at once, at the current scores, no bonus), or when the target number of distinct codes is reached (**5** by default, configurable `1–48` in setup; the whole last batch is scored first). Only a player who emptied their hand by a code placement receives the hand-empty bonus.
 - Ties share a rank (1, 1, 3, 4).
@@ -138,6 +138,6 @@ These come from `.kiro/specs/qroker-playable-game/requirements.md`. A provisiona
 | OQ-13 | Third AI tier | `BEGINNER`, `ADVANCED`, and Bayesian `EXPERT` all ship now (see [spec-delta.md](game/spec-delta.md)). |
 | OQ-14 | Disclosure of prediction values after the game | Never disclosed. |
 | OQ-15 | Board row direction | Row 1 at the top. |
-| OQ-16 | Hand size and shared code limit | Defaults are `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` for `RULES_VERSION = 4`; setup allows overriding them (`1–12` cards, `1–48` codes) for new games. |
+| OQ-16 | Hand size and shared code limit | Defaults are `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` for `RULES_VERSION = 4`; the development setup allows 1–10 cards and 1–48 codes for new games. |
 
 The design also leaves one open question for the owner: whether to hide the seed while a game is in progress. The default is to display it.
