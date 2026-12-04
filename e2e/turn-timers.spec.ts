@@ -44,6 +44,8 @@ test('each seat gets its configured placement and prediction clock after handoff
   const timers = page.locator('.seat-timer');
   const atSeat = (seat: string) => page.locator(`.scoreboard-row[data-seat="${seat}"] .seat-timer`);
   const gate = page.locator('#privacy-gate-ack');
+  const standings = page.locator('.game-play-info');
+  const standingsBox = (await standings.boundingBox())!;
   await expect(timers).toHaveCount(4);
   await expect(atSeat('P0').locator('progress')).toHaveAttribute('max', '7');
   await page.clock.fastForward(3000);
@@ -81,6 +83,22 @@ test('each seat gets its configured placement and prediction clock after handoff
     }
   }
   await expect(page.locator('#reveal-continue')).toBeVisible();
+  const revealBox = (await page.locator('.game-main-slot').boundingBox())!;
+  const frameBox = (await page.locator('#app').boundingBox())!;
+  const boardBox = (await page.locator('.board-frame').boundingBox())!;
+  expect(Math.abs(revealBox.x + revealBox.width / 2 - (frameBox.x + boardBox.x) / 2)).toBeLessThan(1);
+  expect(revealBox.x).toBeCloseTo(standingsBox.x, 0);
+  expect(revealBox.width).toBeCloseTo(standingsBox.width, 0);
+  expect(revealBox.y + revealBox.height / 2).toBeCloseTo(standingsBox.y + standingsBox.height / 2, 0);
+  await expect(standings).toBeHidden();
+  await expect(page.locator('.board-lens')).toBeVisible();
+  const centerX = async (selector: string) => {
+    const box = (await page.locator(selector).boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  const revealCenter = await centerX('.reveal-content');
+  expect(await centerX('.reveal-code')).toBeCloseTo(revealCenter, 0);
+  expect(await centerX('.reveal-card-detail')).toBeCloseTo(revealCenter, 0);
   await expect(timers).toHaveCount(0);
   const earned = page.locator('.reveal-earned');
   await expect(earned).toHaveCount(4);

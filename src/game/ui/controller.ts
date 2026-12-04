@@ -114,6 +114,7 @@ import type { AppModel, DisplayErrorRecord, Notice, NoticeReason } from './store
 /** Presentation delay before an AI card placement. */
 export const AI_DELAY_MS = 3000;
 const AI_FOLLOW_UP_DELAY_MS = 600;
+const AI_PREDICTION_MAX_DELAY_MS = 500;
 const AI_TURN_TIME_FRACTION = 0.2;
 
 /** Seat part of the decision seed (same constant as `DECISION_SEED_SEAT_STRIDE` in sim/play-game.ts). */
@@ -728,8 +729,10 @@ export function createController(deps: AppDeps): Controller {
     if (game.state.phase === 'PLACEMENT') {
       delay = placementSeconds === null ? AI_DELAY_MS
         : (placementSeconds ?? DEFAULT_PLACEMENT_SECONDS) * 1000 * AI_TURN_TIME_FRACTION;
-    } else if (game.state.phase === 'GUESS_COLLECT' && predictionSeconds !== null) {
-      delay = (predictionSeconds ?? DEFAULT_PREDICTION_SECONDS) * 1000 * AI_TURN_TIME_FRACTION;
+    } else if (game.state.phase === 'GUESS_COLLECT') {
+      // Human prediction input waits for the AI batch to finish.
+      delay = predictionSeconds === null ? AI_PREDICTION_MAX_DELAY_MS
+        : Math.min(AI_PREDICTION_MAX_DELAY_MS, (predictionSeconds ?? DEFAULT_PREDICTION_SECONDS) * 1000 * AI_TURN_TIME_FRACTION);
     }
     const handle = deps.schedule(() => runStep(token, myEpoch, expectedLength), delay);
     if (pendingStep === token) scheduledHandle = handle;

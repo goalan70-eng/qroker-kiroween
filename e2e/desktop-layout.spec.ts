@@ -98,6 +98,12 @@ for (const viewport of [{ width: 1024, height: 576 }, { width: 1280, height: 800
     await expect(lens).toBeVisible();
     await expect(lens.locator('.lens-coordinate')).toHaveText('D4');
     const panel = (await lens.boundingBox())!;
+    const standings = (await page.locator('.game-play-info').boundingBox())!;
+    expect(standings.y + standings.height / 2).toBeCloseTo(panel.y + panel.height / 2, 0);
+    const leftGap = standings.x - frame.x;
+    const boardGap = board.x - standings.x - standings.width;
+    expect(leftGap).toBeGreaterThanOrEqual(18);
+    expect(Math.abs(leftGap - boardGap)).toBeLessThan(2);
     expect(panel.width).toBeGreaterThan(frame.width * .16);
     const upperRight = (await page.locator('.scoreboard-row[data-seat="P2"]').boundingBox())!;
     expect(panel.y).toBeGreaterThanOrEqual(upperRight.y + upperRight.height);

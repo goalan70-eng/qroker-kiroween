@@ -278,9 +278,10 @@ describe('four AI seats through the controller with an immediate scheduler', () 
   });
 
   it.each([
-    { prefs: {}, placement: 4000, prediction: 2000 },
-    { prefs: { placementSeconds: 1, predictionSeconds: 7 }, placement: 200, prediction: 1400 },
-    { prefs: { placementSeconds: null, predictionSeconds: null }, placement: AI_DELAY_MS, prediction: 600 },
+    { prefs: {}, placement: 4000, prediction: 500 },
+    { prefs: { placementSeconds: 1, predictionSeconds: 7 }, placement: 200, prediction: 500 },
+    { prefs: { placementSeconds: null, predictionSeconds: null }, placement: AI_DELAY_MS, prediction: 500 },
+    { prefs: { predictionSeconds: 1 }, placement: 4000, prediction: 200 },
   ])('uses the configured AI delays ($placement ms placement, $prediction ms prediction)', ({ prefs, placement, prediction }) => {
     const sched = new QueueScheduler();
     const { ctl } = make(sched.schedule);

@@ -409,6 +409,7 @@
   .game-layout:has(.board-frame) {
     --board-height: calc(56.25cqw - 12px);
     --cell: calc((var(--board-height) - var(--label-size)) / 8 / var(--card-height-ratio));
+    --table-cell: var(--cell);
     --board-scale: 1;
     --seat-card-width: clamp(48px, 5.8cqw, 8rem);
     padding: 0 var(--edge);
@@ -418,6 +419,11 @@
     --seat-zone: calc(var(--seat-hand-height) + 4.7rem);
     --tool-width: min(18cqw, 24rem, max(2rem, calc(56.25cqw - 2 * var(--seat-zone) - 4rem)));
     --tool-center-offset: 1cqw;
+    --board-display-width: calc((var(--label-size) + 8 * var(--table-cell) * var(--board-column-ratio)) * var(--board-scale));
+    --side-panel-gutter: clamp(1.125rem, 1.5cqw, 1.5rem);
+    --side-panel-edge: calc(50% + var(--board-display-width) / 2 + var(--side-panel-gutter));
+    --side-panel-space: calc(100% - 2 * var(--seat-zone) - 44px);
+    --play-info-height: min(19rem, max(10rem, calc(var(--side-panel-space) - 2.75rem)));
     position: relative;
     grid-template-rows: calc(var(--seat-zone) + 44px) minmax(0, 1fr) var(--seat-zone);
     grid-template-columns: minmax(0, 1fr) minmax(0, 42%) minmax(0, 1fr);
@@ -451,10 +457,13 @@
     max-width: 25%;
     max-height: 22%;
   }
+  @supports (width: round(down, 42px, 5px)) {
+    .game-layout:has(.board-frame) { --table-cell: round(down, var(--cell), 5px); }
+  }
   /* Fit the entire board in one transform so the individual marks keep integral raster dimensions. */
   @supports (transform: scale(calc(100px / 90px))) and (width: round(down, 42px, 5px)) {
     .game-layout:has([data-board-view="portrait"]) {
-      --board-scale: calc(var(--board-height) / (var(--label-size) + 8 * round(down, var(--cell), 5px) * var(--card-height-ratio)));
+      --board-scale: calc(var(--board-height) / (var(--label-size) + 8 * var(--table-cell) * var(--card-height-ratio)));
     }
     .board-frame[data-board-view="portrait"] { transform: scale(var(--board-scale)); }
   }
@@ -530,12 +539,10 @@
   .scoreboard-deck .deck-stack {
     transform: translateY(calc(var(--deck-depth) / 2));
   }
-  .game-layout:has(.board-frame) :is(.game-status, .placement-status, .game-play-info) {
+  .game-layout:has(.board-frame) :is(.game-status, .placement-status) {
     --play-info-width: calc((100cqw - var(--label-size) - 8 * var(--cell) * var(--board-column-ratio)) / 2 - 3 * var(--edge));
     grid-area: 2 / 1;
     box-sizing: border-box;
-  }
-  .game-layout:has(.board-frame) :is(.game-status, .placement-status) {
     align-self: end;
     margin: 0 0 .3rem 6rem;
     inline-size: min(calc(100% - 6rem), calc(var(--play-info-width) - 6rem));
@@ -544,10 +551,15 @@
     font-size: clamp(.78rem, .95cqw, 1rem);
     word-break: normal;
   }
-  .game-play-info {
-    align-self: start;
-    block-size: min(19rem, max(10rem, calc(100% - 2.75rem)));
-    inline-size: min(100%, var(--play-info-width));
+  .game-layout:has(.board-frame) :is(.game-play-info, .game-main-slot:has(> .reveal)) {
+    position: absolute;
+    grid-area: auto;
+    top: calc(50% + var(--tool-center-offset));
+    right: var(--side-panel-edge);
+    left: var(--side-panel-gutter);
+    transform: translateY(-50%);
+    box-sizing: border-box;
+    block-size: var(--play-info-height);
   }
   .reveal-content:has(.reveal-code + .reveal-code) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -559,16 +571,12 @@
     min-block-size: 0;
   }
   .game-layout .reveal-sum strong { font-size: clamp(2rem, 3cqw, 3rem); }
-  .game-layout:has(.board-frame) .game-main-slot:has(.reveal) {
-    grid-area: 2 / 3;
-    justify-self: end;
+  .game-layout:has(.board-frame) .game-main-slot:has(> .reveal) {
+    z-index: 2;
     padding-inline: .65rem;
-    width: calc((100cqw - var(--label-size) - 8 * var(--cell) * var(--board-column-ratio)) / 2 - 3 * var(--edge));
-    height: 100%;
+    block-size: max(var(--play-info-height), min(26rem, var(--side-panel-space)));
   }
-  .game-layout:has(.game-main-slot > .reveal) :is(.board-lens, .scoreboard--seated .scoreboard-deck) {
-    visibility: hidden;
-  }
+  .game-layout:has(.game-main-slot > .reveal) .game-play-info { visibility: hidden; }
   .game-layout:has(.board-frame) :is(.game-error, .placement-error) {
     grid-area: 1 / 1 / -1 / 2;
     margin-bottom: var(--seat-zone);
@@ -692,12 +700,20 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
+    justify-self: center;
+    box-sizing: border-box;
+    inline-size: min(100%, 16rem);
     padding: .15rem .4rem;
   }
   .reveal-code-title { font-size: 1rem; }
   .reveal-sum { display: flex; align-items: baseline; gap: .3rem; }
+  .reveal-sum span { white-space: nowrap; }
   .game-layout .reveal-sum strong { font-size: 1.5rem; }
-  .reveal-content { grid-auto-rows: max-content; }
+  .reveal-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+  }
+  .reveal-content:not(:has(.reveal-code + .reveal-code)) { scrollbar-gutter: stable both-edges; }
   .reveal-points {
     display: grid;
     overflow: visible;
@@ -705,7 +721,7 @@
     font-size: clamp(.75rem, 1cqw, .95rem);
     line-height: 1.2;
   }
-  .reveal-points caption { grid-column: 1 / -1; padding: 0 0 .15rem; font-size: 1em; }
+  .reveal-points caption { grid-column: 1 / -1; padding: 0 0 .15rem; font-size: 1em; text-align: center; }
   /* Two codes share the heading row, leaving the four gains visible on a short display. */
   .reveal-content:has(.reveal-code + .reveal-code) .reveal-points caption {
     position: absolute;
@@ -716,6 +732,7 @@
   }
   .reveal-points :is(thead, tbody, tr) { display: contents; }
   .reveal-points :is(th, td) { padding: .12rem; text-align: center; overflow-wrap: anywhere; }
+  .reveal-points .score-stamp { white-space: nowrap; }
   .reveal-points thead th { grid-column: 1; color: var(--felt); text-align: start; }
   .reveal-points tr > :nth-child(1) { grid-row: 2; }
   .reveal-points tr > :nth-child(2) { grid-row: 3; }
@@ -725,7 +742,8 @@
   .reveal-points tbody tr:nth-child(2) > * { grid-column: 3; }
   .reveal-points tbody tr:nth-child(3) > * { grid-column: 4; }
   .reveal-points tbody tr:nth-child(4) > * { grid-column: 5; }
-  .reveal-content > .reveal-card-detail { grid-column: auto; }
+  .reveal-content > .reveal-card-detail { grid-column: auto; justify-self: center; }
+  .reveal-placer { text-align: center; }
 }
 
 @container desktop (min-width: 42rem) and (max-width: 72rem) {

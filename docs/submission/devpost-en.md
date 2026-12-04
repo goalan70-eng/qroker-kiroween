@@ -33,6 +33,8 @@ A correct score is only half of a working turn. Showing it one action too soon g
 
 ## Try it
 
+The `v0.3.4` submission candidate includes a standalone browser game with centered desktop standings and reveal panels. AI predictions now wait at most half a second when a code is completed. The package includes the QRoker Offline Android scorekeeper (`0.2.32`).
+
 The online demo runs release `v0.3.3`. It includes live standings, a first-prediction hint and automatic actions when a turn expires. The Android scorekeeper remains version `0.2.32`. [Release source and build instructions](https://github.com/goalan70-eng/qroker-kiroween/blob/v0.3.3/docs/practice-mode.md)
 Start with the default table to play against three AI opponents. Select a hand card, choose a marked square sharing an edge with a card already on the board, and press the check mark. To see a reveal in two placements, follow the two-move walkthrough (seed `1`). The Android download is for keeping one person’s score with QRoker-marked cards. [Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Two-move walkthrough](https://github.com/goalan70-eng/qroker-kiroween/blob/v0.3.3/docs/practice-mode.md#make-your-first-code-in-two-moves) · [Android download (`v0.3.3` release)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.3)
 

@@ -2,6 +2,8 @@
 
 Based on `v0.3.3`, the public and submission release as of December 5, 2026. [Korean original](spec-delta.md)
 
+The `v0.3.4` submission candidate centers standings, prediction entry, and reveals on the left side of the desktop board. The magnifier remains visible on the right during a reveal. AI prediction presentation now waits 20% of the configured time up to 500 ms, or 500 ms when prediction time is Unlimited. Placement timing follows the `v0.3.3` policy below.
+
 ## 1. How the specs are maintained
 
 - The three specs under `.kiro/specs/` (`qroker-playable-game`, `qroker-game`, and `qroker-optical-v2`) preserve the original Kiroween submission baseline as a read-only record.

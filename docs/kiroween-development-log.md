@@ -434,3 +434,13 @@ rewrite history or relabel Codex work as Kiro work.
   The project owner reported successful use with physical cards and an
   Android phone. The device model and detailed checklist observations were
   not recorded.
+
+## 2026-12-05 — Desktop reveal and submission candidate `v0.3.4`
+
+- **Codex** centered the live standings, prediction form, and reveal on the
+  left of the desktop board. The magnifier stays visible on the right during
+  reveals. The AI prediction pause is capped at 500 ms, with shorter waits
+  preserved for short prediction settings.
+- Local verification covered three desktop sizes, mobile reveals, a turn
+  completing two codes, and offline play from the standalone HTML. The package
+  uses the existing standard Android scorekeeper APK (`0.2.32`, version code 34).
