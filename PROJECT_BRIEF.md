@@ -38,12 +38,12 @@ For example, with a correct sum of 27, a guess of 25 and a guess of 29 each earn
 Use the setup screen to customize a new match:
 
 - **AI difficulty per seat**: Beginner, Advanced, or Expert.
-- **Match limits**: starting hand size (`1–10` in the development build, default `3`) and completed-code target (`1–48`, default `5`).
+- **Match limits**: starting hand size (`1–10`, default `3`) and completed-code target (`1–48`, default `5`).
 - **Turn order and seating**: default `P0–P3`, manual order, or randomized order.
-- **Timers**: set placement and prediction independently to a whole number from 1 to 1000 seconds or Unlimited. The defaults are 20 seconds for placement and 10 seconds for prediction. In the current development build, a human timeout places a random card in a legal space or submits a random integer from 4 to 52 for each pending code. AI waits 20% of the configured time for that phase. With Unlimited, AI waits 3 seconds before placement or 0.6 seconds before predictions. The [published `v0.3.2` build](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2) still lets humans finish after time expires.
+- **Timers**: set placement and prediction independently to a whole number from 1 to 1000 seconds or Unlimited. The defaults are 20 seconds for placement and 10 seconds for prediction. A human timeout places a random card in a legal space or submits a random integer from 4 to 52 for each pending code. AI waits 20% of the configured time for that phase. With Unlimited, AI waits 3 seconds before placement or 0.6 seconds before predictions.
 - **Custom scoring**: edit points for prediction errors `0–5` and the empty-hand bonus, or reset to defaults.
 - **Unified table settings**: switch language, board orientation, sound and music volumes, seven built-in looping tracks, or your own uploaded music.
 
 ## At a physical table
 
-The [Android scorekeeper (0.2.32)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.2) locks the identities of four marked cards, takes one player's prediction and records the points locally. You can edit the point table for future rounds and display results as points or as the distance from the correct sum. The app identifies rank and suit. The same four cards can score once per game on that scorecard. Different sets can score even when their sums match. Players manage the shared board, turns and end of the game themselves. The scorekeeper totals round points only, so add the 5-point empty-hand bonus yourself.
+The [Android scorekeeper (0.2.32)](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.3) locks the identities of four marked cards, takes one player's prediction and records the points locally. You can edit the point table for future rounds and display results as points or as the distance from the correct sum. The app identifies rank and suit. The same four cards can score once per game on that scorecard. Different sets can score even when their sums match. Players manage the shared board, turns and end of the game themselves. The scorekeeper totals round points only, so add the 5-point empty-hand bonus yourself.

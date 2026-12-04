@@ -422,3 +422,15 @@ rewrite history or relabel Codex work as Kiro work.
 - **Codex** raised the verification job limit from 20 to 30 minutes after
   two consecutive runs were cancelled around the 20-minute mark. The
   existing Playwright cases, worker count and assertions remain in place.
+
+## 2026-12-05 — Release `v0.3.3` preparation
+
+- **Codex** aligned the public web release and the Kiroween submission links
+  on one source tag, which also builds the offline HTML. The browser setup caps the
+  starting hand at 10 cards, and compatible older saves can still resume.
+- The Android scorekeeper source and APKs are from version `0.2.32`, with
+  standard installer attached to the release. The archive-signed installer
+  remains available from `v0.3.2`.
+  The project owner reported successful use with physical cards and an
+  Android phone. The device model and detailed checklist observations were
+  not recorded.

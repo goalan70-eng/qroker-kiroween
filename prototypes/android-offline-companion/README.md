@@ -6,7 +6,7 @@ Use the Android app to keep your own score when playing with QRoker-marked cards
 
 ## Install on Android 8 or later
 
-For a first installation, download and open the [standard APK (0.2.32)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline.apk). The app opens in English. Use **⋮ → Language** on the scorecard to switch between English and Korean, edit the scoring table (with defaults reset), or choose whether rounds display points or distance from the correct sum. Tap **?** for the illustrated rules.
+For a first installation, download and open the [standard APK (0.2.32)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.3/QRoker-Offline.apk). The app opens in English. Use **⋮ → Language** on the scorecard to switch between English and Korean, edit the scoring table (with defaults reset), or choose whether rounds display points or distance from the correct sum. Tap **?** for the illustrated rules.
 
 If you already have scores on your phone, update over the installed app to keep them. If Android reports a signature mismatch, leave the app installed and use the [archive-signed update](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline-ArchiveUpdate.apk). Uninstalling clears local scores.
 
@@ -32,7 +32,7 @@ cd prototypes/android-offline-companion
 
 The build uses the included optical coordinates, runs decoder checks and writes `dist/QRoker-Offline.apk`. A new local signing key produces a separate build that cannot update a release-signed installation. See the [verification history by version](#verification-history-by-version) for earlier emulator and synthetic results.
 
-The [`v0.3.2` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.2) (and the archived [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final) judging snapshot) includes the optical coordinates. The optional `OfflineTest` requires separate camera fixtures supplied with `-Source`. The [physical-card checklist](../../docs/validation/offline-reader-real-device.md) gives expected results for scanning, duplicates and restart. The five printed-card checks have not yet been run on real devices with `0.2.32`, `0.2.31`, `0.2.30` or `0.2.27`.
+The [`v0.3.3` release source](https://github.com/goalan70-eng/qroker-kiroween/tree/v0.3.3) (and the archived [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final) judging snapshot) includes the optical coordinates. The optional `OfflineTest` requires separate camera fixtures supplied with `-Source`. The [physical-card checklist](../../docs/validation/offline-reader-real-device.md) gives expected results for scanning, duplicates and restart. The project owner reported successful use with physical cards on an Android phone. The five individual checklist results and device model have not been recorded.
 
 ## Verification history by version
 

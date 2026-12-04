@@ -34,7 +34,7 @@ The main offline deliverable is `QRoker.html`. Installable PWA support and the s
 The browser controller schedules AI turns and converts a human timeout into
 an ordinary placement or prediction action. The engine rules and headless
 simulations receive actions independently of the browser's timers.
-See [the practice guide](../../docs/practice-mode.md#turn-limits-on-the-development-branch).
+See [the practice guide](../../docs/practice-mode.md#turn-limits).
 
 ## Allowed imports per folder
 

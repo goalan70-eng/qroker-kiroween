@@ -1,27 +1,26 @@
 # Run and test the QRoker browser game
 
-[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Download the offline HTML (`v0.3.2`)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker.html) · [Game rules and scoring](../PROJECT_BRIEF.md)
+[Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Build the offline HTML](#build-from-source) · [Game rules and scoring](../PROJECT_BRIEF.md)
 
-The online game and download are from `v0.3.2`. The timer and live standings behavior below describes the current [development branch](https://github.com/goalan70-eng/qroker-kiroween/tree/main).
+This guide covers `v0.3.3`, the source version used for online play and Kiroween judging.
 
 ## Set up a game
 
-Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. Use the **Seed** field to enter a number or word, and repeat the seed and seat setup to start with the same deal. Set the placement and prediction timers on the setup screen. Use the play-order panel to choose manual or random order and seating. Expand **Advanced settings** to change the starting hand size (`1–10` in the development build, default `3`), completed-code target (`1–48`, default `5`), or scoring table.
+Choose English or Korean and one to four human players. The remaining seats use local AI (**Beginner**, **Advanced**, or **Expert**). **Normal** starts with four visible cards. **Blind** keeps every board card face down and lets you choose how much to reveal after predictions. Use the **Seed** field to enter a number or word, and repeat the seed and seat setup to start with the same deal. Set the placement and prediction timers on the setup screen. Use the play-order panel to choose manual or random order and seating. Expand **Advanced settings** to change the starting hand size (`1–10`, default `3`), completed-code target (`1–48`, default `5`), or scoring table.
 
 Open the table **Settings** panel to switch language, board orientation, music and sound volumes and mute, seven built-in looping tracks, or your own music. Uploaded music is saved in the browser when possible and otherwise lasts for the session.
 
 Select a hand card and a legal square in either order, or drag the card onto the square. The check mark confirms the preview. Clubs and spades can rotate 180°. Arrow keys move between board spaces and Enter or Space selects. Each player submits a private prediction from 4 to 52 for every new code. Acknowledge the reveal to continue.
 
-In the development build, the live standings highlight the active seat. The prediction form takes the standings panel's place when you need to enter a sum. The first prediction hint explains which four cards to add and the face-card values. You can dismiss it with × or let it close after seven seconds while you type. After the final move, the results show the final ranking, scores by round, and reveal history.
+The live standings highlight the active seat. The prediction form takes the standings panel's place when you need to enter a sum. The first prediction hint explains which four cards to add and the face-card values. You can dismiss it with × or let it close after seven seconds while you type. After the final move, the results show the final ranking, scores by round, and reveal history.
 
 When sharing a device, pass it to the named player before opening the private hand or prediction screen. The game saves accepted actions when browser storage is available. Reload in the same browser and choose **Continue** to resume. The resumed turn starts a fresh countdown with the configured limit. Keep playing if a storage warning appears, but the latest turn might not survive a reload. Private game data can be read by someone who has access to the browser's saved data.
 
-### Turn limits on the development branch
+### Turn limits
 
 - Set each phase independently to a whole number from **1 to 1000 seconds** or **Unlimited**. The defaults are **20 seconds** to place and **10 seconds** to predict.
 - If a human runs out of time, the game places a random card in a legal space or submits a random integer from **4 to 52** for each pending code. A human timer starts after the device handoff and, for predictions, after the AI submissions.
 - AI waits **20%** of the configured time for the phase, which is **4 seconds** for placement and **2 seconds** for predictions at the defaults. If that phase is unlimited, the delays are **3 seconds** and **0.6 seconds**, respectively.
-- The published `v0.3.2` build lets humans complete the action after the timer reaches zero.
 
 ## Make your first code in two moves
 
@@ -33,10 +32,10 @@ Start a new game in **Normal**, choose **4 human players**, and enter seed `1` i
 
 ## Build from source
 
-Use Node.js 24 and npm. These commands build the current development version. Substitute `v0.3.2` for `main` to build the published version, or `kiroween-2026-final` to build the November 28 judging snapshot.
+Use Node.js 24 and npm. These commands reproduce the public release. Substitute `main` for `v0.3.3` to build the latest development version, or `kiroween-2026-final` to build the November 28 judging snapshot.
 
 ```sh
-git clone --branch main https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.3 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
@@ -92,7 +91,7 @@ On the setup screen the **Seed** field (labelled **시드** in Korean) accepts a
 ## Game rules in this build (`RULES_VERSION = 4`)
 
 - 52 cards, an 8×8 board, four seats. D4, E4, D5 and E5 start as neutral cards. The starting 2×2 group never scores.
-- By default, each seat starts with 3 cards and the draw pile holds 36. The development setup allows 1–10 starting cards, leaving at least eight cards in the draw pile. Existing saves with 11 or 12 starting cards can still resume. A seat that places a card without forming a code draws one card, starting from the first placement.
+- By default, each seat starts with 3 cards and the draw pile holds 36. Setup allows 1–10 starting cards, leaving at least eight cards in the draw pile. Existing saves with 11 or 12 starting cards can still resume. A seat that places a card without forming a code draws one card, starting from the first placement.
 - A placement that forms a new 2×2 code starts private predictions from all four seats, then a simultaneous reveal. Several codes from one placement are predicted and scored as one batch.
 - The game ends when a code-completing placement empties the placer's hand, when a draw takes the last pile card (at once, at the current scores, no bonus), or when the target number of distinct codes is reached (**5** by default, configurable `1–48` in setup; the whole last batch is scored first). Only a player who emptied their hand by a code placement receives the hand-empty bonus.
 - Ties share a rank (1, 1, 3, 4).
@@ -138,6 +137,6 @@ These come from `.kiro/specs/qroker-playable-game/requirements.md`. A provisiona
 | OQ-13 | Third AI tier | `BEGINNER`, `ADVANCED`, and Bayesian `EXPERT` all ship now (see [spec-delta.md](game/spec-delta.md)). |
 | OQ-14 | Disclosure of prediction values after the game | Never disclosed. |
 | OQ-15 | Board row direction | Row 1 at the top. |
-| OQ-16 | Hand size and shared code limit | Defaults are `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` for `RULES_VERSION = 4`; the development setup allows 1–10 cards and 1–48 codes for new games. |
+| OQ-16 | Hand size and shared code limit | Defaults are `HAND_SIZE = 3` and `COMPLETED_CODE_LIMIT = 5` for `RULES_VERSION = 4`; setup allows 1–10 cards and 1–48 codes for new games. |
 
 The design also leaves one open question for the owner: whether to hide the seed while a game is in progress. The default is to display it.

@@ -4,6 +4,8 @@
 
 Use this check to see how the app handles a missing card, two different codes with the same sum, and a repeat scan. Use a scorecard that has never scored either set. If you want to keep an existing game, use a separate Android profile or phone.
 
+The project owner reported successful use with physical cards and an Android phone. The device model and individual results below have not been recorded.
+
 ## Prepare six cards
 
 If you have the print kit, open `QRoker-52-rounded-center-by-suit-A4-8pages.pdf`. In the project workspace it is under `prototypes/screen-playtest/deliverables/black-white-registered-15mm/`. This kit is supplied separately from the source checkout. To try a reveal with only a browser, use the [two-move walkthrough](../practice-mode.md#make-your-first-code-in-two-moves).
