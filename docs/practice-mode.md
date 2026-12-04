@@ -2,7 +2,7 @@
 
 [Play online](https://goalan70-eng.github.io/qroker-kiroween/) · [Build the offline HTML](#build-from-source) · [Game rules and scoring](../PROJECT_BRIEF.md)
 
-This guide covers `v0.3.3`, the source version used for online play and Kiroween judging.
+This guide covers `v0.3.4`, the current public release.
 
 ## Set up a game
 
@@ -20,7 +20,7 @@ When sharing a device, pass it to the named player before opening the private ha
 
 - Set each phase independently to a whole number from **1 to 1000 seconds** or **Unlimited**. The defaults are **20 seconds** to place and **10 seconds** to predict.
 - If a human runs out of time, the game places a random card in a legal space or submits a random integer from **4 to 52** for each pending code. A human timer starts after the device handoff and, for predictions, after the AI submissions.
-- AI waits **20%** of the configured time for the phase, which is **4 seconds** for placement and **2 seconds** for predictions at the defaults. If that phase is unlimited, the delays are **3 seconds** and **0.6 seconds**, respectively.
+- AI placement waits **20%** of its configured time (**4 seconds** by default, **3 seconds** with an unlimited timer). AI predictions wait **20%** of their configured time up to **0.5 seconds**, or **0.5 seconds** with an unlimited timer.
 
 ## Make your first code in two moves
 
@@ -32,10 +32,10 @@ Start a new game in **Normal**, choose **4 human players**, and enter seed `1` i
 
 ## Build from source
 
-Use Node.js 24 and npm. These commands reproduce the public release. Substitute `main` for `v0.3.3` to build the latest development version, or `kiroween-2026-final` to build the November 28 judging snapshot.
+Use Node.js 24 and npm. These commands reproduce the public release. Substitute `main` for `v0.3.4` to build the latest development version, or `kiroween-2026-final` to build the November 28 judging snapshot.
 
 ```sh
-git clone --branch v0.3.3 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.4 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone

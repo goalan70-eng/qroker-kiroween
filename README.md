@@ -6,15 +6,15 @@ Each QRoker card has two marked corners. Place a card so that four marked corner
 
 **[Play QRoker in your browser](https://goalan70-eng.github.io/qroker-kiroween/)** · [한국어 안내](README.ko.md) · [Rules and scoring](PROJECT_BRIEF.md) · [Try a code in two moves](docs/practice-mode.md#make-your-first-code-in-two-moves)
 
-The public web game and Kiroween submission use [release `v0.3.3`](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.3). This version adds live standings, a one-time first-prediction hint, a streamlined final ranking, and automatic moves or predictions on timeout. With finite turn limits, AI waits 20% of the time set for the current phase.
+[Release `v0.3.4`](https://github.com/goalan70-eng/qroker-kiroween/releases/tag/v0.3.4) is the current public build. Desktop standings, prediction entry, and reveals now share a centered space to the left of the board. The AI prediction pause is capped at 500 ms.
 
 ![The 6 of clubs and rotated 4 of clubs sit above the queen of diamonds and 6 of spades. Their four inner corners form the enlarged marker. The ranks add up to 28.](docs/submission/four-corners.png)
 
 | Choose how to play | What you need |
 | --- | --- |
 | [Play online](https://goalan70-eng.github.io/qroker-kiroween/) | A browser. Play solo against three local AI opponents (**Beginner**, **Advanced**, or **Expert**), or up to four people can share one device. |
-| Build the offline web game | Use the commands below to create `dist/QRoker.html` from `v0.3.3`, then open it in Chrome or Edge. |
-| [Install the Android scorekeeper (0.2.32)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.3/QRoker-Offline.apk) | Android 8 or later and a four-card QRoker marker. Includes editable scoring and points/distance display. If updating an archive-signed installation, use the [archive update APK](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline-ArchiveUpdate.apk) to keep your scores. |
+| [Download the offline web game](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.4/QRoker.html) | Open the HTML in Chrome or Edge. The commands below also build it from source. |
+| [Install the Android scorekeeper (0.2.32)](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.4/QRoker-Offline.apk) | Android 8 or later and a four-card QRoker marker. Includes editable scoring and points/distance display. If updating an archive-signed installation, use the [archive update APK](https://github.com/goalan70-eng/qroker-kiroween/releases/download/v0.3.2/QRoker-Offline-ArchiveUpdate.apk) to keep your scores. |
 
 ## Your first turn
 
@@ -26,10 +26,10 @@ The web game opens in English on first use and runs without an account or a phon
 
 ## Build from source
 
-These commands reproduce the public release. To build the latest development version, substitute `main` for `v0.3.3`. The November 28 judging snapshot is available at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final).
+These commands reproduce the public release. To build the latest development version, substitute `main` for `v0.3.4`. The November 28 judging snapshot is available at [`kiroween-2026-final`](https://github.com/goalan70-eng/qroker-kiroween/tree/kiroween-2026-final).
 
 ```sh
-git clone --branch v0.3.3 https://github.com/goalan70-eng/qroker-kiroween.git
+git clone --branch v0.3.4 https://github.com/goalan70-eng/qroker-kiroween.git
 cd qroker-kiroween
 npm ci
 npm run build:standalone
